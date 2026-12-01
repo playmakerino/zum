@@ -709,7 +709,10 @@ const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin='
 // The panel map is an exact id image - it must NOT be chroma-subsampled. An <img> lets Shopify's CDN serve
 // WebP, whose 4:2:0 subsampling bleeds sharp colour edges (e.g. a drawn G axis line) into the R channel and
 // corrupts the id, printing thin stray-panel lines. Fetch it as PNG so every pixel's id stays exact.
-const loadPng=src=>fetch(src,{headers:{Accept:'image/png'}}).then(r=>{ if(!r.ok) throw new Error('map load failed: '+src); return r.blob(); }).then(createImageBitmap);
+// format=png in the URL: the Accept header alone no longer stops the Shopify CDN from sending a lossy JPEG of a PNG map
+// (dark fringes along the green strokes read as background, 2026-12-01). CDN URLs only: data / blob URLs stay as they are.
+const pngUrl=src=>/^https:\/\/cdn\.shopify\.com\//.test(src) ? src+(src.includes('?')?'&':'?')+'format=png' : src;
+const loadPng=src=>fetch(pngUrl(src),{headers:{Accept:'image/png'}}).then(r=>{ if(!r.ok) throw new Error('map load failed: '+src); return r.blob(); }).then(createImageBitmap);
 // decode a File/Blob once; the bitmap feeds every later draw (swatch scan, compositor, thumbnails)
 const decodeFile=f=>window.createImageBitmap ? createImageBitmap(f) : loadImg(URL.createObjectURL(f));
 

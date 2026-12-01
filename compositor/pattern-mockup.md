@@ -57,7 +57,7 @@ Red channel `/ 20` → panel id:
 - **Blue channel `≥ 250`, green off** = a fan corner dot. Four such dots on one panel (TL/TR on the top edge, BL/BR on the bottom) turn it into a fan: centre = where the side edges meet, tile x = arc length at the top radius, tile y = radius (a skirt). A fan replaces the panel's axis / rotation.
 - **Green + blue `≥ 250`** = a perspective corner dot. Four on one panel → a homography maps the panel onto a flat rectangle (the wide end keeps the flat motif size). No production map has them yet.
 
-The map must be fetched as **PNG** (`loadPng`), never let the CDN serve WebP — 4:2:0 chroma subsampling bleeds sharp id edges and corrupts panel ids.
+The map must be fetched as **PNG** (`loadPng`), never let the CDN serve WebP or JPEG: 4:2:0 chroma subsampling bleeds sharp id edges and corrupts panel ids. `loadPng` puts `format=png` in the CDN URL; the `Accept: image/png` header alone is not enough (on 2026-12-01 it got a JPEG for 71 of 80 maps).
 
 ### Trim rendering
 

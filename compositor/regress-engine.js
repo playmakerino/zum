@@ -54,7 +54,8 @@ const ASSETS = path.join(os.tmpdir(), 'zum-regress-assets'); fs.mkdirSync(ASSETS
 async function cached(url) {
   const name = url.split('/').pop().replace(/\?v=/, '_v'), p = path.join(ASSETS, name);
   if (!fs.existsSync(p)) {
-    const r = await fetch(url, { headers: { Accept: 'image/png' } });
+    // maps: format=png, as loadPng does (the Accept header alone can get a lossy JPEG from the CDN)
+    const r = await fetch(/\.png/.test(name) ? url + (url.includes('?') ? '&' : '?') + 'format=png' : url, { headers: { Accept: 'image/png' } });
     if (!r.ok) throw new Error('download failed: ' + url);
     fs.writeFileSync(p, Buffer.from(await r.arrayBuffer()));
   }

@@ -8,7 +8,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
 const DAYS = 30;
-const MIN_SPEND_VALID_FORMAT = 1;   // ads with [Print-Type_Mockup] name need more than this spend
+const MIN_SPEND_VALID_FORMAT = 1;   // ads with [Print-Type-Mockup] name need more than this spend
 const MIN_SPEND_ANY_NAME     = 100; // other ads qualify only above this spend
 
 // ── In-memory caches ─────────────────────────────────────────────────────────
@@ -146,7 +146,7 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-// GET /api/dashboard — SSE with progress updates; a second request joins the running load
+// GET /api/dashboard: SSE with progress updates; a second request joins the running load
 // (see sseLoad in meta.js)
 app.get('/api/dashboard', (req, res) => {
   if (!process.env.TRIPLE_WHALE_API_KEY) return res.status(400).json({ error: 'Missing TRIPLE_WHALE_API_KEY' });

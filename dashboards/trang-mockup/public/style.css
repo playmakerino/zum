@@ -18,7 +18,7 @@ body{-webkit-font-smoothing:antialiased}
 .sub-page{display:none}
 table{border-collapse:collapse}
 /* column widths (user, 2026-11-20; Polaris report, see shared.css), measured 2026-11-20 on the image
-   ad names of zum-image-van (same [Print-Type_Mockup] names): Image 200px (99% of names fit, the rest
+   ad names of zum-image-van (same [Print-Type-Mockup] names): Image 200px (99% of names fit, the rest
    end in …), Mockup ID 120px (the longest ID 66px in plain digits; cells use tabular-nums, which made 96px cut IDs); metric columns 92px and Created 120px in shared.css */
 tbody td.td-name{width:200px;min-width:200px;max-width:200px}
 #mockupsTable tbody td.td-name{width:120px;min-width:120px;max-width:120px}

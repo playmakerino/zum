@@ -27,7 +27,7 @@ function allTimeStart() {
 }
 
 // Extract print_id-type_id from ad name, ignoring mockup_id
-// e.g. [Dub4936-CZR] → "Dub4936-CZR", [Dub4936-TPJ_PM-MWA-07] → "Dub4936-TPJ"
+// e.g. [Dub4936-CZR] → "Dub4936-CZR", [Dub4936-TPJ-PM_MWA_07] (and the older [Dub4936-TPJ_PM-MWA-07]) → "Dub4936-TPJ"
 function extractGroupKey(adName) {
   const m = adName.match(/\[([A-Za-z]+\d+)-([A-Za-z]+)/);
   return m ? `${m[1]}-${m[2]}` : adName;

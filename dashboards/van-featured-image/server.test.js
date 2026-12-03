@@ -48,6 +48,7 @@ describe('extractGroupKey', () => {
 
   test('extracts print_id-type_id ignoring mockup_id', () => {
     expect(extractGroupKey('[Dub4936-TPJ_PM-MWA-07]')).toBe('Dub4936-TPJ');
+    expect(extractGroupKey('[Dub4936-TPJ-PM_MWA_07]')).toBe('Dub4936-TPJ');
   });
 
   test('falls back to full ad_name when no match', () => {

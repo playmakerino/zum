@@ -25,7 +25,7 @@ function initProductTypeCombo() {
     { value: 'ACS', label: 'Adult Crewneck Sweatshirt' },
     { value: 'WCS', label: 'Women Crewneck Sweatshirt' },
     { value: 'MCS', label: 'Men Crewneck Sweatshirt' },
-    { value: 'MCT', label: 'Men Crewneck T-Shirt' },
+    { value: 'MCT', label: 'Men T-Shirt' },
     { value: 'DRS', label: 'Twirl Dress' },
     { value: 'ZHD', label: 'Zip Hoodie' },
     { value: 'STB', label: 'Soft Toy Bunny' },

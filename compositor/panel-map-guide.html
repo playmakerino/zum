@@ -90,7 +90,7 @@
 <section class="card">
 <h2>Tóm tắt</h2>
   <div class="grp">Nhận</div>
-  <ul><li>Ảnh mẫu, mỗi ảnh 1 file. Ví dụ <code>moc_CZR_PI-SIN-15.jpg</code></li></ul>
+  <ul><li>Ảnh mẫu, mỗi ảnh 1 file. Ví dụ <code>moc_CZR_PI_SIN_15.jpg</code></li></ul>
   <div class="grp">Làm</div>
   <ul>
     <li>Tô mức xám theo bảng: thân áo luôn 20, các mảnh khác 40, 60…; trim 180; nền, da, tóc 0.</li>
@@ -98,7 +98,7 @@
     <li>Tìm số <code>r</code> (cỡ hoạ tiết).</li>
   </ul>
   <div class="grp">Trả</div>
-  <ul><li>1 PNG cho mỗi ảnh, tên có <code>r</code> và <code>bc</code>. Ví dụ <code>map_TPJ_KAN-FVI-03_r1.2_bc0.444,0.303.png</code></li></ul>
+  <ul><li>1 PNG cho mỗi ảnh, tên có <code>r</code> và <code>bc</code>. Ví dụ <code>map_TPJ_KAN_FVI_03_r1.2_bc0.444,0.303.png</code></li></ul>
 </section>
 <section class="card">
 <h2>Map là gì</h2>
@@ -271,20 +271,20 @@
   <tr><td>Kiểm tra</td><td>Histogram chỉ vài cột rời; phóng 300% soi khe tay, cổ tay</td><td>Thấy dải xám loang giữa hai vùng: mép bị mờ</td></tr>
 </table>
 <h3>Đặt tên</h3>
-<p>Tên map gồm 5 phần nối bằng dấu <code>_</code>. Ảnh gốc chỉ có 3 phần đầu.</p>
+<p>Tên map gồm 5 phần nối bằng dấu <code>_</code>. Ảnh gốc chỉ có 3 phần đầu. Mã mockup cũng chứa dấu <code>_</code> (ví dụ <code>KAN_FVI_03</code>), nên phần 3 là toàn bộ đoạn nằm giữa mã sản phẩm và <code>_r</code> (ảnh gốc: giữa mã sản phẩm và <code>.jpg</code>).</p>
 <div class="fname"><span><code>map</code><small>1</small></span><span><code class="sep">_</code></span><span><code>CSS</code><small>2</small></span><span><code class="sep">_</code></span><span><code>flatlay</code><small>3</small></span><span><code class="sep">_</code></span><span><code>r1.08</code><small>4</small></span><span><code class="sep">_</code></span><span><code>bc0.491,0.494</code><small>5</small></span><span><code class="sep">.png</code></span></div>
 <table>
   <tr><th>Phần</th><th>Ghi gì</th><th>Ví dụ</th></tr>
   <tr><td>1. Loại file</td><td><code>moc</code> = ảnh gốc (.jpg), <code>map</code> = file map (.png)</td><td><code>map</code></td></tr>
   <tr><td>2. Mã sản phẩm</td><td>CZR, TPJ, MPS, WPS, BLK, SLB, BHD, CSS, ZHD</td><td><code>CSS</code></td></tr>
-  <tr><td>3. Tên ảnh</td><td><code>flatlay</code>, <code>flatlay2</code> (flatlay thứ 2), hoặc mã mockup in hoa</td><td><code>flatlay</code>, <code>KAN-FVI-03</code></td></tr>
+  <tr><td>3. Tên ảnh</td><td><code>flatlay</code>, <code>flatlay2</code> (flatlay thứ 2), hoặc mã mockup in hoa, nối bằng <code>_</code></td><td><code>flatlay</code>, <code>KAN_FVI_03</code></td></tr>
   <tr><td>4. r</td><td>Chữ <code>r</code> + số r (mục Số r). Chỉ file map</td><td><code>r1.08</code></td></tr>
   <tr><td>5. bc</td><td>Chữ <code>bc</code> + X, Y cách nhau dấu phẩy (mục Số bc). Chỉ file map</td><td><code>bc0.491,0.494</code></td></tr>
 </table>
 <table>
   <tr><th>Ảnh</th><th>Ảnh gốc</th><th>File map</th></tr>
   <tr><td>Flatlay</td><td><code>moc_CSS_flatlay.jpg</code></td><td><code>map_CSS_flatlay_r1.08_bc0.491,0.494.png</code></td></tr>
-  <tr><td>Người mặc</td><td><code>moc_TPJ_KAN-FVI-03.jpg</code></td><td><code>map_TPJ_KAN-FVI-03_r1.2_bc0.444,0.303.png</code></td></tr>
+  <tr><td>Người mặc</td><td><code>moc_TPJ_KAN_FVI_03.jpg</code></td><td><code>map_TPJ_KAN_FVI_03_r1.2_bc0.444,0.303.png</code></td></tr>
 </table>
 </section>
 <section class="card">

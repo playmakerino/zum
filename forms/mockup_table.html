@@ -511,7 +511,7 @@
       return `<tr data-key="${r.key}" class="${cls}">
         <td class="col-num">${r.id == null ? '' : r.id}</td>
         <td class="col-img"><button type="button" class="thumb"${big ? ` data-full="${esc(big)}"` : ''} aria-label="${small ? 'Change or remove the image' : 'Add an image'}"${off}>${img}</button></td>
-        <td><div class="idwrap"><input type="text" class="cell f-id" value="${esc(r.Mockup_ID)}" placeholder="Mockup ID, e.g. KAN-FVI-01" aria-label="Mockup ID"${off} />${r.id == null ? '<span class="badge new">New</span>' : ''}</div></td>
+        <td><div class="idwrap"><input type="text" class="cell f-id" value="${esc(r.Mockup_ID)}" placeholder="Mockup ID, e.g. KAN_FVI_01" aria-label="Mockup ID"${off} />${r.id == null ? '<span class="badge new">New</span>' : ''}</div></td>
         <td class="col-type"><select class="pick f-type${r.Product_type_ID ? '' : ' empty-val'}" aria-label="Type ID"${off}>${typeOptions(r.Product_type_ID)}</select></td>
         <td class="col-tier"><select class="pick f-tier${r.tier ? '' : ' empty-val'}" aria-label="Tier"${off}>${tierOptions(r.tier)}</select></td>
         <td class="c col-flag"><input type="checkbox" class="chk f-prd"${r.used_in_tc_prd ? ' checked' : ''}${off} aria-label="Used in TC prd" /></td>
@@ -563,7 +563,7 @@
       if (e.target.matches('select.pick')) e.target.classList.toggle('empty-val', !e.target.value);
       const tr = e.target.closest('tr'), r = tr && rowOf(tr); if (!r) return;
       const c = e.target.classList;
-      if (c.contains('f-id')) r.Mockup_ID = e.target.value.trim().toUpperCase();
+      if (c.contains('f-id')) r.Mockup_ID = e.target.value.trim().toUpperCase().replace(/-/g, '_');
       else if (c.contains('f-type')) r.Product_type_ID = e.target.value;
       else if (c.contains('f-tier')) r.tier = e.target.value;
       else if (c.contains('f-prd')) r.used_in_tc_prd = e.target.checked;

@@ -67,7 +67,7 @@ function buildHeaders() {
 
 // ── Data Processing ──────────────────────────────────────────────────────────
 function hasValidFormat(adName) {
-  return /^\[[^-]+-[^_]+_.+\]/.test(adName || '');
+  return /^\[[^-\]]+-[^-_\]]+[-_][^\]]+\]/.test(adName || '');
 }
 
 function splitCreatives() {

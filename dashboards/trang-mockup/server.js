@@ -25,19 +25,21 @@ function dateStr(daysAgo) {
   return d.toISOString().split('T')[0];
 }
 
-// Ad name format: [PrintID-TypeID_MockupID]
+// Ad name format: [PrintID-TypeID-MockupID] with MockupID like AB_CD_12 (from 2026-12-03);
+// older ads use [PrintID-TypeID_MockupID] with MockupID like AB-CD-12. Both are read; the mockup ID
+// is returned with _ so the two forms of one mockup add up to one row.
 function extractPrintId(adName) {
   const m = (adName || '').match(/^\[([^-]+)/);
   return m ? m[1] : adName || 'unknown';
 }
 
 function extractMockupId(adName) {
-  const m = (adName || '').match(/^\[[^-]+-[^_]+_(.+)\]/);
-  return m ? m[1] : 'unknown';
+  const m = (adName || '').match(/^\[[^-\]]+-[^-_\]]+[-_]([^\]]+)\]/);
+  return m ? m[1].replace(/-/g, '_') : 'unknown';
 }
 
 function hasValidFormat(adName) {
-  return /^\[[^-]+-[^_]+_.+\]/.test(adName || '');
+  return /^\[[^-\]]+-[^-_\]]+[-_][^\]]+\]/.test(adName || '');
 }
 
 // Catalog ads are left out of the dashboard. Triple Whale has no catalog flag and types catalog ads and

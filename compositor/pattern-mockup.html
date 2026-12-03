@@ -575,13 +575,25 @@ const GARMENTS={
               models:[ V('zum-model-zip-hoodie-1.jpg?v=1791452949','zum-flatlay-model-map-zip-hoodie-1.png?v=1791452929',1.42),
                        V('zum-model-zip-hoodie-2.jpg?v=1791452954','zum-flatlay-model-map-zip-hoodie-2.png?v=1791452934',0.63),
                        V('zum-model-zip-hoodie-3.jpg?v=1791452959','zum-flatlay-model-map-zip-hoodie-3.png?v=1791452939',1.2) ] },
+  // men's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
+  menTshirt:{ flats:[ V('zum-flatlay-mock-men-tshirt.jpg?v=1796270419','zum-flatlay-map-men-tshirt.png?v=1796270430',1.28) ],
+             models:[ V('zum-model-men-tshirt-1.jpg?v=1796270493','zum-flatlay-model-map-men-tshirt-1.png?v=1796270448',1.14),
+                      V('zum-model-men-tshirt-2.jpg?v=1796270499','zum-flatlay-model-map-men-tshirt-2.png?v=1796270453',1.06),
+                      V('zum-model-men-tshirt-3.jpg?v=1796270505','zum-flatlay-model-map-men-tshirt-3.png?v=1796270459',0.94),
+                      V('zum-model-men-tshirt-4.jpg?v=1796270512','zum-flatlay-model-map-men-tshirt-4.png?v=1796270465',1.11) ] },
+  // women's crewneck sweatshirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
+  womenSweatshirt:{ flats:[ V('zum-flatlay-mock-women-sweatshirt.jpg?v=1796270442','zum-flatlay-map-women-sweatshirt.png?v=1796270436',1.09) ],
+                   models:[ V('zum-model-women-sweatshirt-1.jpg?v=1796270518','zum-flatlay-model-map-women-sweatshirt-1.png?v=1796270471',0.90),
+                            V('zum-model-women-sweatshirt-2.jpg?v=1796270524','zum-flatlay-model-map-women-sweatshirt-2.png?v=1796270477',1.10),
+                            V('zum-model-women-sweatshirt-3.jpg?v=1796270530','zum-flatlay-model-map-women-sweatshirt-3.png?v=1796270482',1.14),
+                            V('zum-model-women-sweatshirt-4.jpg?v=1796270536','zum-flatlay-model-map-women-sweatshirt-4.png?v=1796270488',0.94) ] },
 };
 const FLAT_KEYS=Object.keys(GARMENTS);
 const flatName=f=>f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
 // view id for download names + the tick cache: mock filename minus zum-flatlay-mock- / zum-model- and the extension
 const viewId=flatName;
 // type code per garment, same codes as the TC forms (img_mockup_device.html)
-const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS', blanket:'BLK', sleepbag:'SLB', blanketHoodie:'BHD', sweatshirt:'CSS', zipHoodie:'ZHD' };
+const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS', blanket:'BLK', sleepbag:'SLB', blanketHoodie:'BHD', sweatshirt:'CSS', zipHoodie:'ZHD', menTshirt:'MCT', womenSweatshirt:'WCS' };
 // ssshub mockup code per view (GET /api/v1/mockup-garments/{id}, 2026-09-29), keyed by viewId; used in download names.
 // Views without a real code carry the ssshub view id (flatlay, romper_7, ...). Missing key -> viewId.
 const MOC={
@@ -602,6 +614,8 @@ const MOC={
   'blanket-hoodie-flat':'flatlay','blanket-hoodie-1':'bh-ssi-01','blanket-hoodie-2':'bh-ssi-02','blanket-hoodie-3':'ma-sst-08','blanket-hoodie-4':'kan-bhk-01',
   'sweatshirt-flat':'flatlay','sweatshirt-1':'kan-ssk-01','sweatshirt-2':'kan-ssk-02','sweatshirt-3':'pv-fvi-39','sweatshirt-4':'kan-ssk-03','sweatshirt-5':'kan-ssk-04',
   'zip-hoodie-flat':'flatlay','zip-hoodie-1':'kan-zhk-01','zip-hoodie-2':'kan-zhk-02','zip-hoodie-3':'pv-fvi-55',
+  'men-tshirt':'flatlay','men-tshirt-1':'kan-tsm-01','men-tshirt-2':'kan-tsm-02','men-tshirt-3':'kan-tsm-03','men-tshirt-4':'kan-tsm-04',
+  'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan-ssw-01','women-sweatshirt-2':'kan-ssw-02','women-sweatshirt-3':'kan-ssw-03','women-sweatshirt-4':'kan-ssw-04',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
@@ -613,7 +627,8 @@ const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BV
   'KAN-KWB-01':4,'KAN-KWB-02':4,'KAN-KWB-03':4,'KAN-KWB-04':4,'KAN-OTH-01':4,'KAN-SBL-01':4,'KAN-SBL-02':4,'KAN-SBL-03':4,'KAN-SBL-04':4,
   'BH-SSI-01':4,'BH-SSI-02':4,'MA-SST-08':4,'KAN-BHK-01':4,
   'KAN-SSK-01':4,'KAN-SSK-02':4,'PV-FVI-39':4,'KAN-SSK-03':4,'KAN-SSK-04':4,
-  'KAN-ZHK-01':4,'KAN-ZHK-02':4,'PV-FVI-55':4 };
+  'KAN-ZHK-01':4,'KAN-ZHK-02':4,'PV-FVI-55':4,
+  'KAN-TSM-01':4,'KAN-TSM-02':4,'KAN-TSM-03':4,'KAN-TSM-04':4,'KAN-SSW-01':4,'KAN-SSW-02':4,'KAN-SSW-03':4,'KAN-SSW-04':4 };
 const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2
@@ -1325,7 +1340,8 @@ const store={
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} },
 };
 const GARMENT_LABEL={ romper:'Convertible Zippy Romper', pajama:'Two-Piece Pajama Set', menPajama:"Men's Pajama Set",
-  womenPajama:"Women's Pajama Set", blanket:'Blanket', sleepbag:'Sleep Bag', blanketHoodie:'Blanket Hoodie', sweatshirt:'Crewneck Sweatshirt', zipHoodie:'Zip Hoodie' };
+  womenPajama:"Women's Pajama Set", blanket:'Blanket', sleepbag:'Sleep Bag', blanketHoodie:'Blanket Hoodie', sweatshirt:'Crewneck Sweatshirt', zipHoodie:'Zip Hoodie',
+  menTshirt:"Men's Crewneck T-Shirt", womenSweatshirt:"Women's Crewneck Sweatshirt" };
 const DL_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>';
 
 let garment=GARMENTS[store.get('pm-garment','')] ? store.get('pm-garment','') : 'romper';

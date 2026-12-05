@@ -147,11 +147,11 @@
     <div class="card">
       <div class="header">
         <p>One print per upload; product types can be mixed.</p>
-        <p>Filenames: [PrintID-TypeID-MockupID].jpg, MockupID like AB_CD_12</p>
+        <p>Filenames: [PrintID-TypeID_MockupID].jpg</p>
       </div>
 
       <div class="field">
-        <label data-hint="Example: [ngt20522-CZR-PI_SIN_51].jpg. TypeID codes are on the Type ID page.">Ad images</label>
+        <label data-hint="Example: [ngt20522-CZR_PI-SIN-51].jpg. TypeID codes are on the Type ID page.">Ad images</label>
         <input type="file" id="adFileInput" multiple accept="image/*" style="display:none" />
         <div class="thumbs" id="thumbs"></div>
         <div class="row-img-count" id="imgCount"></div>
@@ -172,8 +172,8 @@
     //   CONFIG
     // ============================================================
     const N8N_WEBHOOK_URL = "https://playmakerino.app.n8n.cloud/webhook/tc-form-1-trang";
-    // Filename carries the print ID and the product type: [PrintID-TypeID-MockupID].jpg (MockupID AB_CD_12); old [PrintID-TypeID_AB-CD-12] is still accepted
-    const FILE_RE = /^\[([^\-\]]+)-([^\-_\]]+)(?:[-_]([^\]]+))?\](?:\s*\(\d+\))?(?:\.\w+)?$/i;
+    // Filename carries the print ID and the product type: [PrintID-TypeID_MockupID].jpg
+    const FILE_RE = /^\[([^\-\]]+)-([^_\]]+)(?:_([^\]]+))?\](?:\s*\(\d+\))?(?:\.\w+)?$/i;
     // ============================================================
 
     let adFiles = [];      // [File, ...]  ad images (1 image = 1 ad)
@@ -242,7 +242,7 @@
     function filenameError() {
       const badNames = adFiles.filter(f => !FILE_RE.test(f.name)).map(f => escapeHtml(f.name));
       if (badNames.length) {
-        return '&#10007; Wrong filename: ' + badNames.join(', ') + '. Use [PrintID-TypeID-MockupID].jpg, MockupID like AB_CD_12';
+        return '&#10007; Wrong filename: ' + badNames.join(', ') + '. Use [PrintID-TypeID_MockupID].jpg';
       }
       // NFC: macOS/Drive can deliver "ỳ" as y + U+0300 (NFD) in some filenames only
       const prints = [...new Set(adFiles.map(f => String((f.name.match(FILE_RE) || [])[1] || '').normalize('NFC')))];
@@ -331,8 +331,8 @@
         <div class="guide-num">1</div>
         <div class="guide-sb">
           <h4>Đặt tên file</h4>
-          <p>Dạng <code>[PrintID-TypeID-MockupID].jpg</code>, MockupID dạng <code>AB_CD_12</code>. TypeID xem ở <a class="guide-link" href="type_ids.html" target="_blank" rel="noopener">trang Type ID</a>.</p>
-          <p style="margin-top:7px">Ví dụ: <code>[ngt20522-CZR-PI_SIN_51].jpg</code></p>
+          <p>Dạng <code>[PrintID-TypeID_MockupID].jpg</code>. TypeID xem ở <a class="guide-link" href="type_ids.html" target="_blank" rel="noopener">trang Type ID</a>.</p>
+          <p style="margin-top:7px">Ví dụ: <code>[ngt20522-CZR_PI-SIN-51].jpg</code></p>
         </div>
       </div>
 
@@ -356,7 +356,7 @@
 
       <div class="guide-note">
         Gửi 3 ảnh của print <code>ngt20522</code>, mỗi ảnh một mockup:<br>
-        <code>[ngt20522-CZR-PI_SIN_51].jpg</code>, <code>[ngt20522-CZR-PI_SIN_34].jpg</code>, <code>[ngt20522-TPJ-SE_NUR_43].png</code><br>
+        <code>[ngt20522-CZR_PI-SIN-51].jpg</code>, <code>[ngt20522-CZR_PI-SIN-34].jpg</code>, <code>[ngt20522-TPJ_SE-NUR-43].png</code><br>
         Kết quả: 3 quảng cáo.
       </div>
 

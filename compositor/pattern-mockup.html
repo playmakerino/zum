@@ -609,43 +609,43 @@ const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS'
 // ssshub mockup code per view (GET /api/v1/mockup-garments/{id}, 2026-09-29), keyed by viewId; used in download names.
 // Views without a real code carry the ssshub view id (flatlay, romper_7, ...). Missing key -> viewId.
 const MOC={
-  'romper':'flatlay','romper-1':'kan_bvi_01','romper-2':'kan_dcc_01','romper-3':'kan_fvi_02','romper-4':'pi_sin_15','romper-5':'pi_sin_28',
-  'romper-6':'pi_sin_34','romper-7':'kan_fvi_01','romper-8':'kan_ssi_01','romper-9':'kan_fvi_09','romper-10':'kan_crm_01','romper-11':'kan_dcc_02',
-  'pajama':'flatlay','pajama-long':'flatlay2','pajama-boy-1':'kan_fvi_11','pajama-boy-2':'kan_fvi_03','pajama-boy-3':'kan_fvi_04',
-  'pajama-girl-1':'pm_ssi_158','pajama-girl-2':'kan_fvi_07','pajama-girl-3':'kan_fvi_10','pajama-girl-4':'ss_crm_10',
-  'pajama-girl-5':'kan_fvi_05','pajama-girl-6':'kan_fvi_06','pajama-girl-7':'pajama_girl_7',
+  'romper':'flatlay','romper-1':'kan-bvi-01','romper-2':'kan-dcc-01','romper-3':'kan-fvi-02','romper-4':'pi-sin-15','romper-5':'pi-sin-28',
+  'romper-6':'pi-sin-34','romper-7':'kan-fvi-01','romper-8':'kan-ssi-01','romper-9':'kan-fvi-09','romper-10':'kan-crm-01','romper-11':'kan-dcc-02',
+  'pajama':'flatlay','pajama-long':'flatlay2','pajama-boy-1':'kan-fvi-11','pajama-boy-2':'kan-fvi-03','pajama-boy-3':'kan-fvi-04',
+  'pajama-girl-1':'pm-ssi-158','pajama-girl-2':'kan-fvi-07','pajama-girl-3':'kan-fvi-10','pajama-girl-4':'ss-crm-10',
+  'pajama-girl-5':'kan-fvi-05','pajama-girl-6':'kan-fvi-06','pajama-girl-7':'pajama_girl_7',
   'pajama-men-1':'flatlay','men-pajama':'flatlay2','men-pajama-top':'men_pajama_top','men-pajama-pants':'men_pajama_pants',
-  'pajama-men-2':'pajama_men_2','pajama-men-3':'kan_msi_01','pajama-men-4':'kan_msi_02','pajama-men-5':'kan_msi_03','pajama-men-6':'ma_ssi_03',
-  'pajama-men-7':'ma_ssi_04','pajama-men-8':'pajama_men_8','pajama-men-9':'pajama_men_9','pajama-men-10':'pajama_men_10','pajama-men-11':'pajama_men_11',
+  'pajama-men-2':'pajama_men_2','pajama-men-3':'kan-msi-01','pajama-men-4':'kan-msi-02','pajama-men-5':'kan-msi-03','pajama-men-6':'ma-ssi-03',
+  'pajama-men-7':'ma-ssi-04','pajama-men-8':'pajama_men_8','pajama-men-9':'pajama_men_9','pajama-men-10':'pajama_men_10','pajama-men-11':'pajama_men_11',
   'pajama-women-1':'flatlay','women-pajama':'flatlay2','women-pajama-top':'women_pajama_top','women-pajama-pants':'women_pajama_pants',
-  'pajama-women-2':'pajama_women_2','pajama-women-3':'kan_wsi_01','pajama-women-4':'kan_wsi_02','pajama-women-5':'wo_ssi_06','pajama-women-6':'wo_ssi_02',
-  'pajama-women-7':'wo_nur_01','pajama-women-8':'pajama_women_8','pajama-women-9':'pajama_women_9','pajama-women-10':'pajama_women_10','pajama-women-11':'pajama_women_11','pajama-women-12':'wo_sst_20',
+  'pajama-women-2':'pajama_women_2','pajama-women-3':'kan-wsi-01','pajama-women-4':'kan-wsi-02','pajama-women-5':'wo-ssi-06','pajama-women-6':'wo-ssi-02',
+  'pajama-women-7':'wo-nur-01','pajama-women-8':'pajama_women_8','pajama-women-9':'pajama_women_9','pajama-women-10':'pajama_women_10','pajama-women-11':'pajama_women_11','pajama-women-12':'wo-sst-20',
   'blanket-1':'flatlay','blanket-2':'flatlay2','sleepbag':'flatlay',
-  'blanket-3':'kan_kwb_01','blanket-4':'kan_kwb_02','blanket-5':'kan_kwb_03','blanket-6':'kan_kwb_04','blanket-7':'kan_oth_01',
-  'sleepbag-1':'kan_sbl_01','sleepbag-2':'kan_sbl_02','sleepbag-3':'kan_sbl_03','sleepbag-4':'kan_sbl_04',
-  'blanket-hoodie-flat':'flatlay','blanket-hoodie-1':'bh_ssi_01','blanket-hoodie-2':'bh_ssi_02','blanket-hoodie-3':'ma_sst_08','blanket-hoodie-4':'kan_bhk_01',
-  'sweatshirt-flat':'flatlay','sweatshirt-1':'kan_ssk_01','sweatshirt-2':'kan_ssk_02','sweatshirt-3':'pv_fvi_39','sweatshirt-4':'kan_ssk_03','sweatshirt-5':'kan_ssk_04',
-  'zip-hoodie-flat':'flatlay','zip-hoodie-1':'kan_zhk_01','zip-hoodie-2':'kan_zhk_02','zip-hoodie-3':'pv_fvi_55',
-  'men-tshirt':'flatlay','men-tshirt-1':'kan_tsm_01','men-tshirt-2':'kan_tsm_02','men-tshirt-3':'kan_tsm_03','men-tshirt-4':'kan_tsm_04',
-  'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan_ssw_01','women-sweatshirt-2':'kan_ssw_02','women-sweatshirt-3':'kan_ssw_03','women-sweatshirt-4':'kan_ssw_04',
-  'kid-tshirt':'flatlay','kid-tshirt-1':'kan_tsk_01','kid-tshirt-2':'kan_tsk_02','kid-tshirt-3':'kan_tsk_03','kid-tshirt-4':'kan_tsk_04',
-  'women-tshirt':'flatlay','women-tshirt-1':'kan_tsw_01','women-tshirt-2':'kan_tsw_02','women-tshirt-3':'kan_tsw_03','women-tshirt-4':'kan_tsw_04',
+  'blanket-3':'kan-kwb-01','blanket-4':'kan-kwb-02','blanket-5':'kan-kwb-03','blanket-6':'kan-kwb-04','blanket-7':'kan-oth-01',
+  'sleepbag-1':'kan-sbl-01','sleepbag-2':'kan-sbl-02','sleepbag-3':'kan-sbl-03','sleepbag-4':'kan-sbl-04',
+  'blanket-hoodie-flat':'flatlay','blanket-hoodie-1':'bh-ssi-01','blanket-hoodie-2':'bh-ssi-02','blanket-hoodie-3':'ma-sst-08','blanket-hoodie-4':'kan-bhk-01',
+  'sweatshirt-flat':'flatlay','sweatshirt-1':'kan-ssk-01','sweatshirt-2':'kan-ssk-02','sweatshirt-3':'pv-fvi-39','sweatshirt-4':'kan-ssk-03','sweatshirt-5':'kan-ssk-04',
+  'zip-hoodie-flat':'flatlay','zip-hoodie-1':'kan-zhk-01','zip-hoodie-2':'kan-zhk-02','zip-hoodie-3':'pv-fvi-55',
+  'men-tshirt':'flatlay','men-tshirt-1':'kan-tsm-01','men-tshirt-2':'kan-tsm-02','men-tshirt-3':'kan-tsm-03','men-tshirt-4':'kan-tsm-04',
+  'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan-ssw-01','women-sweatshirt-2':'kan-ssw-02','women-sweatshirt-3':'kan-ssw-03','women-sweatshirt-4':'kan-ssw-04',
+  'kid-tshirt':'flatlay','kid-tshirt-1':'kan-tsk-01','kid-tshirt-2':'kan-tsk-02','kid-tshirt-3':'kan-tsk-03','kid-tshirt-4':'kan-tsk-04',
+  'women-tshirt':'flatlay','women-tshirt-1':'kan-tsw-01','women-tshirt-2':'kan-tsw-02','women-tshirt-3':'kan-tsw-03','women-tshirt-4':'kan-tsw-04',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
-const TIER={ 'KAN_DCC_01':1,'KAN_FVI_01':1,'KAN_OBB_01':1,'KAN_FVI_02':1,'KAN_BVI_01':1,'KAN_CRM_01':1,'KAN_FVI_03':1,'KAN_FVI_04':1,
-  'KAN_FVI_05':1,'KAN_FVI_07':1,'KAN_FVI_10':1,'WO_SST_20':2,'KAN_SSI_01':2,'KAN_DCC_02':2,'KAN_FVI_08':2,'KAN_FVI_06':2,'KAN_FVI_11':2,'PM_SSI_158':2,
-  'KAN_FVI_09':2,'PI_SIN_15':2,'PV_DCF_08':3,'SE_NUR_36':3,'SE_NUR_43':3,'PI_SIN_28':3,'PI_SIN_34':3,'PA_PET_07':3,'SS_CRM_10':3,
-  'PA_PET_08':3,'PA_PET_09':3,'KAN_MSI_01':4,'KAN_MSI_02':4,'KAN_MSI_03':4,'MA_SSI_03':4,'MA_SSI_04':4,'KAN_WSI_01':4,'KAN_WSI_02':4,
-  'WO_SSI_06':4,'WO_SSI_02':4,'WO_NUR_01':4,
-  'KAN_KWB_01':4,'KAN_KWB_02':4,'KAN_KWB_03':4,'KAN_KWB_04':4,'KAN_OTH_01':4,'KAN_SBL_01':4,'KAN_SBL_02':4,'KAN_SBL_03':4,'KAN_SBL_04':4,
-  'BH_SSI_01':4,'BH_SSI_02':4,'MA_SST_08':4,'KAN_BHK_01':4,
-  'KAN_SSK_01':4,'KAN_SSK_02':4,'PV_FVI_39':4,'KAN_SSK_03':4,'KAN_SSK_04':4,
-  'KAN_ZHK_01':4,'KAN_ZHK_02':4,'PV_FVI_55':4,
-  'KAN_TSM_01':4,'KAN_TSM_02':4,'KAN_TSM_03':4,'KAN_TSM_04':4,'KAN_SSW_01':4,'KAN_SSW_02':4,'KAN_SSW_03':4,'KAN_SSW_04':4,
-  'KAN_TSK_01':4,'KAN_TSK_02':4,'KAN_TSK_03':4,'KAN_TSK_04':4,
-  'KAN_TSW_01':4,'KAN_TSW_02':4,'KAN_TSW_03':4,'KAN_TSW_04':4 };
-const tierOf=v=>TIER[mocId(v).toUpperCase().replace(/-/g,'_')];
+const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BVI-01':1,'KAN-CRM-01':1,'KAN-FVI-03':1,'KAN-FVI-04':1,
+  'KAN-FVI-05':1,'KAN-FVI-07':1,'KAN-FVI-10':1,'WO-SST-20':2,'KAN-SSI-01':2,'KAN-DCC-02':2,'KAN-FVI-08':2,'KAN-FVI-06':2,'KAN-FVI-11':2,'PM-SSI-158':2,
+  'KAN-FVI-09':2,'PI-SIN-15':2,'PV-DCF-08':3,'SE-NUR-36':3,'SE-NUR-43':3,'PI-SIN-28':3,'PI-SIN-34':3,'PA-PET-07':3,'SS-CRM-10':3,
+  'PA-PET-08':3,'PA-PET-09':3,'KAN-MSI-01':4,'KAN-MSI-02':4,'KAN-MSI-03':4,'MA-SSI-03':4,'MA-SSI-04':4,'KAN-WSI-01':4,'KAN-WSI-02':4,
+  'WO-SSI-06':4,'WO-SSI-02':4,'WO-NUR-01':4,
+  'KAN-KWB-01':4,'KAN-KWB-02':4,'KAN-KWB-03':4,'KAN-KWB-04':4,'KAN-OTH-01':4,'KAN-SBL-01':4,'KAN-SBL-02':4,'KAN-SBL-03':4,'KAN-SBL-04':4,
+  'BH-SSI-01':4,'BH-SSI-02':4,'MA-SST-08':4,'KAN-BHK-01':4,
+  'KAN-SSK-01':4,'KAN-SSK-02':4,'PV-FVI-39':4,'KAN-SSK-03':4,'KAN-SSK-04':4,
+  'KAN-ZHK-01':4,'KAN-ZHK-02':4,'PV-FVI-55':4,
+  'KAN-TSM-01':4,'KAN-TSM-02':4,'KAN-TSM-03':4,'KAN-TSM-04':4,'KAN-SSW-01':4,'KAN-SSW-02':4,'KAN-SSW-03':4,'KAN-SSW-04':4,
+  'KAN-TSK-01':4,'KAN-TSK-02':4,'KAN-TSK-03':4,'KAN-TSK-04':4,
+  'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4 };
+const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2
 const noGender=n=>n.replace(/([-_ ]?)(?<![a-z])(?:boy|girl)s?(?![a-z])/gi,
@@ -1189,7 +1189,7 @@ function buildQuads(q,W,H,G){
 const MAIN_PANEL=1;   // placement print (compose opt.rest): the panel that takes the main pattern, map R = 20
 const BODY_REF_FRAC=1;    // body print: the square file at this Body size sets the top edge limit, see compose
 const BODY_CUT_FRAC=0.05; // panel-1 pixels on the map border, as a share of the panel's width, that make a cropped body:
-                          // a hem tip reaching the frame (kan_wsi_02, ~1%) is not a crop, the cropped photos measured start at ~15%
+                          // a hem tip reaching the frame (kan-wsi-02, ~1%) is not a crop, the cropped photos measured start at ~15%
 // Body print on a view: 'bc' = the view declares the body centre (spec.bc); 'auto' = the body is whole in the frame, so the
 // centroid holds; 'none' = cropped and no bc: the print cannot be placed, so the body panel takes only the background (body.bg).
 const bodyMode=(G,spec)=>spec.bc?'bc':G.cut<BODY_CUT_FRAC*(G.pbox[2][MAIN_PANEL]-G.pbox[0][MAIN_PANEL]+1)?'auto':'none';
@@ -1424,14 +1424,14 @@ const hasModels=()=>GARMENTS[garment].models.length>0;
 // the gender picker only matters when some model photo is boy/girl (kids pajama); romper + adult sets are all unisex
 const genderOn=()=>GARMENTS[garment].models.some(m=>modelGender(m));
 
-// --- download names: [patternid-TYPE-mockupid].png, computed live so editing Pattern ID renames finished images ---
+// --- download names: [patternid-TYPE_mockupid].png, computed live so editing Pattern ID renames finished images ---
 const derivedPid=()=>noGender(patName.replace(/\.[^.]+$/,''))||'pattern';
 const pid=()=>$('patternId').value.trim()||derivedPid();
 function fileMoc(v){
   const n=noGender(mocId(v)), g=GARMENTS[garment];
   return [...g.flats, ...g.models].some(o=>o!==v && noGender(mocId(o))===n) ? mocId(v) : n;
 }
-const fname=v=>'['+pid()+'-'+(TYPE_CODE[garment]||garment)+'-'+fileMoc(v)+'].png';
+const fname=v=>'['+pid()+'-'+(TYPE_CODE[garment]||garment)+'_'+fileMoc(v)+'].png';
 
 // --- ticks: the view ids ticked per garment in localStorage; no entry yet = everything ticked ---
 const PICK_KEY=k=>'pm-picks-'+k;

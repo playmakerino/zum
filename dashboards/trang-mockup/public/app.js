@@ -67,7 +67,7 @@ function buildHeaders() {
 
 // ── Data Processing ──────────────────────────────────────────────────────────
 function hasValidFormat(adName) {
-  return /^\[[^-\]]+-[^-_\]]+[-_][^\]]+\]/.test(adName || '');
+  return /^\[[^-]+-[^_]+_.+\]/.test(adName || '');
 }
 
 function splitCreatives() {
@@ -130,7 +130,7 @@ function onPeriodChange() { if (state.config.hasTripleWhaleKey) showSaved(); }
 // ── Side panel (Shopify report editor): Dimensions = which table, Metrics = visible columns ──
 const DIMENSIONS = [
   { key: 'mockups', label: 'Mockup', tip: 'One row per mockup ID from the ad name: every ad with it is added up.' },
-  { key: 'creativesValid', label: 'Image (full format)', tip: 'One row per image, ads named [Print-Type-Mockup]: every ad that uses it is added up. The name shown is the ad with the most spend.' },
+  { key: 'creativesValid', label: 'Image (full format)', tip: 'One row per image, ads named [Print-Type_Mockup]: every ad that uses it is added up. The name shown is the ad with the most spend.' },
   { key: 'creativesSpend', label: 'Image (high spend)', tip: 'One row per image, other ads over $100: every ad that uses it is added up. The name shown is the ad with the most spend.' },
 ];
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };

@@ -13,7 +13,7 @@ Nothing hits the network except loading the mock photos + panel maps from the Sh
 | Control | Effect |
 |---|---|
 | **Pattern file** | The tile image. Decoded once; feeds swatch scan + every compose. |
-| **Pattern ID** | Optional, file names only: downloads are named `[patternid-TYPE-mockupid].png`; empty → derived from the pattern file name. Editing it renames finished images. |
+| **Pattern ID** | Optional, file names only: downloads are named `[patternid-TYPE_mockupid].png`; empty → derived from the pattern file name. Editing it renames finished images. |
 | **Product** | One button per `GARMENTS` key (romper, pajama, menPajama, womenPajama, blanket, sleepbag, blanketHoodie, sweatshirt, zipHoodie), labelled from `GARMENT_LABEL` (missing → the key). |
 | **Gender** | Boy / Girl / All. Filters which model photos show. Auto-derived from trim hue until the user picks manually. Disabled+greyed ("All models are unisex") when no model photo of the garment is boy/girl, i.e. every garment but the kids pajama. |
 | **Print layout** | **All-over**: the pattern repeats over every panel (panel 1 centred on its centroid). **Body + rest**: the pattern centred on the body panel (map R = 20), every other fabric panel takes the background colour or a second pattern. Greyed out for products with no separate body panel (`NO_PLACEMENT`), which print all-over. Layout + rest kind are remembered in the browser; the second pattern is not. |

@@ -43,7 +43,8 @@ function initProductTypeCombo() {
     { value: 'LPL', label: 'Letter Pillow' },
     { value: 'SPL', label: 'Shaped Pillow' },
     { value: 'PNT', label: 'Pennant' },
-    { value: 'PPD', label: 'Poseable Plush Doll' }
+    { value: 'PPD', label: 'Poseable Plush Doll' },
+    { value: 'ACP', label: 'Acrylic Plaque' }
   ].sort((a, b) => a.label.localeCompare(b.label));
   const combo  = document.getElementById('productTypeCombo');
   const input  = document.getElementById('productTypeSearch');

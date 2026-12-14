@@ -599,13 +599,18 @@ const GARMENTS={
                         V('zum-model-women-tshirt-2.jpg?v=1796284138','zum-flatlay-model-map-women-tshirt-2.png?v=1796284114',1.37,[0.536,0.518]),
                         V('zum-model-women-tshirt-3.jpg?v=1796284144','zum-flatlay-model-map-women-tshirt-3.png?v=1796284120',0.9,[0.507,0.506]),
                         V('zum-model-women-tshirt-4.jpg?v=1796284150','zum-flatlay-model-map-women-tshirt-4.png?v=1796284125',0.86,[0.524,0.528]) ] },
+  // compression socks (2026-12-14): on-model photos only, no flatlay; all-over only (NO_PLACEMENT)
+  compressionSocks:{ flats:[],
+                     models:[ V('zum-model-compression-socks-1.jpg?v=1797231887','zum-flatlay-model-map-compression-socks-1.png?v=1797231866',1.09,[0.514,0.534]),
+                              V('zum-model-compression-socks-2.jpg?v=1797231894','zum-flatlay-model-map-compression-socks-2.png?v=1797231875',1.09,[0.67,0.59]),
+                              V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797231880',0.817,[0.5,0.57]) ] },
 };
 const FLAT_KEYS=Object.keys(GARMENTS);
 const flatName=f=>f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
 // view id for download names + the tick cache: mock filename minus zum-flatlay-mock- / zum-model- and the extension
 const viewId=flatName;
 // type code per garment, same codes as the TC forms (img_mockup_device.html)
-const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS', blanket:'BLK', sleepbag:'SLB', blanketHoodie:'BHD', sweatshirt:'CSS', zipHoodie:'ZHD', menTshirt:'MCT', womenSweatshirt:'WCS', kidTshirt:'CTS', womenTshirt:'WCT' };
+const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS', blanket:'BLK', sleepbag:'SLB', blanketHoodie:'BHD', sweatshirt:'CSS', zipHoodie:'ZHD', menTshirt:'MCT', womenSweatshirt:'WCS', kidTshirt:'CTS', womenTshirt:'WCT', compressionSocks:'CPS' };
 // ssshub mockup code per view (GET /api/v1/mockup-garments/{id}, 2026-09-29), keyed by viewId; used in download names.
 // Views without a real code carry the ssshub view id (flatlay, romper_7, ...). Missing key -> viewId.
 const MOC={
@@ -630,6 +635,7 @@ const MOC={
   'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan-ssw-01','women-sweatshirt-2':'kan-ssw-02','women-sweatshirt-3':'kan-ssw-03','women-sweatshirt-4':'kan-ssw-04',
   'kid-tshirt':'flatlay','kid-tshirt-1':'kan-tsk-01','kid-tshirt-2':'kan-tsk-02','kid-tshirt-3':'kan-tsk-03','kid-tshirt-4':'kan-tsk-04',
   'women-tshirt':'flatlay','women-tshirt-1':'kan-tsw-01','women-tshirt-2':'kan-tsw-02','women-tshirt-3':'kan-tsw-03','women-tshirt-4':'kan-tsw-04',
+  'compression-socks-1':'kan-cps-01','compression-socks-2':'kan-cps-02','compression-socks-3':'kan-cps-03',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
@@ -644,7 +650,8 @@ const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BV
   'KAN-ZHK-01':4,'KAN-ZHK-02':4,'PV-FVI-55':4,
   'KAN-TSM-01':4,'KAN-TSM-02':4,'KAN-TSM-03':4,'KAN-TSM-04':4,'KAN-SSW-01':4,'KAN-SSW-02':4,'KAN-SSW-03':4,'KAN-SSW-04':4,
   'KAN-TSK-01':4,'KAN-TSK-02':4,'KAN-TSK-03':4,'KAN-TSK-04':4,
-  'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4 };
+  'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4,
+  'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4 };
 const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2
@@ -1365,7 +1372,7 @@ const store={
 };
 const GARMENT_LABEL={ romper:'Convertible Zippy Romper', pajama:'Two-Piece Pajama Set', menPajama:"Men's Pajama Set",
   womenPajama:"Women's Pajama Set", blanket:'Blanket', sleepbag:'Sleep Bag', blanketHoodie:'Blanket Hoodie', sweatshirt:'Crewneck Sweatshirt', zipHoodie:'Zip Hoodie',
-  menTshirt:"Men's Crewneck T-Shirt", womenSweatshirt:"Women's Crewneck Sweatshirt", kidTshirt:'Crewneck T-Shirt', womenTshirt:"Women's Crewneck T-Shirt" };
+  menTshirt:"Men's Crewneck T-Shirt", womenSweatshirt:"Women's Crewneck Sweatshirt", kidTshirt:'Crewneck T-Shirt', womenTshirt:"Women's Crewneck T-Shirt", compressionSocks:'Compression Socks' };
 const DL_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>';
 
 let garment=GARMENTS[store.get('pm-garment','')] ? store.get('pm-garment','') : 'romper';
@@ -1408,7 +1415,7 @@ const settingsKey=()=>[patName, patImg?patImg.width+'x'+patImg.height:'', parseH
   lay(), lay()==='placement'?restKind+$('bodySize').value+position:'', lay()==='placement'?parseHex($('restHex').value)||'':'',
   lay()==='placement'&&restKind==='pattern'?pat2Name+(pat2Img?pat2Img.width+'x'+pat2Img.height:''):''].join('|');
 // products with no separate body panel: Body + rest is greyed out and they print all-over (the stored choice is kept)
-const NO_PLACEMENT=new Set(['romper','blanket','zipHoodie']);
+const NO_PLACEMENT=new Set(['romper','blanket','zipHoodie','compressionSocks']);
 const lay=()=>NO_PLACEMENT.has(garment)?'allover':layout;
 const needPat2=()=>lay()==='placement'&&restKind==='pattern'&&!pat2Img;
 // compose options for the chosen layout: placement = main pattern on panel 1 (centred on its centroid) + the rest

@@ -603,7 +603,10 @@ const GARMENTS={
   compressionSocks:{ flats:[],
                      models:[ V('zum-model-compression-socks-1.jpg?v=1797231887','zum-flatlay-model-map-compression-socks-1.png?v=1797326305',1.09,[0.514,0.534]),
                               V('zum-model-compression-socks-2.jpg?v=1797231894','zum-flatlay-model-map-compression-socks-2.png?v=1797326315',1,[0.67,0.59]),
-                              V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797326322',1.01,[0.5,0.57]) ] },
+                              V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797326322',1.01,[0.5,0.57]),
+                              V('zum-model-compression-socks-4.jpg?v=1797388878','zum-flatlay-model-map-compression-socks-4.png?v=1797388856',1.16,[0.5,0.5]),
+                              V('zum-model-compression-socks-5.jpg?v=1797388885','zum-flatlay-model-map-compression-socks-5.png?v=1797388865',0.9,[0.5,0.524]),
+                              V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871',1.03,[0.5,0.62]) ] },
 };
 const FLAT_KEYS=Object.keys(GARMENTS);
 const flatName=f=>f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
@@ -635,7 +638,7 @@ const MOC={
   'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan-ssw-01','women-sweatshirt-2':'kan-ssw-02','women-sweatshirt-3':'kan-ssw-03','women-sweatshirt-4':'kan-ssw-04',
   'kid-tshirt':'flatlay','kid-tshirt-1':'kan-tsk-01','kid-tshirt-2':'kan-tsk-02','kid-tshirt-3':'kan-tsk-03','kid-tshirt-4':'kan-tsk-04',
   'women-tshirt':'flatlay','women-tshirt-1':'kan-tsw-01','women-tshirt-2':'kan-tsw-02','women-tshirt-3':'kan-tsw-03','women-tshirt-4':'kan-tsw-04',
-  'compression-socks-1':'kan-cps-01','compression-socks-2':'kan-cps-02','compression-socks-3':'kan-cps-03',
+  'compression-socks-1':'kan-cps-01','compression-socks-2':'kan-cps-02','compression-socks-3':'kan-cps-03','compression-socks-4':'kan-cps-04','compression-socks-5':'kan-cps-05','compression-socks-6':'kan-cps-06',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
@@ -651,7 +654,7 @@ const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BV
   'KAN-TSM-01':4,'KAN-TSM-02':4,'KAN-TSM-03':4,'KAN-TSM-04':4,'KAN-SSW-01':4,'KAN-SSW-02':4,'KAN-SSW-03':4,'KAN-SSW-04':4,
   'KAN-TSK-01':4,'KAN-TSK-02':4,'KAN-TSK-03':4,'KAN-TSK-04':4,
   'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4,
-  'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4 };
+  'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4,'KAN-CPS-04':4,'KAN-CPS-05':4,'KAN-CPS-06':4 };
 const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2

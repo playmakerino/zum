@@ -20,11 +20,12 @@ const todayInShop = () => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }
 
 // Campaign groups by name (user 2026-12-17): TC by type ("TC | Prd" also covers "TC | Prds"),
 // IC by the bid tag in its name (B31 = bid cap, RO3 / .RO2.8 = ROAS goal, C24 = cost cap, none = no tag),
-// DABA = any other name holding "DABA" ("(DABA) | YR", "WW CA | DABA Signature"), other = the rest.
+// DABA = any other name holding "DABA" ("(DABA) | YR", "WW CA | DABA Signature"), Ret = names starting "Ret" (user 2026-12-17), other = the rest.
 const SEGMENTS = [
   ['daba', 'DABA'],
   ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_none', 'IC · No bid tag'],
   ['tc_prd', 'TC · Prd'], ['tc_moc', 'TC · Moc'], ['tc_img', 'TC · Img'], ['tc_vid', 'TC · Vid'], ['tc_other', 'TC · Other'],
+  ['ret', 'Ret'],
   ['other', 'Other'],
 ];
 
@@ -43,6 +44,7 @@ function twQuery(start, end) {
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?C[0-9]'), 'ic_c',
     startsWith(campaign_name, 'IC'), 'ic_none',
     positionCaseInsensitive(campaign_name, 'DABA') > 0, 'daba',
+    startsWith(campaign_name, 'Ret'), 'ret',
     'other') AS seg,
   sum(spend) AS spend, sum(impressions) AS imp, sum(clicks) AS clk,
   sum(order_revenue) AS rev, sum(orders_quantity) AS ord

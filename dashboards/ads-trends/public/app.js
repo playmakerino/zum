@@ -172,7 +172,7 @@ function renderSegTable() {
   if (!segs.length) { box.innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
   const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;
-  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', other: 'Campaigns that are not DABA, IC or TC (Ret, YR, BF, WW CA...).' };
+  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', ret: 'Campaigns whose name starts with "Ret".', other: 'Campaigns that are not DABA, IC, TC or Ret (YR, BF, WW CA...).' };
   const val = t => `${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span>`;
   const name = (text, tipText) => `<span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(text)}</span>`;
   const row = (text, tipText, get, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td class="seg-dim">${name(text, tipText)}</td>`
@@ -182,8 +182,8 @@ function renderSegTable() {
   const rows = segs.map(([k, text], i) => {
     const fam = k.split('_')[0];
     const last = (fam === 'ic' || fam === 'tc') && !(segs[i + 1]?.[0].startsWith(fam + '_'));
-    // DABA and Other are groups of their own (no sub-groups), so they are bold like IC Total / TC Total
-    return row(text, tip[k], d => d.seg[k], fam === 'daba' || fam === 'other' ? 'seg-sum' : '')
+    // DABA, Ret and Other are groups of their own (no sub-groups), so they are bold like IC Total / TC Total
+    return row(text, tip[k], d => d.seg[k], fam === 'daba' || fam === 'ret' || fam === 'other' ? 'seg-sum' : '')
       + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
   }).join('');
   box.innerHTML = `<div class="seg-wrap"><div class="seg-scroll"><table class="seg-table">

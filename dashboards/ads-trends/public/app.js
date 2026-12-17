@@ -159,12 +159,15 @@ function drawChart(box, dates, prevDates, series, cfg) {
   });
 }
 
-// ── Spend + ROAS per campaign group, laid out as a Polaris report table (Reports → Total sales by
-// product variant, measured 2026-12-17): column names first, Total account as the Summary row under
-// them, one row per group, days as fixed-width columns (oldest left), each cell = spend then ROAS.
-// Opens scrolled to the right end so the latest days show; the group column stays put, with the 6px
-// Polaris edge shadows while columns are hidden on either side. Groups come from the server
-// (SEGMENTS in server.js); a group with no spend in the range is hidden.
+// ── Spend + ROAS per campaign group, laid out as a Polaris report table in Nested mode (Reports →
+// Total sales by product variant → Nested, measured 2026-12-17): two dimension columns, Campaign group
+// and Type. A group row holds the group name in the first column and its totals in bold (600); its
+// types follow with the first column empty, the type name in the second, numbers regular. No
+// background, no expand/collapse (as Shopify). Total account is the Summary row under the column names.
+// Days are fixed-width columns (oldest left), each cell = spend then ROAS; opens scrolled to the right
+// end, the two name columns stay put with the 6px Polaris edge shadows. Groups come from the server
+// (SEGMENTS in server.js, ids "<family>_<type>" for families with types); empty ones are hidden.
+const SEG_COL = { d1: 120, d2: 112, day: 132 };
 function renderSegTable() {
   const { cur } = current;
   const box = $('t-seg');
@@ -172,28 +175,32 @@ function renderSegTable() {
   if (!segs.length) { box.innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
   const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;
-  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', ret: 'Campaigns whose name starts with "Ret".', other: 'Campaigns that are not DABA, IC, TC or Ret (YR, BF, WW CA...).' };
+  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic: 'All IC campaigns: the sum of the bid types below.', tc: 'All TC campaigns: the sum of the types below.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', ret: 'Campaigns whose name starts with "Ret".', other: 'Campaigns that are not DABA, IC, TC or Ret (YR, BF, WW CA...).' };
   const val = t => `${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span>`;
-  const name = (text, tipText) => `<span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(text)}</span>`;
-  const row = (text, tipText, get, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td class="seg-dim">${name(text, tipText)}</td>`
-    + days.map(d => `<td class="td-metric">${val(get(d))}</td>`).join('') + '</tr>';
-  // IC Total / TC Total = sum of the IC / TC groups shown, placed after the last group of the family
-  const famTotal = (fam, d) => segs.filter(([k]) => k.startsWith(fam + '_')).reduce((t, [k]) => ({ spend: t.spend + d.seg[k].spend, rev: t.rev + d.seg[k].rev }), { spend: 0, rev: 0 });
-  const rows = segs.map(([k, text], i) => {
-    const fam = k.split('_')[0];
-    const last = (fam === 'ic' || fam === 'tc') && !(segs[i + 1]?.[0].startsWith(fam + '_'));
-    // DABA, Ret and Other are groups of their own (no sub-groups), so they are bold like IC Total / TC Total
-    return row(text, tip[k], d => d.seg[k], fam === 'daba' || fam === 'ret' || fam === 'other' ? 'seg-sum' : '')
-      + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
+  const name = (text, tipText) => text ? `<span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(text)}</span>` : '';
+  const metrics = get => days.map(d => `<td class="td-metric">${val(get(d))}</td>`).join('');
+  // families in server order: [{ key, name, types: [[id, type name], ...] }]
+  const fams = [];
+  for (const [k, label] of segs) {
+    const [fam, type] = k.includes('_') ? [k.split('_')[0], label.split(' · ')[1] || label] : [k, null];
+    let f = fams.at(-1);
+    if (!f || f.key !== fam) fams.push(f = { key: fam, name: type ? fam.toUpperCase() : label, types: [] });
+    if (type) f.types.push([k, type]);
+  }
+  const sum = (ids, d) => ids.reduce((t, k) => ({ spend: t.spend + d.seg[k].spend, rev: t.rev + d.seg[k].rev }), { spend: 0, rev: 0 });
+  const rows = fams.map(f => {
+    const ids = f.types.length ? f.types.map(([k]) => k) : [f.key];
+    const head = `<tr class="seg-group${f.types.length ? ' has-types' : ''}"><td class="seg-d1">${name(f.name, tip[f.key])}</td><td class="seg-d2"></td>${metrics(d => sum(ids, d))}</tr>`;
+    return head + f.types.map(([k, type], i) => `<tr class="seg-type${i === f.types.length - 1 ? ' last' : ''}"><td class="seg-d1"></td><td class="seg-d2">${name(type, tip[k])}</td>${metrics(d => d.seg[k])}</tr>`).join('');
   }).join('');
   box.innerHTML = `<div class="seg-wrap"><div class="seg-scroll"><table class="seg-table">
-    <colgroup><col class="c-dim">${days.map(() => '<col class="c-day">').join('')}</colgroup>
-    <thead><tr><th class="seg-dim">Campaign group</th>${days.map(d => `<th class="th-day">${shortDate(d.date)}</th>`).join('')}</tr>
-    <tr class="total-row"><td class="seg-dim">${name('Total account', 'Every Meta campaign of the account.')}</td>${days.map(d => `<td class="td-metric">${val(d.all)}</td>`).join('')}</tr></thead>
+    <colgroup><col style="width:${SEG_COL.d1}px"><col style="width:${SEG_COL.d2}px">${days.map(() => `<col style="width:${SEG_COL.day}px">`).join('')}</colgroup>
+    <thead><tr><th class="seg-d1">Campaign group</th><th class="seg-d2">Type</th>${days.map(d => `<th class="th-day">${shortDate(d.date)}</th>`).join('')}</tr>
+    <tr class="total-row"><td class="seg-d1">${name('Total account', 'Every Meta campaign of the account.')}</td><td class="seg-d2"></td>${metrics(d => d.all)}</tr></thead>
     <tbody>${rows}</tbody></table></div><div class="seg-end"></div></div>
     <div class="card-foot"><span class="debug-line">Each cell: spend, then ROAS (Triple Attribution, 7-day window).</span></div>`;
-  // fixed layout needs a set width: sum of the columns (table as wide as its columns, Polaris)
-  box.querySelector('.seg-table').style.width = (160 + 132 * days.length) + 'px';
+  // fixed layout needs a set width: the sum of the columns (table as wide as its columns, Polaris)
+  box.querySelector('.seg-table').style.width = (SEG_COL.d1 + SEG_COL.d2 + SEG_COL.day * days.length) + 'px';
   const sc = box.querySelector('.seg-scroll');
   const shadows = () => {
     box.classList.toggle('sx-start', sc.scrollLeft > 0);

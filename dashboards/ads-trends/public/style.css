@@ -51,34 +51,44 @@ button{line-height:20px}
 .chart-tip .tip-row b{font-weight:600}
 .chart-tip i{display:inline-block;width:8px;height:8px;border-radius:2px}
 
-/* Campaign group table (widths: the widest cell, a bold "$16,857 2.78", needs 84px + 40px padding) = Polaris report table (Reports → Total sales by product variant, measured
-   2026-12-17; base rules in shared.css): header 37px, Summary row #f2f2f2 600, rows 36px (no image),
-   numbers right-aligned 28px from the cell edge, a line right of the dimension column only, fixed
-   column widths, table as wide as its columns. The card clips its corners (overflow:clip). */
+/* Campaign group table = Polaris report table, Nested mode (Reports → Total sales by product variant,
+   measured 2026-12-17; base rules in shared.css): header 37px, Summary row #f2f2f2 600, rows 36px (no
+   image), numbers right-aligned 28px from the cell edge, fixed column widths (SEG_COL in app.js; a day
+   needs 84px for a bold "$16,857 2.78" + 40px padding), table as wide as its columns. Group rows:
+   numbers 600, no background; type rows: regular. A line right of the second name column only.
+   The card clips its corners (overflow:clip). */
 .seg-card{overflow:clip}
 .seg-wrap{position:relative}
 .seg-scroll{overflow-x:auto;scrollbar-width:thin}
 .seg-table{width:auto;table-layout:fixed;border-collapse:collapse}
-.seg-table col.c-dim{width:160px}
-.seg-table col.c-day{width:132px}
 .seg-table thead{position:static}
 .seg-table th,.seg-table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg-table thead tr th.th-day{text-align:right;padding-right:28px;box-shadow:inset 0 -1px 0 #f2f2f2}
-.seg-table th.seg-dim{text-align:left;padding-left:12px;box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
 .seg-table tbody td{height:36px}
-/* group rows (DABA, IC Total, TC Total, Ret, Other; user 2026-12-17) = the Summary row a step lighter:
-   Summary #f2f2f2 / 600 / #101010 (ROAS #4a4a4a) → #f7f7f7 / 550 / #303030 (ROAS #616161), Polaris tokens */
-.seg-table tr.seg-sum td{font-weight:550;color:#303030;background:#f7f7f7}
+.seg-table tr.seg-group td.td-metric{font-weight:600}
 .seg-table .seg-roas{margin-left:8px;color:#616161}
 .seg-table tr.total-row .seg-roas{color:#4a4a4a}
-/* the group column stays put while the days scroll; white (Summary: #f2f2f2) so days pass under it */
-.seg-table .seg-dim{position:sticky;left:0;z-index:2;background:#fff;overflow:visible}
-.seg-table tr.total-row td.seg-dim{background:#f2f2f2;box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
+/* the two name columns stay put while the days scroll; white (Summary: #f2f2f2) so days pass under them */
+.seg-table .seg-d1,.seg-table .seg-d2{position:sticky;z-index:2;background:#fff;text-align:left;padding-left:12px}
+.seg-table .seg-d1{left:0}
+.seg-table .seg-d2{left:120px;overflow:visible}
+.seg-table tr.total-row .seg-d1,.seg-table tr.total-row .seg-d2{background:#f2f2f2}
+/* lines (!important: shared.css draws a right line on every name cell with a stronger selector):
+   bottom line under every row, a line right of the Type column. Under a type row the group
+   column has no line, so the group name reads as covering its types; the last type closes the group. */
+.seg-table thead tr th.seg-d1{box-shadow:inset 0 -1px 0 #f2f2f2}
+.seg-table thead tr th.seg-d2,.seg-table thead tr.total-row td.seg-d2{box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
+.seg-table thead tr.total-row td.seg-d1{box-shadow:inset 0 -1px 0 #f2f2f2}
+.seg-table tbody td.seg-d1{box-shadow:inset 0 -1px 0 #f2f2f2!important}
+.seg-table tbody tr.has-types td.seg-d1,.seg-table tbody tr.seg-type:not(.last) td.seg-d1{box-shadow:none!important}
+.seg-table tbody td.seg-d2{box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2!important}
+.seg-table tbody tr:last-child td.seg-d1{box-shadow:none!important}
+.seg-table tbody tr:last-child td.seg-d2{box-shadow:inset -1px 0 0 #f2f2f2!important}
 /* Polaris _StartShadow / _EndShadow: 6px, shown while columns are hidden on that side */
-.seg-table .seg-dim::after,.seg-end{content:'';position:absolute;top:0;bottom:0;width:6px;pointer-events:none;opacity:0;transition:opacity .3s cubic-bezier(.25,.1,.25,1)}
-.seg-table .seg-dim::after{right:-6px;background:linear-gradient(to right,rgba(26,26,26,.1),transparent)}
+.seg-table .seg-d2::after,.seg-end{content:'';position:absolute;top:0;bottom:0;width:6px;pointer-events:none;opacity:0;transition:opacity .3s cubic-bezier(.25,.1,.25,1)}
+.seg-table .seg-d2::after{right:-6px;background:linear-gradient(to right,rgba(26,26,26,.1),transparent)}
 .seg-end{right:0;background:linear-gradient(to left,rgba(26,26,26,.1),transparent)}
-.sx-start .seg-table .seg-dim::after,.sx-end .seg-end{opacity:1}
+.sx-start .seg-table .seg-d2::after,.sx-end .seg-end{opacity:1}
 
 .loading .metric-card,.loading .seg-card{opacity:.5;transition:opacity .15s}
 .footnote{color:#616161;font-size:12px;line-height:18px;padding:0 4px 16px}

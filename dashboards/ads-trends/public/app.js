@@ -182,7 +182,8 @@ function renderSegTable() {
   const rows = segs.map(([k, text], i) => {
     const fam = k.split('_')[0];
     const last = (fam === 'ic' || fam === 'tc') && !(segs[i + 1]?.[0].startsWith(fam + '_'));
-    return row(text, tip[k], d => d.seg[k])
+    // DABA and Other are groups of their own (no sub-groups), so they are bold like IC Total / TC Total
+    return row(text, tip[k], d => d.seg[k], fam === 'daba' || fam === 'other' ? 'seg-sum' : '')
       + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
   }).join('');
   box.innerHTML = `<div class="seg-wrap"><div class="seg-scroll"><table class="seg-table">

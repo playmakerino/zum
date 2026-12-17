@@ -51,28 +51,34 @@ button{line-height:20px}
 .chart-tip .tip-row b{font-weight:600}
 .chart-tip i{display:inline-block;width:8px;height:8px;border-radius:2px}
 
-.table-card{margin-top:12px;overflow:hidden}
-.table-card .table-scroll{overflow-x:auto}
-.table-card table{border-collapse:collapse;width:100%}
-/* small tables: header not sticky (shared.css top:52px inside the sideways scroller pushes it over the rows) */
-.table-card thead{position:static}
-.table-card thead th{position:static;text-align:right;white-space:nowrap;box-shadow:inset 0 -1px 0 #f2f2f2}
-.table-card thead th:first-child{box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
-.table-card thead th:first-child,.table-card tbody td:first-child{text-align:left}
-.table-card tbody td{text-align:right;white-space:nowrap}
-.table-card tbody td:first-child{box-shadow:inset -1px 0 0 #f2f2f2,inset 0 -1px 0 #f2f2f2}
-.table-card tbody tr:last-child td:first-child{box-shadow:inset -1px 0 0 #f2f2f2}
-.table-card .swatch{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px;vertical-align:1px}
-.table-card .sub{color:#616161;font-weight:400;margin-left:4px}
+/* Campaign group table (widths: the widest cell, a bold "$16,857 2.78", needs 84px + 40px padding) = Polaris report table (Reports → Total sales by product variant, measured
+   2026-12-17; base rules in shared.css): header 37px, Summary row #f2f2f2 600, rows 36px (no image),
+   numbers right-aligned 28px from the cell edge, a line right of the dimension column only, fixed
+   column widths, table as wide as its columns. The card clips its corners (overflow:clip). */
+.seg-card{overflow:clip}
+.seg-wrap{position:relative}
+.seg-scroll{overflow-x:auto;scrollbar-width:thin}
+.seg-table{width:auto;table-layout:fixed;border-collapse:collapse}
+.seg-table col.c-dim{width:160px}
+.seg-table col.c-day{width:132px}
+.seg-table thead{position:static}
+.seg-table th,.seg-table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-table thead tr th.th-day{text-align:right;padding-right:28px;box-shadow:inset 0 -1px 0 #f2f2f2}
+.seg-table th.seg-dim{text-align:left;padding-left:12px;box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
+.seg-table tbody td{height:36px}
+.seg-table tr.seg-sum td{font-weight:600}
+.seg-table .seg-roas{margin-left:8px;color:#616161;font-weight:400}
+.seg-table tr.total-row .seg-roas{color:#4a4a4a}
+/* the group column stays put while the days scroll; white (Summary: #f2f2f2) so days pass under it */
+.seg-table .seg-dim{position:sticky;left:0;z-index:2;background:#fff;overflow:visible}
+.seg-table tr.total-row td.seg-dim{background:#f2f2f2;box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
+/* Polaris _StartShadow / _EndShadow: 6px, shown while columns are hidden on that side */
+.seg-table .seg-dim::after,.seg-end{content:'';position:absolute;top:0;bottom:0;width:6px;pointer-events:none;opacity:0;transition:opacity .3s cubic-bezier(.25,.1,.25,1)}
+.seg-table .seg-dim::after{right:-6px;background:linear-gradient(to right,rgba(26,26,26,.1),transparent)}
+.seg-end{right:0;background:linear-gradient(to left,rgba(26,26,26,.1),transparent)}
+.sx-start .seg-table .seg-dim::after,.sx-end .seg-end{opacity:1}
 
-/* DABA / IC / TC: the group column stays put while the days scroll sideways; ROAS under spend in each cell */
-.seg-table{width:auto!important;min-width:100%}
-.seg-table .seg-name{position:sticky;left:0;z-index:1;background:#fff;min-width:140px;text-align:left!important;box-shadow:inset -1px 0 0 #f2f2f2,inset 0 -1px 0 #f2f2f2!important}
-.seg-table .seg-roas{display:block;font-weight:400;color:#616161}
-.seg-table tr.seg-sum td{font-weight:600;background:#f7f7f7}
-.seg-table tr.seg-account td{border-top:1px solid #e3e3e3}
-
-.loading .metric-card,.loading .table-card{opacity:.5;transition:opacity .15s}
+.loading .metric-card,.loading .seg-card{opacity:.5;transition:opacity .15s}
 .footnote{color:#616161;font-size:12px;line-height:18px;padding:0 4px 16px}
 
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);padding:8px 16px;opacity:0;pointer-events:none;transition:.2s;z-index:1100}

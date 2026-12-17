@@ -159,32 +159,48 @@ function drawChart(box, dates, prevDates, series, cfg) {
   });
 }
 
-// ── Spend + ROAS per campaign group: one row per group, columns = each day, oldest left;
-// opens scrolled to the right end so the latest days show; each cell holds spend with ROAS under it. Groups come from the server (SEGMENTS in server.js); a group with no
-// spend in the range is hidden.
+// ── Spend + ROAS per campaign group, laid out as a Polaris report table (Reports → Total sales by
+// product variant, measured 2026-12-17): column names first, Total account as the Summary row under
+// them, one row per group, days as fixed-width columns (oldest left), each cell = spend then ROAS.
+// Opens scrolled to the right end so the latest days show; the group column stays put, with the 6px
+// Polaris edge shadows while columns are hidden on either side. Groups come from the server
+// (SEGMENTS in server.js); a group with no spend in the range is hidden.
 function renderSegTable() {
   const { cur } = current;
+  const box = $('t-seg');
   const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend));
-  if (!segs.length) { $('t-seg').innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
+  if (!segs.length) { box.innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
   const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;
   const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', other: 'Campaigns that are not DABA, IC or TC (Ret, YR, BF, WW CA...).' };
-  // one cell = spend (whole dollars) over ROAS
-  const cell = t => `<td>${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span></td>`;
-  const row = (name, tipText, get, cls = '') => `<tr class="${cls}"><td class="seg-name"><span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(name)}</span></td>`
-    + days.map(d => cell(get(d))).join('') + '</tr>';
+  const val = t => `${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span>`;
+  const name = (text, tipText) => `<span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(text)}</span>`;
+  const row = (text, tipText, get, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td class="seg-dim">${name(text, tipText)}</td>`
+    + days.map(d => `<td class="td-metric">${val(get(d))}</td>`).join('') + '</tr>';
   // IC Total / TC Total = sum of the IC / TC groups shown, placed after the last group of the family
   const famTotal = (fam, d) => segs.filter(([k]) => k.startsWith(fam + '_')).reduce((t, [k]) => ({ spend: t.spend + d.seg[k].spend, rev: t.rev + d.seg[k].rev }), { spend: 0, rev: 0 });
-  const rows = segs.map(([k, name], i) => {
+  const rows = segs.map(([k, text], i) => {
     const fam = k.split('_')[0];
     const last = (fam === 'ic' || fam === 'tc') && !(segs[i + 1]?.[0].startsWith(fam + '_'));
-    return row(name, tip[k], d => d.seg[k])
+    return row(text, tip[k], d => d.seg[k])
       + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
-  }).join('') + row('Total account', 'Every Meta campaign of the account.', d => d.all, 'seg-sum seg-account');
-  $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead><tr><th class="seg-name">Group<span class="seg-roas">Spend / ROAS</span></th>${days.map(d => `<th>${shortDate(d.date)}</th>`).join('')}</tr></thead>
-    <tbody>${rows}</tbody></table></div>`;
-  const sc = $('t-seg').querySelector('.table-scroll');
+  }).join('');
+  box.innerHTML = `<div class="seg-wrap"><div class="seg-scroll"><table class="seg-table">
+    <colgroup><col class="c-dim">${days.map(() => '<col class="c-day">').join('')}</colgroup>
+    <thead><tr><th class="seg-dim">Campaign group</th>${days.map(d => `<th class="th-day">${shortDate(d.date)}</th>`).join('')}</tr>
+    <tr class="total-row"><td class="seg-dim">${name('Total account', 'Every Meta campaign of the account.')}</td>${days.map(d => `<td class="td-metric">${val(d.all)}</td>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div><div class="seg-end"></div></div>
+    <div class="card-foot"><span class="debug-line">Each cell: spend, then ROAS (Triple Attribution, 7-day window).</span></div>`;
+  // fixed layout needs a set width: sum of the columns (table as wide as its columns, Polaris)
+  box.querySelector('.seg-table').style.width = (160 + 132 * days.length) + 'px';
+  const sc = box.querySelector('.seg-scroll');
+  const shadows = () => {
+    box.classList.toggle('sx-start', sc.scrollLeft > 0);
+    box.classList.toggle('sx-end', sc.scrollLeft < sc.scrollWidth - sc.clientWidth - 1);
+  };
+  sc.addEventListener('scroll', shadows, { passive: true });
   sc.scrollLeft = sc.scrollWidth;
+  shadows();
 }
 
 // ── Revenue by product created month: last 12 months of the range + one "Older" column.

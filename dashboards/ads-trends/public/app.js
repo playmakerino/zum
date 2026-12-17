@@ -170,8 +170,16 @@ function renderSegTable() {
   const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.' };
   // one cell = spend (whole dollars) over ROAS
   const cell = t => `<td>${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span></td>`;
-  const rows = segs.map(([k, name]) => `<tr><td class="seg-name"><span${tip[k] ? ` data-tip="${esc(tip[k])}"` : ''}>${esc(name)}</span></td>`
-    + days.map(d => cell(d.seg[k])).join('') + '</tr>').join('');
+  const row = (name, tipText, get, cls = '') => `<tr class="${cls}"><td class="seg-name"><span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(name)}</span></td>`
+    + days.map(d => cell(get(d))).join('') + '</tr>';
+  // IC Total / TC Total = sum of the IC / TC groups shown, placed after the last group of the family
+  const famTotal = (fam, d) => segs.filter(([k]) => k.startsWith(fam + '_')).reduce((t, [k]) => ({ spend: t.spend + d.seg[k].spend, rev: t.rev + d.seg[k].rev }), { spend: 0, rev: 0 });
+  const rows = segs.map(([k, name], i) => {
+    const fam = k.split('_')[0];
+    const last = fam !== 'daba' && !(segs[i + 1]?.[0].startsWith(fam + '_'));
+    return row(name, tip[k], d => d.seg[k])
+      + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
+  }).join('');
   $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead><tr><th class="seg-name">Group<span class="seg-roas">Spend / ROAS</span></th>${days.map(d => `<th>${shortDate(d.date)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
   const sc = $('t-seg').querySelector('.table-scroll');

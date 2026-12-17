@@ -1,4 +1,5 @@
 // ads-trends: Meta Ads trends from Triple Whale, laid out like Shopify Analytics.
+// Revenue and orders: Triple Attribution, 7-day window (user 2026-12-17), not what Meta reports.
 // /api/data?start&end returns one entry per day: all = { spend, imp, clk, rev, ord } of every ad,
 // seg = { <campaign group>: { spend, rev } }. A comparison range is a second call.
 
@@ -69,7 +70,7 @@ const CARDS = [
   { id: 'c-spend', title: 'Ad spend', tip: 'Total Meta ad spend.', metric: 'spend', fmt: money, axis: moneyAxis, good: null, groups: [['all', 'Ad spend']] },
   { id: 'c-cpm', title: 'CPM', tip: 'Cost per 1,000 impressions: spend / impressions × 1,000.', metric: 'cpm', fmt: money, axis: moneyAxis, good: 'down', groups: [['all', 'CPM']] },
   { id: 'c-cpc', title: 'CPC', tip: 'Cost per click: spend / clicks (all clicks).', metric: 'cpc', fmt: money, axis: moneyAxis, good: 'down', groups: [['all', 'CPC']] },
-  { id: 'c-aov', title: 'AOV', tip: 'Average order value: purchase value / purchases, as reported by Meta.', metric: 'aov', fmt: money, axis: moneyAxis, good: 'up', groups: [['all', 'AOV']] },
+  { id: 'c-aov', title: 'AOV', tip: 'Average order value: revenue / orders, Triple Attribution with a 7-day window.', metric: 'aov', fmt: money, axis: moneyAxis, good: 'up', groups: [['all', 'AOV']] },
 ];
 
 function renderCard(cfg) {
@@ -167,7 +168,7 @@ function renderSegTable() {
   if (!segs.length) { $('t-seg').innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
   const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;
-  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.' };
+  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.', other: 'Campaigns that are not DABA, IC or TC (Ret, YR, BF, WW CA...).' };
   // one cell = spend (whole dollars) over ROAS
   const cell = t => `<td>${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span></td>`;
   const row = (name, tipText, get, cls = '') => `<tr class="${cls}"><td class="seg-name"><span${tipText ? ` data-tip="${esc(tipText)}"` : ''}>${esc(name)}</span></td>`
@@ -176,10 +177,10 @@ function renderSegTable() {
   const famTotal = (fam, d) => segs.filter(([k]) => k.startsWith(fam + '_')).reduce((t, [k]) => ({ spend: t.spend + d.seg[k].spend, rev: t.rev + d.seg[k].rev }), { spend: 0, rev: 0 });
   const rows = segs.map(([k, name], i) => {
     const fam = k.split('_')[0];
-    const last = fam !== 'daba' && !(segs[i + 1]?.[0].startsWith(fam + '_'));
+    const last = (fam === 'ic' || fam === 'tc') && !(segs[i + 1]?.[0].startsWith(fam + '_'));
     return row(name, tip[k], d => d.seg[k])
       + (last ? row(`${fam.toUpperCase()} Total`, `Sum of the ${fam.toUpperCase()} groups above.`, d => famTotal(fam, d), 'seg-sum') : '');
-  }).join('');
+  }).join('') + row('Total account', 'Every Meta campaign of the account.', d => d.all, 'seg-sum seg-account');
   $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead><tr><th class="seg-name">Group<span class="seg-roas">Spend / ROAS</span></th>${days.map(d => `<th>${shortDate(d.date)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
   const sc = $('t-seg').querySelector('.table-scroll');
@@ -192,7 +193,7 @@ let products = null; // { cur, prev, curRange, prevRange } or { error }
 function renderProducts() {
   const el = $('c-products');
   const title = 'Revenue by product created month';
-  const tip = 'Product revenue after discounts (no shipping, no tax) of orders Triple Whale attributes to Meta, by the month the product was created. Older also holds products no longer on Shopify.';
+  const tip = 'Product revenue after discounts (no shipping, no tax) of orders Triple Whale attributes to Meta (Triple Attribution, 7-day window), by the month the product was created. Older also holds products no longer on Shopify.';
   const draw = (head, legend) => {
     el.innerHTML = `<div class="metric-head"><span class="metric-title" data-tip-title="${title}" data-tip="${tip}">${title}</span>${head}</div><div class="chart"></div><div class="legend">${legend}</div>`;
     return el.querySelector('.chart');
@@ -277,7 +278,7 @@ function renderAll() {
   if (!current) return;
   CARDS.forEach(renderCard);
   renderSegTable();
-  $('footnote').textContent = 'Data: Triple Whale (Meta Ads, purchase value = Meta omni purchase value). Ranges end yesterday.';
+  $('footnote').textContent = 'Data: Triple Whale (Meta Ads; revenue, orders and ROAS by Triple Attribution, 7-day window). Ranges end yesterday.';
   $('updatedAt').textContent = 'Updated ' + new Date(current.cur.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 

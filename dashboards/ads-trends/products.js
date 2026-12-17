@@ -66,12 +66,12 @@ async function loadMonths(ids) {
   await Promise.all([run(), run(), run(), run()]);
 }
 
-// Meta orders in Triple Whale: one row per order (Triple Attribution, lifetime = the shop's default model)
+// Meta orders in Triple Whale: one row per order (Triple Attribution, 7-day window like the rest of the page)
 const productQuery = (start, end) => `SELECT p.product_id AS pid,
   sum(p.product_name_price * p.product_name_quantity_sold - p.discount_amount_for_product) AS rv
 FROM pixel_orders_table ARRAY JOIN products_info AS p
 WHERE event_date BETWEEN '${start}' AND '${end}' AND channel = 'facebook-ads'
-  AND model = 'Triple Attribution' AND attribution_window = 'lifetime'
+  AND model = 'Triple Attribution' AND attribution_window = '7_days'
 GROUP BY pid LIMIT 50000`;
 
 // → { 'YYYY-MM': revenue, '': revenue of products no longer on Shopify }

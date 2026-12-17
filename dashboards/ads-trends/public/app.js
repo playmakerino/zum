@@ -162,27 +162,6 @@ function drawChart(box, dates, prevDates, series, cfg) {
   });
 }
 
-// ── Breakdown tables (one per split): spend, share of spend, purchase value, ROAS, purchases, AOV
-function renderTable(id, groups) {
-  const { cur, prev } = current;
-  const rows = groups.map(([g, name], i) => ({ name, color: COLORS[i], t: sumGroup(cur.days, g), p: prev ? sumGroup(prev.days, g) : null }));
-  const total = sumGroup(cur.days, 'all'), totalP = prev ? sumGroup(prev.days, 'all') : null;
-  const cols = [
-    ['Ad spend', t => t.spend, money, null],
-    ['% of spend', t => total.spend ? t.spend / total.spend * 100 : null, v => v == null ? '–' : v.toFixed(1) + '%', null, true],
-    ['Purchase value', t => t.rev, money, 'up'],
-    ['ROAS', M.roas, ratio, 'up'],
-    ['Purchases', t => t.ord, v => Math.round(v).toLocaleString('en-US'), 'up'],
-    ['AOV', M.aov, money, 'up'],
-    ['CPM', M.cpm, money, 'down'],
-    ['CPC', M.cpc, money, 'down'],
-  ];
-  const cell = (t, p, [, fn, fmt, good, noDelta]) => `<td class="td-metric">${fmt(fn(t))}${p && !noDelta ? ' ' + deltaHtml(fn(t), fn(p), good) : ''}</td>`;
-  $(id).innerHTML = `<div class="table-scroll"><table><thead><tr><th>Group</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr>
-    <tr class="total-row"><td>Total</td>${cols.map(c => cell(total, totalP, c)).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr><td><span class="swatch" style="background:${r.color}"></span>${esc(r.name)}</td>${cols.map(c => cell(r.t, r.p, c)).join('')}</tr>`).join('')}</tbody></table></div>`;
-}
-
 // ── Spend + ROAS per campaign group per day (newest day first, Total row on top).
 // Groups come from the server (SEGMENTS in server.js); a group with no spend in the range is hidden.
 function renderSegTable() {
@@ -290,8 +269,6 @@ function renderAll() {
   renderProducts();
   if (!current) return;
   CARDS.forEach(renderCard);
-  renderTable('t-tc', [['tc', 'TC campaigns'], ['nontc', 'Other campaigns']]);
-  renderTable('t-cat', [['cat', 'Catalog ads'], ['rest', 'Other ads']]);
   renderSegTable();
   const unknown = current.cur.catalogUnknown;
   $('footnote').textContent = 'Data: Triple Whale (Meta Ads, purchase value = Meta omni purchase value). Ranges end yesterday.'

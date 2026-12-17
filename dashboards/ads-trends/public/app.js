@@ -158,14 +158,14 @@ function drawChart(box, dates, prevDates, series, cfg) {
   });
 }
 
-// ── Spend + ROAS per campaign group: one row per group, columns = each day, newest first;
-// each cell holds spend with ROAS under it. Groups come from the server (SEGMENTS in server.js); a group with no
+// ── Spend + ROAS per campaign group: one row per group, columns = each day, oldest left;
+// opens scrolled to the right end so the latest days show; each cell holds spend with ROAS under it. Groups come from the server (SEGMENTS in server.js); a group with no
 // spend in the range is hidden.
 function renderSegTable() {
   const { cur } = current;
   const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend));
   if (!segs.length) { $('t-seg').innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
-  const days = [...cur.days].reverse();
+  const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;
   const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.' };
   // one cell = spend (whole dollars) over ROAS
@@ -174,6 +174,8 @@ function renderSegTable() {
     + days.map(d => cell(d.seg[k])).join('') + '</tr>').join('');
   $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead><tr><th class="seg-name">Group<span class="seg-roas">Spend / ROAS</span></th>${days.map(d => `<th>${shortDate(d.date)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table></div>`;
+  const sc = $('t-seg').querySelector('.table-scroll');
+  sc.scrollLeft = sc.scrollWidth;
 }
 
 // ── Revenue by product created month: last 12 months of the range + one "Older" column.

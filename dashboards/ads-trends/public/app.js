@@ -1,6 +1,6 @@
 // ads-trends: Meta Ads trends from Triple Whale, laid out like Shopify Analytics.
-// /api/data?start&end returns one entry per day with 5 groups (all, tc, nontc, cat, rest),
-// each { spend, imp, clk, rev, ord }. A comparison range is a second call.
+// /api/data?start&end returns one entry per day: all = { spend, imp, clk, rev, ord } of every ad,
+// seg = { <campaign group>: { spend, rev } }. A comparison range is a second call.
 
 const COLORS = ['#13acf0', '#133aaf']; // Shopify series 1 (measured), dark blue for series 2
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -70,10 +70,6 @@ const CARDS = [
   { id: 'c-cpm', title: 'CPM', tip: 'Cost per 1,000 impressions: spend / impressions × 1,000.', metric: 'cpm', fmt: money, axis: moneyAxis, good: 'down', groups: [['all', 'CPM']] },
   { id: 'c-cpc', title: 'CPC', tip: 'Cost per click: spend / clicks (all clicks).', metric: 'cpc', fmt: money, axis: moneyAxis, good: 'down', groups: [['all', 'CPC']] },
   { id: 'c-aov', title: 'AOV', tip: 'Average order value: purchase value / purchases, as reported by Meta.', metric: 'aov', fmt: money, axis: moneyAxis, good: 'up', groups: [['all', 'AOV']] },
-  { id: 'c-tc-spend', title: 'Ad spend', tip: 'Spend of campaigns named "TC | …" and of all other campaigns.', metric: 'spend', fmt: money, axis: moneyAxis, good: null, groups: [['tc', 'TC'], ['nontc', 'Non-TC']] },
-  { id: 'c-tc-roas', title: 'ROAS', tip: 'Purchase value / spend of "TC | …" campaigns and of all other campaigns.', metric: 'roas', fmt: ratio, axis: ratioAxis, good: 'up', groups: [['tc', 'TC'], ['nontc', 'Non-TC']] },
-  { id: 'c-cat-spend', title: 'Ad spend', tip: 'Spend of catalog ads (the creative uses a catalog product set) and of all other ads.', metric: 'spend', fmt: money, axis: moneyAxis, good: null, groups: [['cat', 'Catalog'], ['rest', 'Other ads']] },
-  { id: 'c-cat-roas', title: 'ROAS', tip: 'Purchase value / spend of catalog ads and of all other ads.', metric: 'roas', fmt: ratio, axis: ratioAxis, good: 'up', groups: [['cat', 'Catalog'], ['rest', 'Other ads']] },
 ];
 
 function renderCard(cfg) {
@@ -162,21 +158,23 @@ function drawChart(box, dates, prevDates, series, cfg) {
   });
 }
 
-// ── Spend + ROAS per campaign group per day (newest day first, Total row on top).
-// Groups come from the server (SEGMENTS in server.js); a group with no spend in the range is hidden.
+// ── Spend + ROAS per campaign group: one row per group, columns = Total then each day, newest
+// first; each cell holds spend with ROAS under it. Groups come from the server (SEGMENTS in server.js); a group with no
+// spend in the range is hidden.
 function renderSegTable() {
   const { cur } = current;
   const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend));
   if (!segs.length) { $('t-seg').innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
+  const days = [...cur.days].reverse();
   const roas = t => t.spend ? t.rev / t.spend : null;
   const total = k => cur.days.reduce((t, d) => { t.spend += d.seg[k].spend; t.rev += d.seg[k].rev; return t; }, { spend: 0, rev: 0 });
-  const cells = t => `<td class="td-metric">${t.spend ? money(t.spend) : '–'}</td><td class="td-metric seg-roas">${ratio(roas(t))}</td>`;
   const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.' };
-  $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead>
-    <tr><th rowspan="2">Day</th>${segs.map(([k, name]) => `<th colspan="2" class="seg-head"${tip[k] ? ` data-tip="${esc(tip[k])}"` : ''}>${esc(name)}</th>`).join('')}</tr>
-    <tr>${segs.map(() => '<th>Spend</th><th class="seg-roas">ROAS</th>').join('')}</tr>
-    <tr class="total-row"><td>Total</td>${segs.map(([k]) => cells(total(k))).join('')}</tr></thead>
-    <tbody>${[...cur.days].reverse().map(d => `<tr><td>${shortDate(d.date)}</td>${segs.map(([k]) => cells(d.seg[k])).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // one cell = spend (whole dollars) over ROAS
+  const cell = (t, cls = '') => `<td class="${cls}">${t.spend ? '$' + Math.round(t.spend).toLocaleString('en-US') : '–'}<span class="seg-roas">${ratio(roas(t))}</span></td>`;
+  const rows = segs.map(([k, name]) => `<tr><td class="seg-name"><span${tip[k] ? ` data-tip="${esc(tip[k])}"` : ''}>${esc(name)}</span></td>`
+    + cell(total(k), 'seg-total') + days.map(d => cell(d.seg[k])).join('') + '</tr>').join('');
+  $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead><tr><th class="seg-name">Group<span class="seg-roas">Spend / ROAS</span></th><th class="seg-total">Total</th>${days.map(d => `<th>${shortDate(d.date)}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
 }
 
 // ── Revenue by product created month: last 12 months of the range + one "Older" column.
@@ -270,9 +268,7 @@ function renderAll() {
   if (!current) return;
   CARDS.forEach(renderCard);
   renderSegTable();
-  const unknown = current.cur.catalogUnknown;
-  $('footnote').textContent = 'Data: Triple Whale (Meta Ads, purchase value = Meta omni purchase value). Ranges end yesterday.'
-    + (unknown ? ` ${unknown} creatives could not be read from Meta and are counted as other ads.` : '');
+  $('footnote').textContent = 'Data: Triple Whale (Meta Ads, purchase value = Meta omni purchase value). Ranges end yesterday.';
   $('updatedAt').textContent = 'Updated ' + new Date(current.cur.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 

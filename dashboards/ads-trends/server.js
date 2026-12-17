@@ -1,14 +1,11 @@
 // Local runs read keys from D:\keys (one file per key); on Render they are env vars and these files do not exist.
-require('dotenv').config({ path: ['triplewhale', 'meta-token'].map(k => 'D:/keys/.env.' + k) });
+require('dotenv').config({ path: 'D:/keys/.env.triplewhale' });
 const express = require('express');
 const path    = require('path');
-const { getCredentials, fetchByIds, twSql } = require('./meta');
+const { twSql } = require('./meta');
 const { revenueByCreatedMonth } = require('./products');
 
 // Meta Ads trends from Triple Whale (ads_table, hourly rows, one SQL call grouped by day).
-// Catalog ads: Triple Whale has no catalog flag, so the creatives Triple Whale types as
-// 'dynamic' or 'link' are looked up on Meta once (product_set_id set = catalog ad) and cached.
-// Ads typed 'image' / 'video' were never catalog ads in the samples checked (2026-10-28).
 const SHOP_TZ = 'America/New_York'; // Triple Whale event_date is in the shop's time zone
 const CACHE_MS = 10 * 60 * 1000;
 
@@ -17,20 +14,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const rangeCache = {};       // "start|end" → { at, body }
 const productCache = {};     // "start|end" → { at, body }
-const catalogCache = new Map(); // creative_id → true / false
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const todayInShop = () => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(new Date());
 
 function twQuery(start, end) {
   return `SELECT toString(event_date) AS d,
-  startsWith(campaign_name, 'TC | ') AS tc,
-  if(ad_type IN ('dynamic','link'), ifNull(creative_id, ''), '') AS ck,
   sum(spend) AS spend, sum(impressions) AS imp, sum(clicks) AS clk,
   sum(conversion_value) AS rev, sum(conversions) AS ord
 FROM ads_table
 WHERE channel = 'facebook-ads' AND event_date BETWEEN '${start}' AND '${end}'
-GROUP BY d, tc, ck`;
+GROUP BY d`;
 }
 
 // Campaign groups by name (user 2026-12-17): TC by type ("TC | Prd" also covers "TC | Prds"),
@@ -75,35 +69,20 @@ function addSegments(days, rows) {
   return days;
 }
 
-// creative ids not in the cache → Meta (50 per batch request). Ids Meta does not return stay
-// uncached and count as "rest"; their number goes back as catalogUnknown.
-async function resolveCatalog(ids) {
-  const missing = ids.filter(id => id && !catalogCache.has(id));
-  if (!missing.length) return 0;
-  const { token } = getCredentials();
-  if (!token) return missing.length;
-  const got = await fetchByIds(token, missing, 'product_set_id');
-  for (const c of got) catalogCache.set(String(c.id), !!c.product_set_id);
-  return missing.filter(id => !catalogCache.has(id)).length;
-}
-
 const zero = () => ({ spend: 0, imp: 0, clk: 0, rev: 0, ord: 0 });
 function add(t, r) { for (const k of ['spend', 'imp', 'clk', 'rev', 'ord']) t[k] += Number(r[k]) || 0; }
 
-// rows → one entry per day (every day of the range, empty days = 0) with 5 groups
+// rows → one entry per day (every day of the range, empty days = 0)
 function buildDays(rows, start, end) {
   const days = {};
   for (let d = new Date(start + 'T00:00:00Z'); d <= new Date(end + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) {
     const k = d.toISOString().slice(0, 10);
-    days[k] = { date: k, all: zero(), tc: zero(), nontc: zero(), cat: zero(), rest: zero() };
+    days[k] = { date: k, all: zero() };
   }
   for (const r of rows) {
     const day = days[r.d];
     if (!day) continue;
-    const tc = r.tc === true || r.tc === 1 || r.tc === '1' || r.tc === 'true';
     add(day.all, r);
-    add(tc ? day.tc : day.nontc, r);
-    add(r.ck && catalogCache.get(String(r.ck)) ? day.cat : day.rest, r);
   }
   return Object.values(days);
 }
@@ -119,10 +98,9 @@ app.get('/api/data', async (req, res) => {
   if (fresh && req.query.refresh !== '1') return res.json(hit.body);
   try {
     const rows = await twSql(twQuery(start, end), start, end);
-    const catalogUnknown = await resolveCatalog([...new Set(rows.map(r => String(r.ck || '')).filter(Boolean))]);
     const segRows = await twSql(segQuery(start, end), start, end); // after the first call: parallel calls risk 429
     const days = addSegments(buildDays(rows, start, end), segRows);
-    const body = { start, end, days, segments: SEGMENTS, catalogUnknown, updatedAt: new Date().toISOString() };
+    const body = { start, end, days, segments: SEGMENTS, updatedAt: new Date().toISOString() };
     rangeCache[key] = { at: Date.now(), body };
     res.json(body);
   } catch (err) {
@@ -155,4 +133,4 @@ if (require.main === module) {
   app.listen(PORT, () => console.log(`Ads trends running on http://localhost:${PORT}`));
 }
 
-module.exports = { app, buildDays, twQuery, segQuery, addSegments, SEGMENTS, catalogCache };
+module.exports = { app, buildDays, twQuery, segQuery, addSegments, SEGMENTS };

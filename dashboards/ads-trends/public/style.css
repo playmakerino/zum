@@ -66,7 +66,9 @@ button{line-height:20px}
 .seg-table thead tr th.th-day{text-align:right;padding-right:28px;box-shadow:inset 0 -1px 0 #f2f2f2}
 .seg-table th.seg-dim{text-align:left;padding-left:12px;box-shadow:inset 0 -1px 0 #f2f2f2,inset -1px 0 0 #f2f2f2}
 .seg-table tbody td{height:36px}
-.seg-table tr.seg-sum td{font-weight:600}
+/* group rows (DABA, IC Total, TC Total, Ret, Other; user 2026-12-17) = the Summary row a step lighter:
+   Summary #f2f2f2 / 600 / #101010 (ROAS #4a4a4a) → #f7f7f7 / 550 / #303030 (ROAS #616161), Polaris tokens */
+.seg-table tr.seg-sum td{font-weight:550;color:#303030;background:#f7f7f7}
 .seg-table .seg-roas{margin-left:8px;color:#616161}
 .seg-table tr.total-row .seg-roas{color:#4a4a4a}
 /* the group column stays put while the days scroll; white (Summary: #f2f2f2) so days pass under it */

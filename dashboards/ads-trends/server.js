@@ -33,6 +33,48 @@ WHERE channel = 'facebook-ads' AND event_date BETWEEN '${start}' AND '${end}'
 GROUP BY d, tc, ck`;
 }
 
+// Campaign groups by name (user 2026-12-17): TC by type ("TC | Prd" also covers "TC | Prds"),
+// IC by the bid tag in its name (B31 = bid cap, RO3 / .RO2.8 = ROAS goal, C24 = cost cap, none = no tag),
+// DABA = any other name holding "DABA" ("(DABA) | YR", "WW CA | DABA Signature"). Everything else is left out.
+const SEGMENTS = [
+  ['daba', 'DABA'],
+  ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_none', 'IC · No bid tag'],
+  ['tc_prd', 'TC · Prd'], ['tc_moc', 'TC · Moc'], ['tc_img', 'TC · Img'], ['tc_vid', 'TC · Vid'], ['tc_other', 'TC · Other'],
+];
+function segQuery(start, end) {
+  return `SELECT toString(event_date) AS d,
+  multiIf(
+    startsWith(campaign_name, 'TC | Prd'), 'tc_prd',
+    startsWith(campaign_name, 'TC | Moc'), 'tc_moc',
+    startsWith(campaign_name, 'TC | Img'), 'tc_img',
+    startsWith(campaign_name, 'TC | Vid'), 'tc_vid',
+    startsWith(campaign_name, 'TC | '), 'tc_other',
+    startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?RO[0-9]'), 'ic_ro',
+    startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?B[0-9]'), 'ic_b',
+    startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?C[0-9]'), 'ic_c',
+    startsWith(campaign_name, 'IC'), 'ic_none',
+    positionCaseInsensitive(campaign_name, 'DABA') > 0, 'daba',
+    '') AS seg,
+  sum(spend) AS spend, sum(conversion_value) AS rev
+FROM ads_table
+WHERE channel = 'facebook-ads' AND event_date BETWEEN '${start}' AND '${end}'
+GROUP BY d, seg`;
+}
+// rows → days[i].seg = { <segment>: { spend, rev } } for every segment
+function addSegments(days, rows) {
+  const byDate = Object.fromEntries(days.map(d => {
+    d.seg = Object.fromEntries(SEGMENTS.map(([k]) => [k, { spend: 0, rev: 0 }]));
+    return [d.date, d];
+  }));
+  for (const r of rows) {
+    const t = byDate[r.d]?.seg[r.seg];
+    if (!t) continue;
+    t.spend += Number(r.spend) || 0;
+    t.rev += Number(r.rev) || 0;
+  }
+  return days;
+}
+
 // creative ids not in the cache → Meta (50 per batch request). Ids Meta does not return stay
 // uncached and count as "rest"; their number goes back as catalogUnknown.
 async function resolveCatalog(ids) {
@@ -78,7 +120,9 @@ app.get('/api/data', async (req, res) => {
   try {
     const rows = await twSql(twQuery(start, end), start, end);
     const catalogUnknown = await resolveCatalog([...new Set(rows.map(r => String(r.ck || '')).filter(Boolean))]);
-    const body = { start, end, days: buildDays(rows, start, end), catalogUnknown, updatedAt: new Date().toISOString() };
+    const segRows = await twSql(segQuery(start, end), start, end); // after the first call: parallel calls risk 429
+    const days = addSegments(buildDays(rows, start, end), segRows);
+    const body = { start, end, days, segments: SEGMENTS, catalogUnknown, updatedAt: new Date().toISOString() };
     rangeCache[key] = { at: Date.now(), body };
     res.json(body);
   } catch (err) {
@@ -111,4 +155,4 @@ if (require.main === module) {
   app.listen(PORT, () => console.log(`Ads trends running on http://localhost:${PORT}`));
 }
 
-module.exports = { app, buildDays, twQuery, catalogCache };
+module.exports = { app, buildDays, twQuery, segQuery, addSegments, SEGMENTS, catalogCache };

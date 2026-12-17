@@ -183,6 +183,23 @@ function renderTable(id, groups) {
     <tbody>${rows.map(r => `<tr><td><span class="swatch" style="background:${r.color}"></span>${esc(r.name)}</td>${cols.map(c => cell(r.t, r.p, c)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
+// ── Spend + ROAS per campaign group per day (newest day first, Total row on top).
+// Groups come from the server (SEGMENTS in server.js); a group with no spend in the range is hidden.
+function renderSegTable() {
+  const { cur } = current;
+  const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend));
+  if (!segs.length) { $('t-seg').innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
+  const roas = t => t.spend ? t.rev / t.spend : null;
+  const total = k => cur.days.reduce((t, d) => { t.spend += d.seg[k].spend; t.rev += d.seg[k].rev; return t; }, { spend: 0, rev: 0 });
+  const cells = t => `<td class="td-metric">${t.spend ? money(t.spend) : '–'}</td><td class="td-metric seg-roas">${ratio(roas(t))}</td>`;
+  const tip = { daba: 'Campaigns with "DABA" in the name that are not IC or TC.', ic_b: 'IC campaigns with a bid cap tag, e.g. B31, B36.', ic_ro: 'IC campaigns with a ROAS goal tag, e.g. RO3, .RO2.8.', ic_c: 'IC campaigns with a cost cap tag, e.g. C24.', ic_none: 'IC campaigns with no bid tag in the name.', tc_prd: '"TC | Prd" and "TC | Prds" campaigns.' };
+  $('t-seg').innerHTML = `<div class="table-scroll"><table class="seg-table"><thead>
+    <tr><th rowspan="2">Day</th>${segs.map(([k, name]) => `<th colspan="2" class="seg-head"${tip[k] ? ` data-tip="${esc(tip[k])}"` : ''}>${esc(name)}</th>`).join('')}</tr>
+    <tr>${segs.map(() => '<th>Spend</th><th class="seg-roas">ROAS</th>').join('')}</tr>
+    <tr class="total-row"><td>Total</td>${segs.map(([k]) => cells(total(k))).join('')}</tr></thead>
+    <tbody>${[...cur.days].reverse().map(d => `<tr><td>${shortDate(d.date)}</td>${segs.map(([k]) => cells(d.seg[k])).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
 // ── Revenue by product created month: last 12 months of the range + one "Older" column.
 // Bars = selected range, dashed marks = comparison range.
 let products = null; // { cur, prev, curRange, prevRange } or { error }
@@ -275,6 +292,7 @@ function renderAll() {
   CARDS.forEach(renderCard);
   renderTable('t-tc', [['tc', 'TC campaigns'], ['nontc', 'Other campaigns']]);
   renderTable('t-cat', [['cat', 'Catalog ads'], ['rest', 'Other ads']]);
+  renderSegTable();
   const unknown = current.cur.catalogUnknown;
   $('footnote').textContent = 'Data: Triple Whale (Meta Ads, purchase value = Meta omni purchase value). Ranges end yesterday.'
     + (unknown ? ` ${unknown} creatives could not be read from Meta and are counted as other ads.` : '');

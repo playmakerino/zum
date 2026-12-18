@@ -42,7 +42,7 @@ function twQuery(start, end) {
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?RO[0-9]'), 'ic_ro',
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?B[0-9]'), 'ic_b',
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?C[0-9]'), 'ic_c',
-    startsWith(campaign_name, 'IC') AND match(campaign_name, '\\bHV\\b'), 'ic_hvalue',
+    startsWith(campaign_name, 'IC') AND match(campaign_name, '(^|[^A-Za-z])HV([^A-Za-z]|$)'), 'ic_hvalue',
     startsWith(campaign_name, 'IC'), 'ic_hvol',
     positionCaseInsensitive(campaign_name, 'DABA') > 0, 'daba',
     startsWith(campaign_name, 'Ret'), 'ret',

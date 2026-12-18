@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <style>
   /* Shopify admin (Polaris) look, measured on admin.shopify.com collection + product pages
-     (2026-10-14); see D:\Bamboo\claude\guide\SHOPIFY-UI-GUIDE.md. Light only, like the admin. */
+     (2026-10-14); see D:\Bamboo\guide\SHOPIFY-UI-GUIDE.md. Light only, like the admin. */
   :root{
     --ink:#101010; --ink2:#303030; --mut:#616161; --faint:#8a8a8a; --ph:#4a4a4a;
     --line:#e3e3e3; --line2:#f2f2f2; --hover:#f7f7f7; --sel:#ebebeb; --panel:#ffffff; --ground:#ffffff;
@@ -580,7 +580,12 @@ const GARMENTS={
              models:[ V('zum-model-men-tshirt-1.jpg?v=1796270493','zum-flatlay-model-map-men-tshirt-1.png?v=1796270448',1.14,[0.492,0.533]),
                       V('zum-model-men-tshirt-2.jpg?v=1796270499','zum-flatlay-model-map-men-tshirt-2.png?v=1796270453',1.06,[0.503,0.463]),
                       V('zum-model-men-tshirt-3.jpg?v=1796270505','zum-flatlay-model-map-men-tshirt-3.png?v=1796270459',0.94,[0.498,0.453]),
-                      V('zum-model-men-tshirt-4.jpg?v=1796270512','zum-flatlay-model-map-men-tshirt-4.png?v=1796270465',1.11,[0.505,0.52]) ] },
+                      V('zum-model-men-tshirt-4.jpg?v=1796270512','zum-flatlay-model-map-men-tshirt-4.png?v=1796270465',1.11,[0.505,0.52]),
+                      V('zum-model-men-tshirt-5.jpg?v=1797566600','zum-flatlay-model-map-men-tshirt-5.png?v=1797566584',1.02,[0.5,0.5]),
+                      V('zum-model-men-tshirt-6.jpg?v=1797566603','zum-flatlay-model-map-men-tshirt-6.png?v=1797566586',1.59,[0.073,0.67]),
+                      V('zum-model-men-tshirt-7.jpg?v=1797566632','zum-flatlay-model-map-men-tshirt-7.png?v=1797566615',1,[0.48,0.55]),
+                      V('zum-model-men-tshirt-8.jpg?v=1797566635','zum-flatlay-model-map-men-tshirt-8.png?v=1797566617',0.74,[0.5,0.5]),
+                      V('zum-model-men-tshirt-9.jpg?v=1797566638','zum-flatlay-model-map-men-tshirt-9.png?v=1797566619',1.5,[0.56,0.5]) ] },
   // women's crewneck sweatshirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
   womenSweatshirt:{ flats:[ V('zum-flatlay-mock-women-sweatshirt.jpg?v=1796270442','zum-flatlay-map-women-sweatshirt.png?v=1796270436',1.09,[0.495,0.421]) ],
                    models:[ V('zum-model-women-sweatshirt-1.jpg?v=1796270518','zum-flatlay-model-map-women-sweatshirt-1.png?v=1796270471',0.9,[0.462,0.475]),
@@ -592,13 +597,23 @@ const GARMENTS={
              models:[ V('zum-model-kid-tshirt-1.jpg?v=1796271354','zum-flatlay-model-map-kid-tshirt-1.png?v=1796271332',0.99,[0.56,0.53]),
                       V('zum-model-kid-tshirt-2.jpg?v=1796271361','zum-flatlay-model-map-kid-tshirt-2.png?v=1796271337',1.43,[0.5,0.39]),
                       V('zum-model-kid-tshirt-3.jpg?v=1796271367','zum-flatlay-model-map-kid-tshirt-3.png?v=1796271343',0.90,[0.506,0.633]),
-                      V('zum-model-kid-tshirt-4.jpg?v=1796271373','zum-flatlay-model-map-kid-tshirt-4.png?v=1796271348',1.32,[0.53,0.447]) ] },
+                      V('zum-model-kid-tshirt-4.jpg?v=1796271373','zum-flatlay-model-map-kid-tshirt-4.png?v=1796271348',1.32,[0.53,0.447]),
+                      V('zum-model-kid-tshirt-5.jpg?v=1797566551','zum-flatlay-model-map-kid-tshirt-5.png?v=1797566554',1.28,[0.46,0.453]),
+                      V('zum-model-kid-tshirt-6.jpg?v=1797566589','zum-flatlay-model-map-kid-tshirt-6.png?v=1797566575',1.8,[0.138,0.591]),
+                      V('zum-model-kid-tshirt-7.jpg?v=1797566592','zum-flatlay-model-map-kid-tshirt-7.png?v=1797566578',1.9,[0.508,0.552]),
+                      V('zum-model-kid-tshirt-8.jpg?v=1797566595','zum-flatlay-model-map-kid-tshirt-8.png?v=1797566580',1.41,[0.461,0.543]),
+                      V('zum-model-kid-tshirt-9.jpg?v=1797566598','zum-flatlay-model-map-kid-tshirt-9.png?v=1797566582',1.18,[0.487,0.459]) ] },
   // women's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos
   womenTshirt:{ flats:[ V('zum-flatlay-mock-women-tshirt.jpg?v=1796284084','zum-flatlay-map-women-tshirt.png?v=1796284090',1.20,[0.5,0.5]) ],
                models:[ V('zum-model-women-tshirt-1.jpg?v=1796284131','zum-flatlay-model-map-women-tshirt-1.png?v=1796284108',1.57,[0.5,0.6]),
                         V('zum-model-women-tshirt-2.jpg?v=1796284138','zum-flatlay-model-map-women-tshirt-2.png?v=1796284114',1.37,[0.536,0.518]),
                         V('zum-model-women-tshirt-3.jpg?v=1796284144','zum-flatlay-model-map-women-tshirt-3.png?v=1796284120',0.9,[0.507,0.506]),
-                        V('zum-model-women-tshirt-4.jpg?v=1796284150','zum-flatlay-model-map-women-tshirt-4.png?v=1796284125',0.86,[0.524,0.528]) ] },
+                        V('zum-model-women-tshirt-4.jpg?v=1796284150','zum-flatlay-model-map-women-tshirt-4.png?v=1796284125',0.86,[0.524,0.528]),
+                        V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797566621',1.68,[0.64,0.59]),
+                        V('zum-model-women-tshirt-6.jpg?v=1797566643','zum-flatlay-model-map-women-tshirt-6.png?v=1797566623',1.29,[0.51,0.49]),
+                        V('zum-model-women-tshirt-7.jpg?v=1797566646','zum-flatlay-model-map-women-tshirt-7.png?v=1797566625',1.21,[0.5,0.5]),
+                        V('zum-model-women-tshirt-8.jpg?v=1797566648','zum-flatlay-model-map-women-tshirt-8.png?v=1797566627',1,[0.5,0.5]),
+                        V('zum-model-women-tshirt-9.jpg?v=1797566651','zum-flatlay-model-map-women-tshirt-9.png?v=1797566630',2.26,[0.11,0.48]) ] },
   // compression socks (2026-12-14): on-model photos only, no flatlay; all-over only (NO_PLACEMENT)
   compressionSocks:{ flats:[],
                      models:[ V('zum-model-compression-socks-1.jpg?v=1797231887','zum-flatlay-model-map-compression-socks-1.png?v=1797326305',1.09,[0.514,0.534]),
@@ -635,9 +650,12 @@ const MOC={
   'sweatshirt-flat':'flatlay','sweatshirt-1':'kan-ssk-01','sweatshirt-2':'kan-ssk-02','sweatshirt-3':'pv-fvi-39','sweatshirt-4':'kan-ssk-03','sweatshirt-5':'kan-ssk-04',
   'zip-hoodie-flat':'flatlay','zip-hoodie-1':'kan-zhk-01','zip-hoodie-2':'kan-zhk-02','zip-hoodie-3':'pv-fvi-55',
   'men-tshirt':'flatlay','men-tshirt-1':'kan-tsm-01','men-tshirt-2':'kan-tsm-02','men-tshirt-3':'kan-tsm-03','men-tshirt-4':'kan-tsm-04',
+  'men-tshirt-5':'kan-tsm-05','men-tshirt-6':'kan-tsm-06','men-tshirt-7':'kan-tsm-07','men-tshirt-8':'kan-tsm-08','men-tshirt-9':'kan-tsm-09',
   'women-sweatshirt':'flatlay','women-sweatshirt-1':'kan-ssw-01','women-sweatshirt-2':'kan-ssw-02','women-sweatshirt-3':'kan-ssw-03','women-sweatshirt-4':'kan-ssw-04',
   'kid-tshirt':'flatlay','kid-tshirt-1':'kan-tsk-01','kid-tshirt-2':'kan-tsk-02','kid-tshirt-3':'kan-tsk-03','kid-tshirt-4':'kan-tsk-04',
+  'kid-tshirt-5':'kan-tsk-05','kid-tshirt-6':'kan-tsk-06','kid-tshirt-7':'kan-tsk-07','kid-tshirt-8':'kan-tsk-08','kid-tshirt-9':'kan-tsk-09',
   'women-tshirt':'flatlay','women-tshirt-1':'kan-tsw-01','women-tshirt-2':'kan-tsw-02','women-tshirt-3':'kan-tsw-03','women-tshirt-4':'kan-tsw-04',
+  'women-tshirt-5':'kan-tsw-05','women-tshirt-6':'kan-tsw-06','women-tshirt-7':'kan-tsw-07','women-tshirt-8':'kan-tsw-08','women-tshirt-9':'kan-tsw-09',
   'compression-socks-1':'kan-cps-01','compression-socks-2':'kan-cps-02','compression-socks-3':'kan-cps-03','compression-socks-4':'kan-cps-04','compression-socks-5':'kan-cps-05','compression-socks-6':'kan-cps-06',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
@@ -654,6 +672,8 @@ const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BV
   'KAN-TSM-01':4,'KAN-TSM-02':4,'KAN-TSM-03':4,'KAN-TSM-04':4,'KAN-SSW-01':4,'KAN-SSW-02':4,'KAN-SSW-03':4,'KAN-SSW-04':4,
   'KAN-TSK-01':4,'KAN-TSK-02':4,'KAN-TSK-03':4,'KAN-TSK-04':4,
   'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4,
+  'KAN-TSM-05':4,'KAN-TSM-06':4,'KAN-TSM-07':4,'KAN-TSM-08':4,'KAN-TSM-09':4,'KAN-TSK-05':4,'KAN-TSK-06':4,'KAN-TSK-07':4,'KAN-TSK-08':4,'KAN-TSK-09':4,
+  'KAN-TSW-05':4,'KAN-TSW-06':4,'KAN-TSW-07':4,'KAN-TSW-08':4,'KAN-TSW-09':4,
   'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4,'KAN-CPS-04':4,'KAN-CPS-05':4,'KAN-CPS-06':4 };
 const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)

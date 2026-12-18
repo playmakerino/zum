@@ -167,7 +167,7 @@ function drawChart(box, dates, prevDates, series, cfg) {
 // Days are fixed-width columns (oldest left), each cell = spend then ROAS; opens scrolled to the right
 // end, the two name columns stay put with the 6px Polaris edge shadows. Groups come from the server
 // (SEGMENTS in server.js, ids "<family>_<type>" for families with types); empty ones are hidden.
-const SEG_COL = { d1: 120, d2: 112, day: 132 };
+const SEG_COL = { d1: 120, d2: 164, day: 132 };
 function renderSegTable() {
   const { cur } = current;
   const box = $('t-seg');

@@ -19,11 +19,11 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const todayInShop = () => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(new Date());
 
 // Campaign groups by name (user 2026-12-17): TC by type ("TC | Prd" also covers "TC | Prds"),
-// IC by the bid tag in its name (B31 = bid cap, RO3 / .RO2.8 = ROAS goal, C24 = cost cap, none = no tag),
+// IC by the bid tag in its name (B31 = bid cap, RO3 / .RO2.8 = ROAS goal, C24 = cost cap; no bid tag = auto bid: ".HV" = high value, else high volume),
 // DABA = any other name holding "DABA" ("(DABA) | YR", "WW CA | DABA Signature"), Ret = names starting "Ret" (user 2026-12-17), other = the rest.
 const SEGMENTS = [
   ['daba', 'DABA'],
-  ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_none', 'IC · No bid tag'],
+  ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_hvol', 'IC · Auto bid, high volume'], ['ic_hvalue', 'IC · Auto bid, high value'],
   ['tc_prd', 'TC · Prd'], ['tc_moc', 'TC · Moc'], ['tc_img', 'TC · Img'], ['tc_vid', 'TC · Vid'], ['tc_other', 'TC · Other'],
   ['ret', 'Ret'],
   ['other', 'Other'],
@@ -42,7 +42,8 @@ function twQuery(start, end) {
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?RO[0-9]'), 'ic_ro',
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?B[0-9]'), 'ic_b',
     startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?C[0-9]'), 'ic_c',
-    startsWith(campaign_name, 'IC'), 'ic_none',
+    startsWith(campaign_name, 'IC') AND match(campaign_name, '\\|\\s*\\.?HV\\b'), 'ic_hvalue',
+    startsWith(campaign_name, 'IC'), 'ic_hvol',
     positionCaseInsensitive(campaign_name, 'DABA') > 0, 'daba',
     startsWith(campaign_name, 'Ret'), 'ret',
     'other') AS seg,

@@ -23,7 +23,7 @@ const todayInShop = () => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }
 // DABA = any other name holding "DABA" ("(DABA) | YR", "WW CA | DABA Signature"), Ret = names starting "Ret" (user 2026-12-17), other = the rest.
 const SEGMENTS = [
   ['daba', 'DABA'],
-  ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_hvol', 'IC · Auto bid, high volume'], ['ic_hvalue', 'IC · Auto bid, high value'],
+  ['ic_b', 'IC · Bid cap'], ['ic_ro', 'IC · ROAS goal'], ['ic_c', 'IC · Cost cap'], ['ic_hvol', 'IC · High volume'], ['ic_hvalue', 'IC · High value'],
   ['tc_prd', 'TC · Prd'], ['tc_moc', 'TC · Moc'], ['tc_img', 'TC · Img'], ['tc_vid', 'TC · Vid'], ['tc_other', 'TC · Other'],
   ['ret', 'Ret'],
   ['other', 'Other'],

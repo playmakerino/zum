@@ -621,7 +621,17 @@ const GARMENTS={
                               V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797326322',1.01,[0.5,0.57]),
                               V('zum-model-compression-socks-4.jpg?v=1797388878','zum-flatlay-model-map-compression-socks-4.png?v=1797388856',1.16,[0.5,0.5]),
                               V('zum-model-compression-socks-5.jpg?v=1797388885','zum-flatlay-model-map-compression-socks-5.png?v=1797388865',0.9,[0.5,0.524]),
-                              V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871',1.03,[0.5,0.62]) ] },
+                              V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871',1.03,[0.5,0.62]),
+                              V('zum-model-compression-socks-7.jpg?v=1797696530','zum-flatlay-model-map-compression-socks-7.png?v=1797696536',1,[0.5,0.5]),
+                              V('zum-model-compression-socks-8.jpg?v=1797696560','zum-flatlay-model-map-compression-socks-8.png?v=1797696567',1.17,[0.48,0.5]),
+                              V('zum-model-compression-socks-9.jpg?v=1797696578','zum-flatlay-model-map-compression-socks-9.png?v=1797696585',1.06,[0.5,0.5]),
+                              V('zum-model-compression-socks-10.jpg?v=1797696594','zum-flatlay-model-map-compression-socks-10.png?v=1797696601',1.18,[0.5,0.5]),
+                              V('zum-model-compression-socks-11.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-11.png?v=1797696567',1,[0.62,0.54]),
+                              V('zum-model-compression-socks-12.jpg?v=1797696584','zum-flatlay-model-map-compression-socks-12.png?v=1797696589',1,[0.48,0.5]),
+                              V('zum-model-compression-socks-13.jpg?v=1797696600','zum-flatlay-model-map-compression-socks-13.png?v=1797696607',1.12,[0.5,0.48]),
+                              V('zum-model-compression-socks-14.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-14.png?v=1797696568',0.94,[0.447,0.54]),
+                              V('zum-model-compression-socks-15.jpg?v=1797696581','zum-flatlay-model-map-compression-socks-15.png?v=1797696587',0.98,[0.59,0.5]),
+                              V('zum-model-compression-socks-16.jpg?v=1797696598','zum-flatlay-model-map-compression-socks-16.png?v=1797696604',0.98,[0.5,0.66]) ] },
 };
 const FLAT_KEYS=Object.keys(GARMENTS);
 const flatName=f=>f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
@@ -657,6 +667,7 @@ const MOC={
   'women-tshirt':'flatlay','women-tshirt-1':'kan-tsw-01','women-tshirt-2':'kan-tsw-02','women-tshirt-3':'kan-tsw-03','women-tshirt-4':'kan-tsw-04',
   'women-tshirt-5':'kan-tsw-05','women-tshirt-6':'kan-tsw-06','women-tshirt-7':'kan-tsw-07','women-tshirt-8':'kan-tsw-08','women-tshirt-9':'kan-tsw-09',
   'compression-socks-1':'kan-cps-01','compression-socks-2':'kan-cps-02','compression-socks-3':'kan-cps-03','compression-socks-4':'kan-cps-04','compression-socks-5':'kan-cps-05','compression-socks-6':'kan-cps-06',
+  'compression-socks-7':'kan-cps-07','compression-socks-8':'kan-cps-08','compression-socks-9':'kan-cps-09','compression-socks-10':'kan-cps-10','compression-socks-11':'kan-cps-11','compression-socks-12':'kan-cps-12','compression-socks-13':'kan-cps-13','compression-socks-14':'kan-cps-14','compression-socks-15':'kan-cps-15','compression-socks-16':'kan-cps-16',
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
@@ -674,7 +685,8 @@ const TIER={ 'KAN-DCC-01':1,'KAN-FVI-01':1,'KAN-OBB-01':1,'KAN-FVI-02':1,'KAN-BV
   'KAN-TSW-01':4,'KAN-TSW-02':4,'KAN-TSW-03':4,'KAN-TSW-04':4,
   'KAN-TSM-05':4,'KAN-TSM-06':4,'KAN-TSM-07':4,'KAN-TSM-08':4,'KAN-TSM-09':4,'KAN-TSK-05':4,'KAN-TSK-06':4,'KAN-TSK-07':4,'KAN-TSK-08':4,'KAN-TSK-09':4,
   'KAN-TSW-05':4,'KAN-TSW-06':4,'KAN-TSW-07':4,'KAN-TSW-08':4,'KAN-TSW-09':4,
-  'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4,'KAN-CPS-04':4,'KAN-CPS-05':4,'KAN-CPS-06':4 };
+  'KAN-CPS-01':4,'KAN-CPS-02':4,'KAN-CPS-03':4,'KAN-CPS-04':4,'KAN-CPS-05':4,'KAN-CPS-06':4,
+  'KAN-CPS-07':4,'KAN-CPS-08':4,'KAN-CPS-09':4,'KAN-CPS-10':4,'KAN-CPS-11':4,'KAN-CPS-12':4,'KAN-CPS-13':4,'KAN-CPS-14':4,'KAN-CPS-15':4,'KAN-CPS-16':4 };
 const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // drop boy / girl tokens from download names (pajama_girl_4 -> pajama_4)
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2

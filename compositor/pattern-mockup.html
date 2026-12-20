@@ -477,15 +477,6 @@ const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // br (optional) = this view's own body ratio (body width / pattern width: larger br, larger body print) for Body + rest, for
 // a twisted pose where the garment's br does not hold; empty = the garment's br, measured on its bodyRef flat. Pass null for bc to set br alone.
 const V=(mock,map,r,bc,br)=>({ mock:CDN+mock, map:CDN+map, r, bc, br });
-// TEMPORARY (2026-12-19): a view with rot:180 gets the pattern turned 180 degrees before compose (page code, not the engine).
-// For photos where the garment is upside down (legs raised: the engine takes the higher end of a limb as its top).
-// Only KAN-CPS-07 and KAN-CPS-08 use it, until a lasting way to state print direction is chosen.
-const rot180Cache=new WeakMap();
-function rot180(img){
-  if(!rot180Cache.has(img)){ const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height, c=document.createElement('canvas'); c.width=w; c.height=h;
-    const x=c.getContext('2d'); x.translate(w,h); x.rotate(Math.PI); x.drawImage(img,0,0,w,h); rot180Cache.set(img,c); }
-  return rot180Cache.get(img);
-}
 // A garment carries flats:[...] (one or more flatlay views) + models:[...] (on-model photos); the production
 // form ships only the first flatlay of a type. Every view carries r: the pattern raster width as a fraction of the mock width
 // (pattern px = r x mock W), multiplied by the Motif-size slider. Each mock is tuned by eye on its own,
@@ -631,8 +622,8 @@ const GARMENTS={
                               V('zum-model-compression-socks-4.jpg?v=1797388878','zum-flatlay-model-map-compression-socks-4.png?v=1797388856',1.16,[0.5,0.5]),
                               V('zum-model-compression-socks-5.jpg?v=1797388885','zum-flatlay-model-map-compression-socks-5.png?v=1797388865',0.9,[0.5,0.524]),
                               V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871',1.03,[0.5,0.62]),
-                              { ...V('zum-model-compression-socks-7.jpg?v=1797696530','zum-flatlay-model-map-compression-socks-7.png?v=1797696536',1,[0.5,0.5]), rot:180 },
-                              { ...V('zum-model-compression-socks-8.jpg?v=1797696560','zum-flatlay-model-map-compression-socks-8.png?v=1797696567',1.17,[0.48,0.5]), rot:180 },
+                              V('zum-model-compression-socks-7.jpg?v=1797755684','zum-flatlay-model-map-compression-socks-7.png?v=1797755703',1,[0.5,0.5]),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees
+                              V('zum-model-compression-socks-8.jpg?v=1797755716','zum-flatlay-model-map-compression-socks-8.png?v=1797755729',1.17,[0.52,0.5]),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees, bc mirrored with them
                               V('zum-model-compression-socks-9.jpg?v=1797696578','zum-flatlay-model-map-compression-socks-9.png?v=1797696585',1.06,[0.5,0.5]),
                               V('zum-model-compression-socks-10.jpg?v=1797696594','zum-flatlay-model-map-compression-socks-10.png?v=1797696601',1.18,[0.5,0.5]),
                               V('zum-model-compression-socks-11.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-11.png?v=1797696567',1,[0.62,0.54]),
@@ -1683,9 +1674,7 @@ async function generate(){
           const pv=posView(c.view, position);   // bc / br of the chosen print position, else the view's own
           if(!pv.br&&BR===null){ const g=GARMENTS[garment], f=g.flats[g.bodyRef||0]; BR=f ? bodyBr(await analyzeGarment(f, false), f.r) : 0; }
           opt=bodyOpt(lopt, G, pv, pv.br||BR); }   // the view's own br first, else the garment's   // a cropped body without bc renders with the body in the background colour
-        const turn=c.view.rot===180;   // TEMPORARY, see rot180
-        if(turn&&opt.rest&&opt.rest.pat) opt={ ...opt, rest:{ ...opt.rest, pat:rot180(opt.rest.pat) } };
-        const canvas=compose(G, turn ? rot180(patImg) : patImg, scale*c.view.r, trim, opt);   // motif size = the view's own r x the slider
+        const canvas=compose(G, patImg, scale*c.view.r, trim, opt);   // motif size = the view's own r x the slider
         const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
         if(!blob) throw new Error('PNG encode failed');
         results.set(c.id, { blob, url:URL.createObjectURL(blob) });

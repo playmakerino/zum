@@ -840,7 +840,7 @@ const SS=1.3;              // supersample factor: mild edge anti-aliasing only; 
                            // (2.0 clears the last staircase on the romper map's id edges and a twill moire, at ~2.4x the time and memory)
 // Trim (id 9) has no rules of its own: every mock's trim is the same plain white fabric as the body (the coloured rib
 // trim was erased offline, 2026-09-17), so the chosen trim colour is multiplied by mock/Fref exactly like the print on a
-// fabric panel - same shading, same sub-pixel edge. (The old Lref / low-pass / knee / floor / ceiling machinery went with it.)
+// fabric panel - same shading, same sub-pixel edge.
 const HEX_RE=/^#?([0-9a-f]{6})$/i;
 const parseHex=s=>{ const m=HEX_RE.exec(String(s||'').trim()); return m?m[1].toUpperCase():null; };   // 'RRGGBB' or null
 const hexToRgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
@@ -877,7 +877,7 @@ function rasterArea(img,area,smooth){
   const s=Math.sqrt(area/(img.width*img.height));
   return raster(img, Math.max(1,Math.round(img.width*s)), Math.max(1,Math.round(img.height*s)), smooth);
 }
-function rasterWidth(img,w,smooth){ return raster(img, w, Math.max(1,Math.round(img.height*w/img.width)), smooth); }
+function rasterWidth(img,w){ return raster(img, w, Math.max(1,Math.round(img.height*w/img.width)), true); }
 
 // --- swatch colour: dominant hue -> trim suggestion, gender ---
 // 64x64 nearest-neighbour sample (area-averaging blends every motif into the light ground a swatch sits on,
@@ -920,16 +920,15 @@ function genderFromHex(v){
 // --- garment analysis: independent of pattern/scale/trim, so computed once per garment ---
 // One pass over the map yields: panel id per pixel, the box of the garment (on a model photo ~70% of the frame is background)
 // and the fabric white reference (95th percentile of each channel over panels 1..8, every 2nd pixel each axis).
-// LRU of a few garments (never below 2 flats + 2 models, or a new random model pick evicts a flatlay): each entry holds ids (1 byte/px); the mock is re-rasterised per compose
-// from the decoded image, so switching between the 12 maps does not pile up 30MB pixel buffers.
+// The last few garments are kept: ids is 1 byte per px, the mock is rastered again from the decoded image when needed.
 const garmentCache=new Map(), CACHE_MAX=6;   // 2 flats + up to 4 model photos: a new random pick must not evict a flatlay
 // The files of a photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
-const ahead=new Map(), mapKey=spec=>spec.map;
+const ahead=new Map();
 const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
-function preload(spec){ const key=mapKey(spec); if(garmentCache.has(key)||ahead.has(key)) return;
+function preload(spec){ const key=spec.map; if(garmentCache.has(key)||ahead.has(key)) return;
   const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
 function analyzeMap(spec){
-  const key=mapKey(spec);
+  const key=spec.map;
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
   const p=(async()=>{
     const CA=OUT_AREA*SS*SS;
@@ -955,7 +954,7 @@ function analyzeMap(spec){
     // fabric shows the pattern file's exact colour, and a warm-white photo (pajama, pink hue) no longer
     // tints the print. Capped at 1 in compose: a print is never brighter than its file.
     const Fref=[0,1,2].map(c=>Math.max(1,pct(fh[c],nFab,0.95)));
-    const G={ key:spec.map, w:W, h:H, mockImg, ids, box:[bx0,by0,bx1,by1], Fref };
+    const G={ w:W, h:H, mockImg, ids, box:[bx0,by0,bx1,by1], Fref };
     // Soft edge without a halo. Over the box grown by 1 px: the panel a pixel samples (its own id; for an id-0
     // pixel touching fabric, that neighbour's id) and its fabric coverage 0..255 from the smoothed map raster, read only
     // where the 3x3 neighbourhood touches id 0 (background, skin, a drawstring). Everywhere else coverage is full, so nothing
@@ -1035,9 +1034,8 @@ function placeFile(G, PW, PH){
 const big=document.createElement('canvas'), bctx=big.getContext('2d',{willReadFrequently:true});
 const disp=document.createElement('canvas'), dctx=disp.getContext('2d');
 
-// ---- fold displacement + feathered edge (constants at the output scale, x SS inside compose) ----
-// Tone is a plain multiply, print x mock/Fref. A Photoshop chain (shadow Linear Burn 0.25, high-pass Soft Light 0.8)
-// was measured on 2026-09-16 and dropped: 6-13 levels in the folds, 2 for the Soft Light, neither visible at normal size.
+// ---- fold displacement (constants at the output scale, x SS inside compose) ----
+// Tone is a plain multiply, print x mock/Fref.
 const DISP_AMP=12;   // max print shift on a fold flank, px. Gradient-driven: a luminance-driven shift moved the print
                      // diagonally as a whole and only wobbled straight lines; the gradient form compresses the print on fold flanks
 const DISP_BLUR=8;   // box-blur radius of the mock luminance the gradient is read from, px
@@ -1056,8 +1054,6 @@ const DARK_GAIN=0.6;   // gain on the local contrast (mock - local mean, both / 
 // 2-pass box blur, radius r, of v and m in place over a BW x BH rect: a running sum along every row, then along every
 // column, twice. Each line is copied to a small buffer first, so the sums read the unblurred line while the result is
 // written back: the same sums as a full-size scratch copy, without its memory. Used by the fold field (compose).
-// (A row-major column pass with one accumulator per column was measured on 2026-09-16 and was no faster: the constant
-// stride is prefetched fine, and the extra accumulator loads / stores cost more than the misses they save.)
 function boxBlur2(v,m,BW,BH,r){
   const L=Math.max(BW,BH), bv=new Float32Array(L), bm=new Float32Array(L);
   const line=(n,stride,off)=>{
@@ -1101,11 +1097,11 @@ function compose(G, pat, size, trim, opt){
   // body.bg = [r,g,b]: the body panel around the file takes this colour (else the rest). body.none: no file on the body
   // (a cropped body with no centre to place it on): the body panel takes body.bg only, or keeps the mock without one.
   const B=opt.body, noBody=!!(B&&rest&&B.none), bodyBg=B&&rest&&B.bg||null, bW=B&&B.wide;
-  const PB=B&&rest&&!noBody&&bW>0 ? rasterWidth(pat, Math.max(2,Math.round(B.frac*bW)), true) : null;
+  const PB=B&&rest&&!noBody&&bW>0 ? rasterWidth(pat, Math.max(2,Math.round(B.frac*bW))) : null;
   // the tiled main raster: skipped when the body file (or an empty body) + a rest cover every fabric panel (nothing would sample it)
-  const P=(PB||noBody)&&(solid||rest.pat) ? null : rasterWidth(pat, Math.max(2,Math.round(patW)), true);
+  const P=(PB||noBody)&&(solid||rest.pat) ? null : rasterWidth(pat, Math.max(2,Math.round(patW)));
   const PW=P?P.w:1, PH=P?P.h:1, pd=P?P.data:null;
-  const P2=rest&&rest.pat ? rasterWidth(rest.pat, Math.max(2,Math.round(patW)), true) : null;
+  const P2=rest&&rest.pat ? rasterWidth(rest.pat, Math.max(2,Math.round(patW))) : null;
   const PW2=P2?P2.w:1, PH2=P2?P2.h:1, pd2=P2?P2.data:pd;
   // AT: where the print file starts on each panel (printJob), the same for all-over and for the second pattern.
   const AT=G.at; let pbx=0, pby=0;
@@ -1124,7 +1120,6 @@ function compose(G, pat, size, trim, opt){
   let e=0, ej=nE?eJ[0]:-1;
   const powKey=new Int32Array(4096).fill(-1), powVal=new Float64Array(4096);   // Math.pow of the dark lift, kept per mock colour: a photo has few of them
   const UV=G.uv, FADE=[]; for(const n in G.print.panels){ const L=G.print.panels[n]; if(L.Opct!==undefined&&L.Opct<100) FADE[n]={ a:L.Opct/100, u:L.under.map(v=>v*(1-L.Opct/100)) }; }   // a panel's layer opacity over its flat colour
-  const turned=G.bodyH?MAIN_PANEL:0;   // turned: the panel whose place still goes through the body print's box (printXY)
 
   for(let y=ey0, j=0; y<=ey1; y++) for(let x=ex0, i=y*W+ex0; x<=ex1; x++, i++, j++){
     let k, a=255;
@@ -1151,9 +1146,8 @@ function compose(G, pat, size, trim, opt){
       let gx=(dl[j+1]-dl[j-1])*(0.5/DISP_GREF), gy=(dl[j+BW]-dl[j-BW])*(0.5/DISP_GREF);
       if(gx>1) gx=1; else if(gx<-1) gx=-1; if(gy>1) gy=1; else if(gy<-1) gy=-1;
       xs=x+gx*amp; ys=y+gy*amp; }
-    const T=UV[k]; if(!T) continue;   // a panel the json does not place keeps the mock
-    if(k!==turned) uvXY(T,W,xs,ys); else printXY(G,k,xs,ys);
-    const lx=LX, ly=LY;
+    if(!UV[k]) continue;   // a panel the json does not place keeps the mock
+    printXY(G,k,xs,ys); const lx=LX, ly=LY;
     // src: 1 = main pattern (tiled), 2 = rest, 3 = body file (opt.body, inside the file's rectangle)
     let src=k===MAIN_PANEL?1:2, bu=0, bv=0;
     if(PB&&k===MAIN_PANEL){ bu=lx+pbx; bv=ly+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
@@ -1228,7 +1222,6 @@ function compose(G, pat, size, trim, opt){
 // The uploaded pattern always fits the print file, so one repeat = the file: Sz.Wdth, in the px of the mesh (warp bounds).
 // Sz = bounds: the file covers the mesh once, as in Photoshop. A smaller Sz: the file lies smaller, around the middle of the
 // mesh, and repeats past its own edges.
-function fileWdth(L){ return L.Sz.Wdth; }
 function meshBox(L){ const q=L.quiltWarp; return (q&&q.warpStyle!=='warpNone' ? q : L.warp).bounds; }
 // Photoshop layer -> what the table needs: the mesh after Free Transform, in units of the canvas width, and the patch cuts
 // as fractions of the file. As Photoshop does it (checked 2026-12-20 on the layers of Mockup master Twirl Dress.psd, MK3:
@@ -1272,10 +1265,10 @@ const printLayer=(P,pos)=>{ const L=P.panels[MAIN_PANEL], ls=L&&L.layers||[], by
 function printJob(G, spec, pat, o, pos){
   const P=G.print; o=o||{};
   const size=G.size*(spec.scale||1);
-  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=fileWdth(P.panels[k]||Object.values(P.panels)[0]);
+  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=(P.panels[k]||Object.values(P.panels)[0]).Sz.Wdth;
   const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at={};
   if(P.start==='map') Object.assign(at,placeFile(G,PW,PH));
-  else for(const i in P.panels){ const L=P.panels[i], B=meshBox(L), s=ref/fileWdth(L)*W/cw/2; at[i]=[PW/2-(B.Left+B.Rght)*s, PH/2-(B.Top+B.Btom)*s]; }   // s: engine px per mesh px, halved
+  else for(const i in P.panels){ const L=P.panels[i], B=meshBox(L), s=ref/L.Sz.Wdth*W/cw/2; at[i]=[PW/2-(B.Left+B.Rght)*s, PH/2-(B.Top+B.Btom)*s]; }   // s: engine px per mesh px, halved
   const out={ ...G, at };
   if(!o.body) return { G:out, o, size };
   const A=printLayer(P,pos);
@@ -1348,9 +1341,9 @@ function loadSet(url){ if(!printSets.has(url)){ const p=fetch(url,{cache:'no-cac
 async function analyzeGarment(spec){
   const [G0,P]=await Promise.all([analyzeMap(spec), spec.json?loadSet(spec.json):spec.print]); if(!P) throw new Error('No json for '+spec.mock);
   let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
-  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=fileWdth(M), map=P.start==='map', size=map?ref*fileScale(M,cw)/cw:ref/cw, fm=size*cw/ref;
+  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=M.Sz.Wdth, map=P.start==='map', size=map?ref*fileScale(M,cw)/cw:ref/cw, fm=size*cw/ref;
     // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile
-    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/fileWdth(L), T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
+    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/L.Sz.Wdth, T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
       if(map&&+k!==MAIN_PANEL){ const B=meshBox(L), du=(B.Left+B.Rght)/2/cw*f, dv=(B.Top+B.Btom)/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
     const G={ ...G0, uv, print:P, size, fm }; m.set(P,G); }
   return m.get(P);

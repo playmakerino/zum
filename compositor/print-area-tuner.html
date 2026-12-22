@@ -68,7 +68,6 @@ button:active:not(:disabled){ background:var(--line); }
 button.pri{ background:#101010; color:#fff; font-weight:600; box-shadow:var(--pri-shadow); }
 button.pri:hover:not(:disabled){ background:#2a2a2a; }
 button:disabled,input:disabled{ cursor:default; opacity:.45; }
-.wide{ width:100%; }
 .row input[type=range]{ flex:1; }
 .row > button{ flex:1; padding:4px 8px; overflow:hidden; text-overflow:ellipsis; }
 :focus-visible{ outline:2px solid var(--focus); outline-offset:1px; }
@@ -252,8 +251,6 @@ function main(){
   const BODY_BOX=1527, CHEST=[2000,1890.5], NUMS=['p','x','y','s','a'];   // px on the file, measured on mk-tshirt women.psd
   const fmt=(n,d)=>+(+n).toFixed(d), sameNums=(n,m)=>NUMS.every(k=>Math.abs(n[k]-m[k])<1e-4);
   const boxOf=set=>{ const l=(set.files&&set.files.Front||[]).find(l=>l.name==='default'); return l?l.SoLd.Trnf:null; };   // null: no body print
-
-
   function numsOf(set){ const n={ p:fmt((set.panels[MAIN_PANEL]||Object.values(set.panels)[0]).Sz.Wdth/10,3), x:0, y:0, s:0, a:0 }, T=boxOf(set); if(!T) return n;
     const dx=T[2]-T[0], dy=T[3]-T[1]; n.s=fmt(Math.hypot(dx,dy)/10,2); n.a=fmt(Math.atan2(dy,dx)*180/Math.PI,2);
     n.x=fmt(((T[0]+T[4])/2-CHEST[0])/BODY_BOX,3); n.y=fmt(((T[1]+T[5])/2-CHEST[1])/BODY_BOX,3); return n; }
@@ -274,17 +271,15 @@ function main(){
     if(e&&'z' in e){ photoEd[k]={ p:fmt(e.z*w.p,2), x:e.x, y:e.y, s:fmt(e.s*w.s,2), a:e.a }; savePhotos(); }   // an edit kept from before 2026-12-23: counted from the product's sizes
     if(photoEd[k]&&sameNums(photoEd[k],w)){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
   const savedNums=v=>{ const s=RAW.get(rawKey(v)); return s?numsOf(s):null; }, nums=v=>savedNums(v)&&(photoEd[rawKey(v)]||savedNums(v));   // null: the json is not loaded yet
-  const vid=v=>flatName(v), gOf=v=>GOF.get(v);
+  const vid=viewId, gOf=v=>GOF.get(v);
   const allViews=g=>[...GARMENTS[g].flats.map(v=>({v,flat:true})), ...GARMENTS[g].models.map(v=>({v,flat:false}))];
   const isFlat=v=>GARMENTS[gOf(v)].flats.includes(v);
-  const refFlat=()=>{ const g=GARMENTS[garment]; return g.flats[g.bodyRef||0]; };   // left column: the garment's reference flatlay
-  const refOf=g=>GARMENTS[g].flats[GARMENTS[g].bodyRef||0];
+  const refOf=g=>GARMENTS[g].flats[GARMENTS[g].bodyRef||0], refFlat=()=>refOf(garment);   // left column: the garment's reference flatlay
   const allRefs=()=>Object.keys(GARMENTS).map(refOf).filter(Boolean);   // a product without a flatlay (compression socks) has none
 
   const userPat={ allover:null, placement:null };   // patterns the user dropped, one per row (replace the defaults)
   // per view: { a: assets, G: analysed garment (+ gk: the sizes it was made with), img:{mode:render}, key:{mode:state key} }
   const S=new Map(); const st=v=>{ if(!S.has(v)) S.set(v,{ img:{}, key:{} }); return S.get(v); };
-  const assetCache=new Map();
 
   // default patterns: all-over = 16 x 16 checks per repeat, so the checks across the chest can be counted on both photos;
   // Body + rest = 3 x 3 checks, printed once on the body.
@@ -328,7 +323,7 @@ function main(){
     const s=st(v);
     if(!s.a) s.a=await loadAssets(v);
     const set=await rawOf(v), gk=JSON.stringify(nums(v));
-    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(withNums(set,nums(v))) }, !isFlat(v)); s.gk=gk; }
+    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(withNums(set,nums(v))) }); s.gk=gk; }
     keep(v);
     return s;
   }
@@ -360,11 +355,9 @@ function main(){
 
   // mock at display size
   async function loadAssets(v){
-    if(assetCache.has(v.map)) return assetCache.get(v.map);
     // display copies resized by the CDN (the engine loads the full files itself); a resized map blurs ids only on the edges
     const small=u=>u.startsWith(CDN)?u+(u.includes('?')?'&':'?')+'width=1200':u;
-    const mock=await loadImg(small(v.mock)), a={ mock };
-    assetCache.set(v.map,a); return a;
+    return { mock:await loadImg(small(v.mock)) };
   }
 
   // ---- geometry: the body print's box, from the print file to the photo and back ----
@@ -372,7 +365,7 @@ function main(){
   function printed(v,P){ const ls=withNums(RAW.get(rawKey(v)),nums(v)).files.Front, T=(ls.find(l=>l.name===pos)||ls.find(l=>l.name==='default')).SoLd.Trnf;
     const w=+$('frac').value/2, hh=w*P.height/P.width, cy=Math.max(.5,hh), on=(x,y)=>[T[0]+(T[2]-T[0])*x+(T[6]-T[0])*y, T[1]+(T[3]-T[1])*x+(T[7]-T[1])*y];
     return [on(.5-w,cy-hh),on(.5+w,cy-hh),on(.5+w,cy+hh),on(.5-w,cy+hh)]; }
-  const front=G=>{ const L=G&&G.print&&bodyLayer(G.print); return L&&printLayer(G.print,pos)?L:null; };   // null: no body print on this photo
+  const front=G=>G&&printLayer(G.print,pos)?G.print.panels[MAIN_PANEL]:null;   // null: no body print on this photo
   function filePoint(M,L,x,y){ const u=x/L.Sz.Wdth, w=y/L.Sz.Hght, f=(c,z)=>{ const n=c.length-1; let q=0; while(q<n-1&&c[q+1]<=z) q++; return (q+(z-c[q])/(c[q+1]-c[q]))/n; }; return [f(M.sx,u),f(M.sy,w)]; }
   // outline of the printed file (its own proportions) on the photo: points in units of the photo width
   function outline(v){ const G=st(v).G, L=front(G); if(!L) return null;
@@ -380,9 +373,7 @@ function main(){
     for(let e=0;e<4;e++) for(let i=0;i<12;i++){ const A=c[e], B=c[(e+1)%4], k=i/12, E=ev(...filePoint(M,L,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k)); o.push([E[0],E[1]]); }
     return o; }
   // a place on the photo (0..1 of its width / height) -> px on the file
-  const toFile=(G,nx,ny)=>{ const T=G.uv[MAIN_PANEL], q=G.print.canvas[0]/G.w/G.fm; uvXY(T,G.w,nx*G.w,ny*G.h); let x=LX*q, y=LY*q; return [x,y]; };
-
-
+  const toFile=(G,nx,ny)=>{ const T=G.uv[MAIN_PANEL], q=G.print.canvas[0]/G.w/G.fm; uvXY(T,G.w,nx*G.w,ny*G.h); return [LX*q,LY*q]; };
 
   // ---- layout: one row per mode (all-over on top, Body + rest below); left column = the first flatlay, right = the
   // photo being edited. The first flatlay itself edits in place on the left, the right column then stays empty.

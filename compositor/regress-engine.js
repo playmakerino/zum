@@ -40,7 +40,7 @@ function compare(a, b) {
 
 const html = fs.readFileSync(arg1, 'utf8');
 // The page-local GARMENT DATA block (CDN, V, GARMENTS, FLAT_KEYS, model helpers) sits just above the SHARED
-// BLOCK engine; eval both together so GARMENTS/FLAT_KEYS/modelName resolve. The engine itself stays equal
+// BLOCK engine; eval both together so GARMENTS/FLAT_KEYS resolve. The engine itself stays equal
 // across pages (sync-shared.ps1); the garment table differs (the dev tool lists more garments than the form).
 const a = html.indexOf('// ===== GARMENT DATA'), b = html.indexOf('// ===== END SHARED BLOCK =====');
 if (a < 0 || b < a) throw new Error('garment-data / shared-block markers missing in ' + arg1);
@@ -63,8 +63,10 @@ async function cached(url) {
   return 'data:' + (/\.png/.test(name) ? 'image/png' : 'image/jpeg') + ';base64,' + fs.readFileSync(p).toString('base64');
 }
 const eng = new Function('document', 'Image', 'ImageData', 'createImageBitmap', 'fetch', 'window',
-  shared + '\nreturn {GARMENTS,FLAT_KEYS,modelName,analyzeGarment,compose,dominantColor,trimHexFrom,genderFromHex,parseHex,hexToRgb,rgbToHsv,hsvToRgb,printJob:typeof printJob==="function"?printJob:null};')
+  shared + '\nreturn {GARMENTS,FLAT_KEYS,analyzeGarment,compose,dominantColor,trimHexFrom,genderFromHex,parseHex,hexToRgb,rgbToHsv,hsvToRgb,printJob:typeof printJob==="function"?printJob:null};')
   (document, Image, ImageData, createImageBitmap, (u, o) => /^(https?|data|blob):/.test(u) ? fetch(u, o) : Promise.resolve(new Response(fs.readFileSync(path.join(path.dirname(path.resolve(arg1)), u)))), global.window);   // relative = a json next to the page
+
+const modelName = m => m.name || m.mock.split('/').pop().replace(/^zum-model-/, '').replace(/\.(jpg|png).*$/, '');
 
 // grid + directional glyph pattern: shows grain, phase and seam behaviour; a symmetric print would hide them
 function makePattern() {
@@ -106,10 +108,10 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
     for (const key of eng.FLAT_KEYS) {
       if (arg3 && key !== arg3) continue;
       const g = eng.GARMENTS[key], flats = g.flats || [g.flat];
-      const specs = [...flats.map((f, i) => ['flat' + (i + 1), f, false]), ...g.models.map(m => [eng.modelName(m), m, true])];
-      for (const [name, spec, model] of specs) {
+      const specs = [...flats.map((f, i) => ['flat' + (i + 1), f]), ...g.models.map(m => [modelName(m), m])];
+      for (const [name, spec] of specs) {
         const s = { ...spec, mock: await cached(spec.mock), map: await cached(spec.map) };
-        const G = await eng.analyzeGarment(s, model);
+        const G = await eng.analyzeGarment(s);
         const J = eng.printJob(G, { scale: ov[name] || 1 }, patImg, copt, null), disp = eng.compose(J.G, patImg, J.size, ctrim, J.o);
         const outW = +process.env.OUTW || 900, small = createCanvas(outW, Math.round(disp.height * outW / disp.width));   // OUTW=0/unset = 900 px wide contact size; OUTW=1900 = full
         small.getContext('2d').drawImage(disp, 0, 0, small.width, small.height);
@@ -130,12 +132,12 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
     if (arg3 && !arg3.split(',').includes(key)) continue;
     const g = eng.GARMENTS[key];
     const flats = g.flats || [g.flat];   // dev tool: flats:[...]; form: flat (single)
-    const specs = [...flats.map((f, i) => [flats.length > 1 ? 'flat' + (i + 1) : 'flat', f, false]),
-                   ...g.models.map(m => [eng.modelName(m), m, true])];
-    for (const [name, spec, model] of specs) {
+    const specs = [...flats.map((f, i) => [flats.length > 1 ? 'flat' + (i + 1) : 'flat', f]),
+                   ...g.models.map(m => [modelName(m), m])];
+    for (const [name, spec] of specs) {
       const s = { ...spec, mock: await cached(spec.mock), map: await cached(spec.map) };
       const t0 = Date.now();
-      const G = await eng.analyzeGarment(s, model);
+      const G = await eng.analyzeGarment(s);
       const analyzeMs = Date.now() - t0;
       const rec = {
         w: G.w, h: G.h, ids: h(fullIds(G)), box: G.box, Fref: G.Fref,

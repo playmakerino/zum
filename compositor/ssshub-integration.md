@@ -9,7 +9,7 @@ Từ 2026-12-22, mỗi ảnh mockup gồm 3 file: **mock + map + JSON**. JSON qu
 | Trang mẫu, cũng là nơi lấy code engine | https://playmakerino.github.io/zum/compositor/pattern-mockup.html |
 | Bộ JSON | File `ssshub-json.zip` gửi kèm |
 
-File zip có 131 file JSON, mỗi ảnh một file. Mock và map của các ảnh giữ nguyên như đang dùng.
+File zip có 131 file JSON, mỗi ảnh một file. Mock và map giữ nguyên như đang dùng, trừ KAN-CPS-07 và KAN-CPS-08 (xem mục 3).
 
 ## 2. Phần code cần copy
 
@@ -33,6 +33,8 @@ Không sửa bên trong khối engine, để lần sau chỉ cần thay nguyên 
 zum-model-women-tshirt-5.jpg?v=...  ->  women-tshirt-5.json
 zum-flatlay-mock-romper.jpg?v=...   ->  romper.json
 ```
+
+Riêng KAN-CPS-07 và KAN-CPS-08 đổi mock và map (ảnh xoay lại 180 độ, khác ảnh ssshub đang dùng). Lấy địa chỉ mới trong trang mẫu: `zum-model-compression-socks-7-up.jpg`, `zum-model-compression-socks-8-up.jpg` và map tương ứng. JSON là `compression-socks-7.json`, `compression-socks-8.json`.
 
 Lưu các file JSON này trên ssshub, `jsonUrl` trỏ tới đó.
 

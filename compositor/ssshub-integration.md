@@ -2,21 +2,23 @@
 
 Từ 2026-12-22, mỗi ảnh mockup gồm 3 file: **mock + map + JSON**. JSON quyết định pattern nằm ở đâu, xoay và cong thế nào, thay cho `r`, `bc`, `br` và các nét, chấm vẽ trên map.
 
-## 1. Link
+## 1. Nhận gì
 
-| Nội dung | Link |
+| Nội dung | Ở đâu |
 |---|---|
-| Code engine | https://github.com/playmakerino/zum/blob/956ebf2/compositor/pattern-mockup.html#L736-L1573 |
-| JSON của ảnh cũ (131 file) | https://github.com/playmakerino/zum/tree/main/compositor/mock-json |
-| Ảnh làm từ PSD (`mock.jpg`, `map.png`, `set.json`) | https://github.com/playmakerino/zum/tree/main/compositor/psd-packs |
-| Trang mẫu để so kết quả | https://playmakerino.github.io/zum/compositor/pattern-mockup.html |
+| Trang mẫu, cũng là nơi lấy code engine | https://playmakerino.github.io/zum/compositor/pattern-mockup.html |
+| Bộ JSON | File `ssshub-json.zip` gửi kèm |
+
+Trong file zip:
+- `mock-json/`: 131 file JSON của các ảnh cũ. Mock và map của các ảnh này giữ nguyên như đang dùng.
+- `psd-packs/`: 3 ảnh làm từ PSD, mỗi thư mục có `mock.jpg`, `map.png`, `set.json` (đây là file JSON của ảnh).
 
 ## 2. Phần code cần copy
 
-Tất cả nằm trong `pattern-mockup.html`:
+Mở trang mẫu, xem mã nguồn trang (Ctrl + U), rồi copy:
 
 1. Nguyên khối từ `// ===== SHARED BLOCK` đến `// ===== END SHARED BLOCK =====`.
-2. Phần nằm trước khối đó: `BODY_BOX`, `CHEST`, `AT`, `PRINT_SIZES`, `printFiles` (từ dòng 487).
+2. Phần nằm trước khối đó: `BODY_BOX`, `CHEST`, `AT`, `PRINT_SIZES`, `printFiles` (tìm `const BODY_BOX`).
 
 Không sửa bên trong khối engine, để lần sau chỉ cần thay nguyên khối.
 
@@ -34,9 +36,7 @@ zum-model-women-tshirt-5.jpg?v=...  ->  women-tshirt-5.json
 zum-flatlay-mock-romper.jpg?v=...   ->  romper.json
 ```
 
-Địa chỉ tải: `https://playmakerino.github.io/zum/compositor/mock-json/<tên>.json`
-
-**Nên chép JSON về ssshub.** Nếu đọc thẳng từ GitHub, mỗi lần file ở đó đổi thì ảnh trên ssshub đổi theo ngay.
+Lưu các file JSON này trên ssshub, `jsonUrl` trỏ tới đó.
 
 ## 4. Cách gọi
 
@@ -74,7 +74,7 @@ const canvas = compose(J.G, pattern, J.r, trim, J.o);
 
 - **Mọi lần gọi `compose` trả về cùng một canvas.** Lưu ảnh hoặc chép canvas ra trước khi gọi lần tiếp theo.
 - **Engine nhớ JSON theo địa chỉ.** Nội dung JSON đổi thì đổi địa chỉ, ví dụ thêm `?v=2`.
-- **JSON, mock và map phải cho phép tải từ tên miền của ssshub** (header `Access-Control-Allow-Origin`). GitHub Pages đã có sẵn.
+- **JSON, mock và map phải cho phép tải từ tên miền của ssshub** (header `Access-Control-Allow-Origin`).
 - **Map phải là PNG gốc**, không nén lại, không đổi sang JPEG hay WebP.
 
 ## 6. Chuyển dần

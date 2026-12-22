@@ -137,16 +137,15 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
       const t0 = Date.now();
       const G = await eng.analyzeGarment(s, model);
       const analyzeMs = Date.now() - t0;
-      const arr = x => Array.from(x);
       const rec = {
         w: G.w, h: G.h, ids: h(fullIds(G)), box: G.box, Fref: G.Fref,
-        ext: hj([G.ext.x0, G.ext.x1, G.ext.y0, G.ext.y1].map(arr)), analyzeMs, runs: [],
+        analyzeMs, runs: [],
       };
       for (const [sc, tr] of [[1.0, trim], [0.7, null]]) {
         const t1 = Date.now();
         const J = eng.printJob(G, { scale: sc }, patImg, undefined, null), disp = eng.compose(J.G, patImg, J.size, tr, J.o);   // sc = the Motif-size slider
         const d = disp.getContext('2d').getImageData(0, 0, disp.width, disp.height).data;
-        rec.runs.push({ sc, trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
+        rec.runs.push({ sc, at: hj(J.G.at), trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
       }
       out[key + '/' + name] = rec;
       console.log(key, name, 'analyze', analyzeMs + 'ms', 'compose', rec.runs.map(r => r.ms + 'ms').join('/'), rec.runs[0].px);

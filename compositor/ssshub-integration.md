@@ -53,13 +53,13 @@ const canvas = compose(J.G, pattern, J.size, trim, J.o);
 
 ```js
 // In kín
-{ center: true }
+{}
 
 // In một hình trên thân, phần còn lại một màu
-{ center: true, body: { frac: 0.75, bg: [255, 255, 255] }, rest: { solid: [255, 255, 255] } }
+{ body: { frac: 0.75, bg: [255, 255, 255] }, rest: { solid: [255, 255, 255] } }
 
 // In một hình trên thân, phần còn lại dùng pattern thứ hai
-{ center: true, body: { frac: 0.75, bg: [255, 255, 255] }, rest: { pat: pattern2 } }
+{ body: { frac: 0.75, bg: [255, 255, 255] }, rest: { pat: pattern2 } }
 ```
 
 `frac` = Body print size. Romper, blanket, zip hoodie và compression socks chỉ in kín, không có in thân.

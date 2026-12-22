@@ -545,7 +545,7 @@ function main(){
   async function render(v,m){
     await rawOf(v); const s=st(v), key=stateKey(v,m); if(s.img[m]&&s.key[m]===key) return;   // the key needs the photo's own numbers
     const {G}=await prep(v);
-    const base=m==='placement' ? { center:true, body:{ frac:+$('frac').value, bg:[255,255,255] }, rest:{ solid:REST } } : { center:true };
+    const base=m==='placement' ? { body:{ frac:+$('frac').value, bg:[255,255,255] }, rest:{ solid:REST } } : {};
     const J=printJob(G, {}, patOf(m), base, pos), c=compose(J.G, patOf(m), J.size, null, J.o), o=document.createElement('canvas');   // compose reuses one canvas: copy it out
     o.width=c.width; o.height=c.height; o.getContext('2d').drawImage(c,0,0);
     if(stateKey(v,m)===key){ s.img[m]=o; s.key[m]=key; }

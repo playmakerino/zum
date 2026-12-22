@@ -904,7 +904,7 @@ function mapQuadsFrom(pxRaw,ids,W,H){
 const ahead=new Map(), mapKey=(spec,model)=>spec.map+(spec.json||spec.print?'|print':model?'|model':'');
 const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
 function preload(spec,model){ const key=mapKey(spec,model); if(garmentCache.has(key)||ahead.has(key)) return;
-  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json,spec.files).catch(()=>{}); }
+  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
 function analyzeMap(spec,model){
   const key=mapKey(spec,model), own=!!(spec.json||spec.print);   // own: placed by its json, so none of the map's own placing is worked out
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
@@ -1569,27 +1569,22 @@ function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
 // The garment of a view: the map analysed, plus the tables of its set. The tables hang on the analysed garment, so they
 // leave the memory with it.
 const printGarments=new WeakMap();
-// spec.json = the address of the set (a view of its own: spec.files = what lies on each print file, PRINT_SIZES of the product);
-// spec.print = the set given directly, layers included.
+// spec.json = the address of the set; spec.print = the set given directly, through withLayers.
 const printSets=new Map();
-// A layer of the set with `layers:[{ SoLd:{ Trnf } }]` = the product's print file lies as a smart object inside this photo's own
-// file: Trnf = its four corners there (moved, scaled, turned; print-area-tuner.html). The repeat takes the scale only.
-function nested(layers, L){ const T=L.layers[0].SoLd.Trnf, w=L.Sz.Wdth, v=L.Sz.Hght, h=homography([[0,0],[w,0],[w,v],[0,v]],[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]);
-  const on=(x,y)=>{ const d=h[6]*x+h[7]*y+1; return [(h[0]*x+h[1]*y+h[2])/d,(h[3]*x+h[4]*y+h[5])/d]; }, z=Math.hypot(T[2]-T[0],T[3]-T[1])/w;
-  return layers.map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:l.PtFl.Scl*z } }:{ ...l, SoLd:{ ...l.SoLd, Trnf:[0,2,4,6].flatMap(i=>on(l.SoLd.Trnf[i],l.SoLd.Trnf[i+1])) } }); }
-function withLayers(set, files){ const P={ ...set, panels:{} };
-  const on=L=>{ const layers=files&&files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" for this product (PRINT_SIZES)'); return { ...L, layers:L.layers?nested(layers,L):layers }; };
+// set.files = what lies on each print file (by its name): each layer that carries the file gets it as `layers`.
+function withLayers(set){ const P={ ...set, panels:{} };
+  const on=L=>{ const layers=set.files&&set.files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" in the json (files)'); return { ...L, layers }; };
   for(const k in set.panels) P.panels[k]=on(set.panels[k]);
   if(set.body) P.body=on(set.body);
   return P; }
-function loadSet(url, files){ const c=printSets.get(url); if(c&&c.files===files) return c.p;
-  const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(s=>withLayers(s,files));
-  printSets.set(url,{ files, p }); p.catch(()=>printSets.delete(url)); return p; }
+function loadSet(url){ if(!printSets.has(url)){ const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(withLayers);
+    printSets.set(url,p); p.catch(()=>printSets.delete(url)); }
+  return printSets.get(url); }
 // set.start 'map' = a set worked out from an older map (map-to-json-*): the repeat starts as on every map view (compose: the body
 // panel centred, the others a fixed offset from the middle of the file) instead of autoPhase, and G.r is the size the file has on
 // the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
 async function analyzeGarment(spec,model){
-  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json,spec.files):spec.print]); if(!P) return G0;
+  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json):spec.print]); if(!P) return G0;
   let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
   if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=patWdth(M), map=P.start==='map', r=map?ref*fileScale(M,cw)/cw:ref/cw, fm=r*cw/ref;
     // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile

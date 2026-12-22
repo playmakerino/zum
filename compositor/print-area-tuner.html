@@ -21,7 +21,7 @@
   --pri-shadow:0 1px .5px -.5px rgba(0,0,0,.13),0 1px 2px -.5px rgba(0,0,0,.13),0 4px 6px -2px rgba(0,0,0,.13),0 2px 3px -1.5px rgba(0,0,0,.13),inset 0 0 4px 1px #101010,inset 0 0 4px 2px rgba(255,255,255,.1),inset 0 0 12px -6px rgba(255,255,255,.75);
 }
 *{ box-sizing:border-box; }
-html,body{ margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:'Inter',-apple-system,system-ui,sans-serif; font-size:13px; line-height:20px; letter-spacing:-.01em; }
+html,body{ margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:'Inter',-apple-system,system-ui,sans-serif; font-size:13px; line-height:20px; letter-spacing:-.01em; -webkit-font-smoothing:antialiased; }
 /* three columns of Shopify cards on a white page: settings | canvas | values */
 .app{ display:grid; grid-template-columns:280px minmax(0,1fr) 270px; gap:8px; height:100vh; padding:8px; }
 /* Polaris scrollbar: 11px, thumb hidden until the area is hovered */
@@ -30,27 +30,29 @@ html,body{ margin:0; height:100%; background:var(--bg); color:var(--ink); font-f
 ::-webkit-scrollbar-thumb{ background-color:transparent; border:2px solid transparent; border-radius:12px; background-clip:content-box; }
 :hover::-webkit-scrollbar-thumb,::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{ background-color:#8c8c8c; }
 
-/* sidebars: Shopify cards (20px radius, hairline shadow). Left = one Product card; right = the values card + the
-   Preview patterns card. Sections inside a card are split by a #f2f2f2 line. 4px padding keeps the shadows inside the scroller */
+/* sidebars: Shopify cards (20px radius, hairline shadow). Left = the Preview patterns card + the Product card;
+   right = the photo, All-over and Body + rest cards. Sections inside a card are split by a #f2f2f2 line. 4px padding keeps the shadows inside the scroller */
 .pane{ overflow:auto; display:flex; flex-direction:column; gap:8px; padding:4px; }
 .box{ background:var(--panel); border-radius:20px; box-shadow:0 0 2px rgba(0,0,0,.24),0 2px 12px rgba(0,0,0,.02),0 4px 16px rgba(0,0,0,.02),0 4px 48px rgba(0,0,0,.02); display:flex; flex-direction:column; flex:none; }
+[hidden]{ display:none !important; }
 .box.grow{ flex:1 0 auto; }
 /* card title sits above its card (Shopify "Collection items"): 15px/22px 500, 8px above the card, 16px between groups */
 .cap{ flex:none; padding:0 4px; margin:8px 0 0; font-size:15px; line-height:22px; font-weight:500; color:var(--ink); }
 .cap:first-child{ margin-top:4px; }
-.sec{ padding:12px 16px; display:flex; flex-direction:column; gap:8px; flex:none; }
+.sec{ padding:16px; display:flex; flex-direction:column; gap:16px; flex:none; }
+.fld{ display:flex; flex-direction:column; gap:4px; min-width:0; }
 .sec + .sec{ border-top:1px solid var(--line); }
-.sec:last-child{ padding-bottom:16px; }
 .sec.grow{ flex:1 0 auto; }
 /* card title = Shopify side card title (Status, Publishing): 13px/20px 500 */
 .h{ font-size:13px; line-height:20px; font-weight:500; color:var(--ink); display:flex; align-items:baseline; gap:6px; white-space:nowrap; }
-.h .val{ margin-left:auto; font-weight:500; color:var(--ink); font-variant-numeric:tabular-nums; }
+.h .val{ margin-left:auto; font-weight:400; color:var(--ink); font-variant-numeric:tabular-nums; }
 .row{ display:flex; gap:8px; align-items:center; }
 .row > *{ min-width:0; }
 .sub{ font-size:13px; color:var(--mute); font-weight:400; line-height:20px; white-space:normal; }
 /* help text under a control = Polaris help text 12px/18px #4a4a4a */
 #brWhy{ font-size:12px; line-height:18px; color:#4a4a4a; }
 .sub:empty{ display:none; }
+.cap .sub{ margin-left:4px; }
 
 /* controls: fields = Shopify text field (30px, 12px radius, ring shadow); buttons = white pill */
 select,input[type=number]{ height:var(--h); padding:0 12px; border:0; border-radius:var(--r); font-family:inherit; font-size:13px; letter-spacing:inherit; background:#fff; color:var(--ink); outline:none; box-shadow:var(--field-shadow); transition:box-shadow .12s; }
@@ -72,14 +74,13 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 :focus-visible{ outline:2px solid var(--focus); outline-offset:1px; }
 .off{ opacity:.4; pointer-events:none; }
 
-/* dropdown over the native <select> (script at the end): grey pill + popover menu, like Shopify "Last 30 days" */
+/* dropdown over the native <select> (script at the end): Shopify select field + popover menu */
 .dd{ position:relative; display:flex; min-width:0; }
-.dd-btn{ display:flex; align-items:center; justify-content:space-between; gap:2px; width:100%; height:28px; padding:4px 8px 4px 12px; border-radius:9999px; background:#ebebeb; color:var(--ink2); font-weight:450; box-shadow:none; transition:background .1s; }
-.dd-btn:hover:not(:disabled){ background:#e3e3e3; }
-.dd.open .dd-btn{ background:#d4d4d4; }
+.dd-btn{ display:flex; align-items:center; justify-content:space-between; gap:2px; width:100%; height:30px; padding:5px 8px 5px 12px; border-radius:var(--r); background:#fff; color:var(--ink); font-weight:400; box-shadow:var(--field-shadow); transition:box-shadow .12s; }
+.dd-btn:hover:not(:disabled){ background:#fff; box-shadow:var(--field-hover); }
+.dd.open .dd-btn{ background:#fff; box-shadow:var(--field-focus); }
 .dd-label{ overflow:hidden; text-overflow:ellipsis; }
-.dd-chevron{ width:16px; height:16px; flex:none; transition:transform .12s; }
-.dd.open .dd-chevron{ transform:rotate(180deg); }
+.dd-chevron{ width:16px; height:16px; flex:none; color:#4a4a4a; }
 .dd-menu{ position:absolute; top:calc(100% + 6px); left:0; min-width:100%; max-height:min(420px,70vh); overflow:auto; background:#fff; border-radius:16px; padding:6px; box-shadow:0 0 0 1px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.08),0 12px 32px rgba(0,0,0,.1); z-index:200; }
 .dd-item{ display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; height:32px; text-align:left; border:0; box-shadow:none; background:none; padding:6px 8px; border-radius:12px; font-weight:450; color:var(--ink2); }
 .dd-item:hover:not(:disabled){ background:#f2f2f2; }
@@ -87,33 +88,34 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 .dd-check{ width:16px; height:16px; flex:none; }
 
 /* photo grid */
-.views{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-.v{ position:relative; border-radius:8px; cursor:pointer; background:var(--sunk); aspect-ratio:3/4; overflow:hidden; box-shadow:0 0 0 1px rgba(0,0,0,.06); }
-.v:hover{ box-shadow:0 0 0 1px rgba(0,0,0,.2); }
-.v.on{ box-shadow:0 0 0 2px var(--ink); }
-.v img{ width:100%; height:100%; object-fit:cover; display:block; }
-.v .tag{ position:absolute; left:0; right:0; bottom:0; padding:2px 6px; background:linear-gradient(transparent,rgba(0,0,0,.6)); color:#fff; font-size:12px; line-height:14px; overflow-wrap:break-word; }
+.views{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px 8px; }
+.v{ position:relative; min-width:0; cursor:pointer; }
+.v img{ width:100%; aspect-ratio:3/4; object-fit:cover; display:block; border-radius:8px; background:var(--sunk); box-shadow:0 0 0 1px rgba(0,0,0,.08); }
+.v:hover img{ box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+.v.on img{ box-shadow:0 0 0 2px var(--ink); }
+.v .tag{ padding-top:4px; font-size:12px; line-height:16px; color:var(--ink); overflow-wrap:break-word; }
 .v.edited::after{ content:''; position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:var(--dot); box-shadow:0 0 0 2px #fff; }
 
-/* pattern pickers: swatch + name, click or drop (Shopify media drop zone: 1px dashed #c0c0c0) */
+/* pattern pickers: swatch + name, click or drop; always filled, so no dashed line */
 .pats{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .pat{ display:flex; flex-direction:column; gap:4px; }
 .pat .lab{ font-size:13px; font-weight:500; color:var(--ink); }
-.drop{ position:relative; height:72px; border:1px dashed #c0c0c0; border-radius:8px; cursor:pointer; overflow:hidden; background:var(--sunk); }
-.drop:hover,.drop.over{ border-color:#8a8a8a; }
+.drop{ position:relative; height:72px; border-radius:8px; cursor:pointer; overflow:hidden; background:var(--sunk); box-shadow:0 0 0 1px rgba(0,0,0,.08); }
+.drop:hover{ box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+.drop.over{ box-shadow:0 0 0 2px var(--focus); }
 .drop img{ width:100%; height:100%; object-fit:cover; display:block; }
 .drop .name{ position:absolute; left:0; right:0; bottom:0; padding:1px 6px; background:rgba(255,255,255,.9); font-size:12px; line-height:16px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .drop .x{ position:absolute; top:4px; right:4px; width:20px; height:20px; padding:0; border-radius:50%; font-size:13px; line-height:1; display:none; }
 .drop.custom .x{ display:block; }
 
-.v.own::before{ content:''; position:absolute; top:6px; left:6px; width:8px; height:8px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px var(--acc); z-index:1; }
 
 /* right pane */
-.whorow{ display:flex; align-items:baseline; gap:8px; min-width:0; }
+.whorow{ display:flex; align-items:baseline; gap:8px; min-width:0; flex:none; padding:0 4px; }
 .who{ font-weight:500; white-space:nowrap; flex:none; }
 .whorow .sub{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .pad{ display:grid; grid-template-columns:repeat(3,28px); grid-template-rows:repeat(3,28px); gap:2px; flex:none; }
-.pad button{ height:28px; padding:0; font-size:13px; border-radius:8px; }
+.pad button{ height:28px; padding:0; border-radius:8px; display:grid; place-items:center; }
+.pad svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .bcrow{ display:flex; gap:12px; align-items:center; }
 .xy{ flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
 .xy label{ display:flex; gap:6px; align-items:center; }
@@ -141,14 +143,29 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 <body>
 <div class="app" id="app">
   <aside class="pane left">
+    <div class="cap">Preview patterns</div>
+    <div class="box">
+    <section class="sec">
+      <div class="pats">
+        <div class="pat"><span class="lab">All-over</span>
+          <div class="drop" id="patDrop-allover" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
+          <input type="file" id="patFile-allover" accept="image/*" hidden></div>
+        <div class="pat"><span class="lab">Body + rest</span>
+          <div class="drop" id="patDrop-placement" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
+          <input type="file" id="patFile-placement" accept="image/*" hidden></div>
+      </div>
+      <div class="fld"><div class="h">Body + rest preview size <span class="val" id="fracV">1</span></div>
+      <div id="fracRow"><input type="range" id="frac" aria-label="Body + rest preview size" min="0.3" max="1" step="0.05" value="1"></div></div>
+    </section>
+    </div>
     <div class="cap">Product</div>
     <div class="box grow">
     <section class="sec">
-      <select id="garment"></select>
+      <select id="garment" aria-label="Product"></select>
     </section>
     <section class="sec grow">
-      <div class="h">Photos</div>
-      <div class="views" id="views"></div>
+      <div class="fld" style="gap:8px"><div class="h">Photos</div>
+      <div class="views" id="views"></div></div>
     </section>
     </div>
   </aside>
@@ -160,53 +177,38 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 
   <aside class="pane right">
     <div class="cap">Print area</div>
+    <div class="whorow"><span class="who" id="who"></span><span class="sub" id="whoSub"></span></div>
+    <div class="cap">All-over</div>
     <div class="box">
-    <section class="sec">
-      <div class="whorow"><span class="who" id="who"></span><span class="sub" id="whoSub"></span></div>
-    </section>
-    <section class="sec" id="posGrp">
-      <div class="h">Print position <span class="sub" id="posSub"></span></div>
-      <select id="position"></select>
-    </section>
     <section class="sec" id="rGrp">
-      <div class="h">Pattern size <span class="sub" id="r0"></span></div>
-      <div class="row"><input type="range" id="rRange" min="0" max="1" step="0.001"><input type="number" id="r" step="any" title="" class="num"></div>
+      <div class="fld"><div class="h">Pattern size <span class="sub" id="r0"></span></div>
+      <div class="row"><input type="range" id="rRange" aria-label="Pattern size" min="0" max="1" step="0.001"><input type="number" id="r" aria-label="Pattern size" step="any" title="" class="num"></div></div>
+    </section>
+    </div>
+    <div class="cap">Body + rest <span class="sub" id="posSub"></span></div>
+    <div class="box" id="bodyBox">
+    <section class="sec" id="posGrp">
+      <div class="fld"><div class="h">Print position</div>
+      <select id="position" aria-label="Print position"></select></div>
     </section>
     <section class="sec" id="bcGrp">
-      <div class="h">Body print position <span class="sub" id="bc0"></span></div>
+      <div class="fld"><div class="h">Body print position <span class="sub" id="bc0"></span></div>
       <div class="bcrow">
         <div class="pad">
-          <span></span><button id="bcU" aria-label="Up">↑</button><span></span>
-          <button id="bcL" aria-label="Left">←</button><span></span><button id="bcR" aria-label="Right">→</button>
-          <span></span><button id="bcD" aria-label="Down">↓</button><span></span>
+          <span></span><button id="bcU" aria-label="Up"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button><span></span>
+          <button id="bcL" aria-label="Left"><svg viewBox="0 0 16 16"><path d="M13 8H3M7.5 3.5 3 8l4.5 4.5"/></svg></button><span></span><button id="bcR" aria-label="Right"><svg viewBox="0 0 16 16"><path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/></svg></button>
+          <span></span><button id="bcD" aria-label="Down"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg></button><span></span>
         </div>
         <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01" title=""></label><label><span>y</span><input type="number" id="by" step="0.01" title=""></label></div>
       </div>
-      <div class="h">Body print size <span class="sub" id="br0"></span></div>
-      <input type="number" id="br" step="any" title="" min="1">
-      <div class="h">Rotation, degrees <span class="sub" id="rot0"></span></div>
-      <input type="number" id="rot" step="0.5" title="">
+      </div>
+      <div class="fld"><div class="h">Body print size <span class="sub" id="br0"></span></div>
+      <input type="number" id="br" aria-label="Body print size" step="any" title="" min="1"></div>
     </section>
     </div>
-    <button id="own0">Match the product</button>
     <div class="acts">
       <button class="pri" id="copy">Copy</button><button id="reset" title="Put this photo back to its json">Undo</button>
-      <button class="pri" id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back to its json">Undo all</button>
-    </div>
-    <div class="cap">Preview patterns</div>
-    <div class="box">
-    <section class="sec">
-      <div class="pats">
-        <div class="pat"><span class="lab">All-over</span>
-          <div class="drop" id="patDrop-allover" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
-          <input type="file" id="patFile-allover" accept="image/*" hidden></div>
-        <div class="pat"><span class="lab">Body</span>
-          <div class="drop" id="patDrop-placement" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
-          <input type="file" id="patFile-placement" accept="image/*" hidden></div>
-      </div>
-      <div class="h" style="margin-top:4px">Preview print size <span class="val" id="fracV">1</span></div>
-      <div id="fracRow"><input type="range" id="frac" min="0.3" max="1" step="0.05" value="1"></div>
-    </section>
+      <button id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back to its json">Undo all</button>
     </div>
   </aside>
 </div>
@@ -235,7 +237,6 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 function main(){
   const $=id=>document.getElementById(id);
   const cv=$('cv'), ctx=cv.getContext('2d');
-  const fmt=(x,d)=>+(+x).toFixed(d);
   const REST=[232,232,232];      // Body + rest: rest of the fabric in light grey, body around the file white
 
   // ---- state ----
@@ -243,35 +244,35 @@ function main(){
   const GOF=new Map(); for(const g of Object.keys(GARMENTS)) for(const v of [...GARMENTS[g].flats, ...GARMENTS[g].models]) GOF.set(v,g);
   const hasBody=()=>!window.__NO_PLACEMENT.includes(garment);
   const modes=()=>!allMode&&hasBody()?['allover','placement']:['allover'];   // canvas rows, top to bottom
-  // The sizes of a product (one repeat, the box of the body print) are set in PRINT_SIZES in pattern-mockup.html, for all of its
-  // photos. Here one photo at a time is moved away from them.
   let pos='default';
-  const sizeOf=g=>{ const p=PRINT_SIZES[g]; return { Scl:p.Scl, box:p.box||1, at:{ ...AT, ...p.at } }; };
-  // own = { z: pattern size, x, y: body print moved (share of BODY_BOX),
-  // s: its size, a: turned, degrees }, how far one photo departs from its product. It is kept in the photo's json as Photoshop would have it: the
-  // product's print file nested in the photo's file (engine: nested), the body print as a layer of its own (body). The warp is untouched.
+  // ---- the numbers of one photo: read from its json and written back (apply-photo-numbers.js runs these lines too) ----
+  // n = { p: pattern size (PtFl.Scl), x, y: middle of the body print's box, right and down from the middle of the chest on the
+  // file (share of BODY_BOX), s: width of that box as it lies on the photo, in the unit of p, a: turned, degrees }.
+  // The print positions (collar, heart) move, grow and turn with the default box. The warp is untouched.
+  const BODY_BOX=1527, CHEST=[2000,1890.5], NUMS=['p','x','y','s','a'];   // px on the file, measured on mk-tshirt women.psd
+  const fmt=(n,d)=>+(+n).toFixed(d), sameNums=(n,m)=>NUMS.every(k=>Math.abs(n[k]-m[k])<1e-4);
+  const boxOf=set=>{ const l=(set.files.Front||[]).find(l=>l.name==='default'); return l?l.SoLd.Trnf:null; };   // null: no body print
+  // a body print on a mesh of its own (body) lies larger or smaller on the photo than the body's pattern: s says so
+  const bodyScale=set=>{ const M=set.panels[MAIN_PANEL], c=set.canvas[0]; return set.body&&M?fileScale(set.body,c)/fileScale(M,c):1; };
+  function numsOf(set){ const n={ p:Object.values(set.files)[0].find(l=>l.PtFl).PtFl.Scl, x:0, y:0, s:0, a:0 }, T=boxOf(set); if(!T) return n;
+    const dx=T[2]-T[0], dy=T[3]-T[1]; n.s=fmt(Math.hypot(dx,dy)/10*bodyScale(set),2); n.a=fmt(Math.atan2(dy,dx)*180/Math.PI,2);
+    n.x=fmt(((T[0]+T[4])/2-CHEST[0])/BODY_BOX,3); n.y=fmt(((T[1]+T[5])/2-CHEST[1])/BODY_BOX,3); return n; }
+  function withNums(set,n){ const was=numsOf(set), T=boxOf(set), files={}, k=n.s/was.s, r=(n.a-was.a)*Math.PI/180, C=Math.cos(r)*k, D=Math.sin(r)*k, move=T&&!sameNums({ ...n, p:0 },{ ...was, p:0 });
+    const c=T&&[(T[0]+T[4])/2,(T[1]+T[5])/2], to=T&&[c[0]+(n.x-was.x)*BODY_BOX,c[1]+(n.y-was.y)*BODY_BOX];
+    const box=Q=>[0,2,4,6].flatMap(i=>{ const x=Q[i]-c[0], y=Q[i+1]-c[1]; return [fmt(to[0]+C*x-D*y,3),fmt(to[1]+D*x+C*y,3)]; });
+    for(const f in set.files) files[f]=set.files[f].map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:n.p } }:move?{ ...l, SoLd:{ ...l.SoLd, Trnf:box(l.SoLd.Trnf) } }:l);
+    return { ...set, files }; }
+  // ---- end of the numbers ----
   // photoEd = not in the json yet (localStorage). Copy gives the line that apply-photo-numbers.js writes into the json; an edit is dropped once the json holds it.
-  const PH_LS='printAreaTuner.photos', OWN0={ z:1, x:0, y:0, s:1, a:0 };
+  const PH_LS='printAreaTuner.photos';
   let photoEd={}; try{ photoEd=JSON.parse(localStorage.getItem(PH_LS)||'{}')||{}; }catch(e){}
   const savePhotos=()=>{ try{ localStorage.setItem(PH_LS,JSON.stringify(photoEd)); }catch(e){} };
-  const sameOwn=(p,q)=>Object.keys(OWN0).every(k=>Math.abs(p[k]-q[k])<1e-4);
   const RAW=new Map(), rawKey=v=>v.json;   // the json as it is in the file
   async function rawOf(v){ const k=rawKey(v); if(!RAW.has(k)) RAW.set(k,await fetch(v.json,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+v.json); return r.json(); }));
-    if(photoEd[k]&&sameOwn(photoEd[k],savedOwn(v))){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
-  const cornersOf=(o,c,L)=>{ const r=o.a*Math.PI/180, C=Math.cos(r)*o.s, D=Math.sin(r)*o.s, w=L.Sz.Wdth, h=L.Sz.Hght;   // scaled and turned about c, then moved
-    return [[0,0],[w,0],[w,h],[0,h]].flatMap(([x,y])=>[c[0]+C*(x-c[0])-D*(y-c[1])+o.x*BODY_BOX, c[1]+D*(x-c[0])+C*(y-c[1])+o.y*BODY_BOX].map(n=>fmt(n,3))); };
-  function ownOf(set){ const P=set&&Object.values(set.panels)[0], n=l=>l&&l.layers&&l.layers[0].SoLd.Trnf, A=n(P), T=set&&n(set.body), o={ ...OWN0 };
-    if(A) o.z=fmt(Math.hypot(A[2]-A[0],A[3]-A[1])/P.Sz.Wdth,5);
-    if(T){ const w=set.body.Sz.Wdth, h=set.body.Sz.Hght, ux=(T[2]-T[0])/w, uy=(T[3]-T[1])/w, vx=(T[6]-T[0])/h, vy=(T[7]-T[1])/h;
-      o.s=fmt(Math.hypot(ux,uy),5); o.a=fmt(Math.atan2(uy,ux)*180/Math.PI,2);
-      o.x=fmt((T[0]+ux*CHEST[0]+vx*CHEST[1]-CHEST[0])/BODY_BOX,3); o.y=fmt((T[1]+uy*CHEST[0]+vy*CHEST[1]-CHEST[1])/BODY_BOX,3); }
-    return o; }
-  const savedOwn=v=>ownOf(RAW.get(rawKey(v))), own=v=>photoEd[rawKey(v)]||savedOwn(v);
-  function applyOwn(set,o){ const bare=L=>{ const { layers, ...r }=L; return r; }, R={ ...set, panels:{} }, M=set.panels[MAIN_PANEL], moved=!sameOwn({ ...o, z:1 },OWN0);
-    for(const k in set.panels){ const L=bare(set.panels[k]); R.panels[k]=o.z===1?L:{ ...L, layers:[{ SoLd:{ Trnf:cornersOf({ ...OWN0, s:o.z },[L.Sz.Wdth/2,L.Sz.Hght/2],L) } }] }; }
-    if(M&&/^Front\b/.test(M.file)){ const L=bare(set.body||M), extra=set.body&&JSON.stringify(L)!==JSON.stringify(bare(M));   // extra: a body layer that lies on its own mesh stays
-      delete R.body; if(extra||moved||o.z!==1) R.body=moved?{ ...L, layers:[{ SoLd:{ Trnf:cornersOf(o,CHEST,L) } }] }:L; }
-    return R; }
+    const e=photoEd[k], w=savedNums(v);
+    if(e&&'z' in e){ photoEd[k]={ p:fmt(e.z*w.p,2), x:e.x, y:e.y, s:fmt(e.s*w.s,2), a:e.a }; savePhotos(); }   // an edit kept from before 2026-12-23: counted from the product's sizes
+    if(photoEd[k]&&sameNums(photoEd[k],w)){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
+  const savedNums=v=>{ const s=RAW.get(rawKey(v)); return s?numsOf(s):null; }, nums=v=>savedNums(v)&&(photoEd[rawKey(v)]||savedNums(v));   // null: the json is not loaded yet
   const vid=v=>flatName(v), gOf=v=>GOF.get(v);
   const allViews=g=>[...GARMENTS[g].flats.map(v=>({v,flat:true})), ...GARMENTS[g].models.map(v=>({v,flat:false}))];
   const isFlat=v=>GARMENTS[gOf(v)].flats.includes(v);
@@ -312,7 +313,7 @@ function main(){
   function paintViews(){
     const box=$('views'); box.innerHTML='';
     for(const {v,flat} of allMode?allRefs().map(v=>({v,flat:isFlat(v)})):allViews(garment)){
-      const d=document.createElement('div'); d.className='v'+(v===view?' on':'')+(photoEd[rawKey(v)]?' edited':'')+(sameOwn(own(v),OWN0)?'':' own');
+      const d=document.createElement('div'); d.className='v'+(v===view?' on':'')+(photoEd[rawKey(v)]?' edited':'');
       const im=document.createElement('img'); im.loading='lazy'; im.src=v.thumb||(v.mock+(v.mock.includes('?')?'&':'?')+'width=200'); d.appendChild(im);
       const t=document.createElement('div'); t.className='tag'; t.textContent=(allMode?gOf(v):(flat?'F · ':'')+(MOC[vid(v)]||vid(v))).replace(/([a-z])([A-Z])/g,'$1\u200b$2'); d.appendChild(t);   // zero-width space: a long camelCase name wraps at its word joint (men|Pajama)
       d.title=vid(v); d.onclick=()=>selectView(v); box.appendChild(d);
@@ -325,8 +326,8 @@ function main(){
   async function prep(v){
     const s=st(v);
     if(!s.a) s.a=await loadAssets(v);
-    const set=await rawOf(v), g=gOf(v), gk=JSON.stringify([sizeOf(g),own(v)]);
-    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(applyOwn(set,own(v)),printFiles(sizeOf(g))) }, !isFlat(v)); s.gk=gk; }
+    const set=await rawOf(v), gk=JSON.stringify(nums(v));
+    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(withNums(set,nums(v))) }, !isFlat(v)); s.gk=gk; }
     keep(v);
     return s;
   }
@@ -351,7 +352,7 @@ function main(){
       await Promise.all([prep(v), ref?prep(ref):null]);
       if(view!==v) return;
       syncInputs();
-      if(!allMode) await Promise.all(allViews(garment).map(o=>rawOf(o.v).catch(()=>{}))); if(view!==v) return; paintViews();   // which photos have their own placing
+      paintViews();
     }catch(e){ console.error(e); busy('Error: '+e.message); return; }
     busy(''); draw(); renderAll();
   }
@@ -367,7 +368,7 @@ function main(){
 
   // ---- geometry: the body print's box, from the print file to the photo and back ----
   // corners of the printed file inside the box (width = Body print size; a file taller than the box starts at its top edge)
-  function printed(v,P){ const g=gOf(v), o=own(v), Z={ Sz:{ Wdth:4000, Hght:4800 } }, ls=printFiles(sizeOf(g)).Front, T=nested(ls,{ ...Z, layers:[{ SoLd:{ Trnf:cornersOf(o,CHEST,Z) } }] }).find(l=>l.name===pos).SoLd.Trnf;
+  function printed(v,P){ const ls=withNums(RAW.get(rawKey(v)),nums(v)).files.Front, T=(ls.find(l=>l.name===pos)||ls.find(l=>l.name==='default')).SoLd.Trnf;
     const w=+$('frac').value/2, hh=w*P.height/P.width, cy=Math.max(.5,hh), on=(x,y)=>[T[0]+(T[2]-T[0])*x+(T[6]-T[0])*y, T[1]+(T[3]-T[1])*x+(T[7]-T[1])*y];
     return [on(.5-w,cy-hh),on(.5+w,cy-hh),on(.5+w,cy+hh),on(.5-w,cy+hh)]; }
   const front=G=>{ const L=G&&G.print&&bodyLayer(G.print); return L&&printLayer(G.print,pos)?L:null; };   // null: no body print on this photo
@@ -380,13 +381,11 @@ function main(){
   // a place on the photo (0..1 of its width / height) -> px on the file
   const toFile=(G,nx,ny)=>{ const T=G.buv, q=G.print.canvas[0]/G.w/G.bfm; uvXY(T,G.w,nx*G.w,ny*G.h); let x=LX*q, y=LY*q; return [x,y]; };
 
-  // the two sizes as shown: width of one repeat and of the body print, both in the unit of PRINT_SIZES (Scl: 10 px of the print file)
-  function baseSizes(v){ const s=sizeOf(gOf(v)), R=RAW.get(rawKey(v)), M=R&&R.panels[MAIN_PANEL], c=R&&R.canvas[0];
-    return { z:s.Scl, s:BODY_BOX*s.box/10*(R&&R.body&&M?fileScale(R.body,c)/fileScale(M,c):1) }; }   // a body print on a mesh of its own: as large as it lies there
+
 
   // ---- layout: one row per mode (all-over on top, Body + rest below); left column = the first flatlay, right = the
   // photo being edited. The first flatlay itself edits in place on the left, the right column then stays empty.
-  const GAP=12;
+  const GAP=12, ROW_LABEL=22, MODE_NAME={ allover:'All-over', placement:'Body + rest' };   // a row carries the name of its card on the right
   // cells take the photos' aspect (the wider of the two), so the photos sit edge to edge with the same GAP across and down;
   // the whole grid is as large as fits and centred in the canvas
   function allCells(){
@@ -398,11 +397,11 @@ function main(){
   }
   function cells(){
     if(allMode) return [];
-    const W=cv.width, H=cv.height, M=modes(), n=M.length, one=view===refFlat(), g=GAP*(window.devicePixelRatio||1);
+    const W=cv.width, H=cv.height, M=modes(), n=M.length, one=view===refFlat(), dpr=window.devicePixelRatio||1, g=GAP*dpr, lab=ROW_LABEL*dpr;
     const asp=Math.max(...[view,refFlat()].filter(v=>v&&st(v).a).map(v=>st(v).a.mock.width/st(v).a.mock.height), 0.1)||0.75;
-    const cw=Math.max(1,Math.min((W-g*3)/2, (H-g*(n+1))/n*asp)), ch=cw/asp;
-    const x0=(W-(2*cw+g))/2, y0=(H-(n*ch+(n-1)*g))/2;
-    return M.map((m,i)=>{ const y=y0+i*(ch+g), L={ x:x0, y, w:cw, h:ch }, R={ x:x0+cw+g, y, w:cw, h:ch };
+    const cw=Math.max(1,Math.min((W-g*3)/2, ((H-g*(n+1))/n-lab)*asp)), ch=cw/asp;
+    const x0=(W-(2*cw+g))/2, y0=(H-(n*(ch+lab)+(n-1)*g))/2;
+    return M.map((m,i)=>{ const y=y0+i*(ch+lab+g)+lab, L={ x:x0, y, w:cw, h:ch }, R={ x:x0+cw+g, y, w:cw, h:ch };
       return { m, L, R, E:one?L:R }; });
   }
   // every cell is the same size and the photo fills it the same way, so all photos show at one size
@@ -416,11 +415,12 @@ function main(){
   function draw(){ if(!raf) raf=requestAnimationFrame(()=>{ raf=0; paint(); }); }
   function drawView(v, m, T, editable){
     const s=st(v), A=s.a; if(!A) return;
-    ctx.fillStyle='#fff'; ctx.fillRect(T.ox,T.oy,T.W,T.H);
+    const dpr=window.devicePixelRatio||1, box=in_=>{ ctx.beginPath(); ctx.roundRect(T.ox+in_,T.oy+in_,T.W-2*in_,T.H-2*in_,8*dpr); };
+    ctx.save(); box(0); ctx.clip(); ctx.fillStyle='#fff'; ctx.fillRect(T.ox,T.oy,T.W,T.H);
     ctx.drawImage(s.img[m]||A.mock,T.ox,T.oy,T.W,T.H);   // the last render stays until the new one is in
-    ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1; ctx.strokeRect(T.ox+.5,T.oy+.5,T.W-1,T.H-1);
+    ctx.restore(); box(dpr/2); ctx.strokeStyle='rgba(0,0,0,.08)'; ctx.lineWidth=dpr; ctx.stroke();
     if(!editable||m!=='placement') return;
-    const o=outline(v), dpr=window.devicePixelRatio||1; if(!o) return;
+    const o=outline(v); if(!o) return;
     ctx.lineWidth=2*dpr; ctx.strokeStyle='#1f6feb'; ctx.beginPath(); o.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](T.ox+x*T.W,T.oy+y*T.W)); ctx.closePath(); ctx.stroke();
   }
   function paint(){
@@ -431,6 +431,7 @@ function main(){
     if(allMode){ for(const c of allCells()) if(st(c.v).a) drawView(c.v, 'allover', fit(st(c.v).a,c.P), c.v===view); return; }
     const ref=refFlat();
     for(const c of cells()){
+      ctx.fillStyle='#1b1b1b'; ctx.font='500 '+15*dpr+"px 'Inter',system-ui,sans-serif"; ctx.textBaseline='middle'; ctx.fillText(MODE_NAME[c.m],c.L.x,c.L.y-ROW_LABEL*dpr*.55);
       if(view!==ref&&ref&&st(ref).a) drawView(ref, c.m, fit(st(ref).a,c.L), false);
       if(st(view).a) drawView(view, c.m, fit(st(view).a,c.E), true);
     }
@@ -448,7 +449,7 @@ function main(){
     if(allMode){ const rc=cv.getBoundingClientRect(), d=cv.width/rc.width, x=(e.clientX-rc.left)*d, y=(e.clientY-rc.top)*d;
       const c=allCells().find(c=>x>=c.P.x&&x<=c.P.x+c.P.w&&y>=c.P.y&&y<=c.P.y+c.P.h); if(c&&c.v!==view) selectView(c.v); return; }
     if(!ready()||!bodyCell()) return; const p=at(e); if(!inCell(p)) return;
-    cv.focus(); drag={ f0:toFile(st(view).G,p.nx,p.ny), at0:[own(view).x,own(view).y] };
+    cv.focus(); drag={ f0:toFile(st(view).G,p.nx,p.ny), at0:[nums(view).x,nums(view).y] };
     cv.setPointerCapture(e.pointerId); draw();
   });
   cv.addEventListener('pointermove',e=>{
@@ -469,32 +470,31 @@ function main(){
   });
 
   // write the numbers of the current photo (equal to its json: the edit is dropped)
-  function setOwn(p){ const k=rawKey(view), n={ ...own(view), ...p }; if(sameOwn(n,savedOwn(view))) delete photoEd[k]; else photoEd[k]=n; savePhotos(); syncInputs(); draw(); }
-  const setAt=a=>setOwn({ x:fmt(a[0],3), y:fmt(a[1],3) });
+  function setNums(p){ const k=rawKey(view), w=nums(view); if(!w) return; const n={ ...w, ...p }; if(sameNums(n,savedNums(view))) delete photoEd[k]; else photoEd[k]=n; savePhotos(); syncInputs(); draw(); }
+  const setAt=a=>setNums({ x:fmt(a[0],3), y:fmt(a[1],3) });
   function afterEdit(){ paintViews(); syncInputs(); draw(); renderAll(); }
-  const RMIN=0.4, RMAX=2.5;   // size slider: 0.4x .. 2.5x the product's, log scale
+  const RMIN=0.4, RMAX=2.5;   // size slider: 0.4x .. 2.5x the json's, log scale
   function syncInputs(){
-    if(!view) return; const w=own(view), w0=savedOwn(view), B=baseSizes(view), was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
-    $('r').value=fmt(w.z*B.z,1); $('rRange').value=Math.log(w.z/RMIN)/Math.log(RMAX/RMIN); $('bx').value=w.x; $('by').value=w.y; $('br').value=fmt(w.s*B.s,1); $('rot').value=w.a; $('own0').disabled=sameOwn(w,OWN0);
-    was('r0',fmt(w.z*B.z,1),fmt(w0.z*B.z,1)); was('bc0',[w.x,w.y],[w0.x,w0.y]); was('br0',fmt(w.s*B.s,1),fmt(w0.s*B.s,1)); was('rot0',w.a,w0.a);
+    if(!view) return; const w=nums(view), w0=savedNums(view), was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
+    if(w){ $('r').value=fmt(w.p,1); $('rRange').value=Math.log(w.p/w0.p/RMIN)/Math.log(RMAX/RMIN); $('bx').value=w.x; $('by').value=w.y; $('br').value=w.s?fmt(w.s,1):'';
+      was('r0',fmt(w.p,1),fmt(w0.p,1)); was('bc0',[w.x,w.y],[w0.x,w0.y]); was('br0',fmt(w.s,1),fmt(w0.s,1)); }
     $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
     { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
-    $('posSub').textContent=!allMode&&hasBody()&&st(view).G&&!ready()?'no body print on this photo':'';
+    $('posSub').textContent=allMode?'':!hasBody()?'not used for this product':st(view).G&&!ready()?'no body print on this photo':'';
+    $('bodyBox').hidden=!allMode&&!hasBody();
   }
-  $('rRange').oninput=()=>setOwn({ z:fmt(RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),3) });
+  $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fmt(w0.p*RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),1) }); };
   $('rRange').onchange=afterEdit;
-  $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0) setOwn({ z:fmt(v/baseSizes(view).z,5) }); afterEdit(); };
-  $('br').onchange=()=>{ const v=parseFloat($('br').value); if(v>0) setOwn({ s:fmt(v/baseSizes(view).s,5) }); afterEdit(); };
-  $('rot').onchange=()=>{ const v=parseFloat($('rot').value); if(isFinite(v)) setOwn({ a:v }); afterEdit(); };
-  $('own0').onclick=()=>{ setOwn(OWN0); afterEdit(); };
-  // position and rotation are counted from the product's: 0, 0, 0
+  $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0) setNums({ p:fmt(v,2) }); afterEdit(); };
+  $('br').onchange=()=>{ const v=parseFloat($('br').value); if(v>0) setNums({ s:fmt(v,2) }); afterEdit(); };
+  // 0, 0 = the middle of the chest on the print file
   $('bx').onchange=$('by').onchange=()=>{ const x=parseFloat($('bx').value), y=parseFloat($('by').value); if(isFinite(x)&&isFinite(y)) setAt([x,y]); afterEdit(); };
-  const nudge=(dx,dy)=>e=>{ const s=e.shiftKey?0.05:0.01, o=own(view); setAt([o.x+dx*s,o.y+dy*s]); clearTimeout(idleT); idleT=setTimeout(afterEdit,500); };
+  const nudge=(dx,dy)=>e=>{ const s=e.shiftKey?0.05:0.01, o=nums(view); if(!o) return; setAt([o.x+dx*s,o.y+dy*s]); clearTimeout(idleT); idleT=setTimeout(afterEdit,500); };
   $('bcU').onclick=nudge(0,-1); $('bcD').onclick=nudge(0,1); $('bcL').onclick=nudge(-1,0); $('bcR').onclick=nudge(1,0);
   $('reset').onclick=()=>{ delete photoEd[rawKey(view)]; savePhotos(); afterEdit(); };
   // ---- Copy: one line per photo, in the numbers of the fields; apply-photo-numbers.js writes such lines into the json files ----
-  async function lineOf(v){ await rawOf(v); const o=own(v), B=baseSizes(v);
-    return vid(v)+' pattern='+fmt(o.z*B.z,2)+' x='+o.x+' y='+o.y+' size='+fmt(o.s*B.s,2)+' rotation='+o.a; }
+  async function lineOf(v){ await rawOf(v); const n=nums(v);
+    return vid(v)+' pattern='+n.p+(n.s?' x='+n.x+' y='+n.y+' size='+n.s:''); }   // an angle the json holds stays as it is
   async function copyLines(vs){
     try{ const L=[]; for(const v of vs) L.push(await lineOf(v));
       if(L.length) await navigator.clipboard.writeText(L.join('\n'));
@@ -539,7 +539,7 @@ function main(){
       localStorage.setItem(PAT_LS+'.'+m,u); localStorage.setItem(PAT_LS+'.'+m+'.name',f.name); }catch(e){} }
 
   // ---- real render through the engine ----
-  const stateKey=(v,m)=>{ const n=sizeOf(gOf(v)), o=own(v); return [vid(v),m,...(m==='placement'?[$('frac').value,userPat[m]?'':pos,n.box,n.at[pos],o.x,o.y,o.s,o.a]:[n.Scl,o.z]),patId].join('|'); };
+  const stateKey=(v,m)=>{ const n=nums(v); return [vid(v),m,...(m==='placement'?[$('frac').value,userPat[m]?'':pos,n.x,n.y,n.s,n.a]:[n.p]),patId].join('|'); };
   let jobs=0;
   async function render(v,m){
     await rawOf(v); const s=st(v), key=stateKey(v,m); if(s.img[m]&&s.key[m]===key) return;   // the key needs the photo's own numbers
@@ -584,7 +584,7 @@ function main(){
 // reading/writing .value and onchange; option changes and .value writes re-render the pill.
 (() => {
   const CHECK = '<svg class="dd-check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 10.5 3.2 3L15 6.5"/></svg>';
-  const CHEVRON = '<svg class="dd-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 8 4 4 4-4"/></svg>';
+  const CHEVRON = '<svg class="dd-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6.5 7.5 3.5-3.5 3.5 3.5M6.5 12.5l3.5 3.5 3.5-3.5"/></svg>';
   const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   let openDd = null;
   function close(dd) {

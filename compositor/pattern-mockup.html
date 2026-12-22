@@ -478,33 +478,12 @@ const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // PSD = mockups made from a .psd: psd-pack.py writes psd-packs/<name>/ (mock.jpg, map.png, set.json).
 const V=(mock,map)=>({ mock:CDN+mock, map:CDN+map });
 const PSD=dir=>{ const at='psd-packs/'+dir+'/'; return { name:dir, mock:at+'mock.jpg', thumb:at+'mock.jpg', map:at+'map.png', json:at+'set.json' }; };
-// PRINT_SIZES = what lies on the print files (4000 x 4800 px) for the pattern someone uploads, once per product, the same for all
-// of its photos. print-area-tuner.html moves a single photo away from them (saved in its json).
-//   Scl  one repeat = Scl x 10 px of the file (a larger Scl = larger motifs)
-//   box  width of the body print's box at Body print size 1, as a share of BODY_BOX (default 1)
-//   at   per print position (POSITIONS): the box's centre [right, down] from the chest point, as a share of BODY_BOX (default AT)
-// A body panel whose json says Pattern instead of Front has no body print (legs, a cropped body, products without one).
-const BODY_BOX=1527, CHEST=[2000,1890.5];   // px on the file, measured on mk-tshirt women.psd
-const AT={ default:[0,0], collar:[0,-0.12], heart:[0.2,-0.25] };
-const PRINT_SIZES={
-  blanket:{ Scl:380 },
-  sleepbag:{ Scl:330.8 },
-  sweatshirt:{ Scl:319.2 },
-  blanketHoodie:{ Scl:246.3 },
-  menTshirt:{ Scl:251.8 },
-  womenSweatshirt:{ Scl:270.4 },
-  zipHoodie:{ Scl:380 },
-  compressionSocks:{ Scl:340 },
-  kidTshirt:{ Scl:323.6 },
-  womenTshirt:{ Scl:341.4 },
-  menPajama:{ Scl:185.2 },
-  pajama:{ Scl:378.5 },
-  romper:{ Scl:490 },
-  womenPajama:{ Scl:306.7 },
-};
-function printFiles({ Scl, box=1, at }){ const pattern={ name:'pattern', PtFl:{ Scl } }, h=BODY_BOX*box/2;
-  const boxes=Object.entries({ ...AT, ...at }).map(([name,[dx,dy]])=>{ const x=CHEST[0]+dx*BODY_BOX, y=CHEST[1]+dy*BODY_BOX; return { name, SoLd:{ Trnf:[x-h,y-h,x+h,y-h,x+h,y+h,x-h,y+h] } }; });
-  return { Front:[pattern,...boxes], Pattern:[pattern], front:[pattern] }; }   // front = the one file of a romper
+// All numbers of a photo are in its json, as in a .psd (nothing is shared between photos). Its `files` = what lies on the print
+// files (4000 x 4800 px) for the pattern someone uploads:
+//   PtFl.Scl   one repeat = Scl x 10 px of the file (a larger Scl = larger motifs)
+//   SoLd.Trnf  corners of the body print's box at Body print size 1, one per print position (POSITIONS)
+// print-area-tuner.html changes them. A body panel whose json says Pattern instead of Front has no body print (legs, a cropped
+// body, products without one).
 const GARMENTS={
   romper:{ flats:[ V('zum-flatlay-mock-romper.jpg?v=1789642309','zum-flatlay-map-romper.png?v=1788601403') ],
            models:[ V('zum-model-romper-1.jpg?v=1789642313','zum-flatlay-model-map-romper-1.png?v=1788949187'),
@@ -655,7 +634,6 @@ const GARMENTS={
                               V('zum-model-compression-socks-15.jpg?v=1797696581','zum-flatlay-model-map-compression-socks-15.png?v=1797696587'),
                               V('zum-model-compression-socks-16.jpg?v=1797696598','zum-flatlay-model-map-compression-socks-16.png?v=1797696604') ] },
 };
-for(const g in GARMENTS) { const files=printFiles(PRINT_SIZES[g]); for(const v of [...GARMENTS[g].flats, ...GARMENTS[g].models]) v.files=files; }
 const FLAT_KEYS=Object.keys(GARMENTS);
 const flatName=f=>f.name||f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
 // view id for download names + the tick cache: mock filename minus zum-flatlay-mock- / zum-model- and the extension
@@ -721,7 +699,7 @@ const modelName=m=>m.name||m.mock.split('/').pop().replace(/^zum-model-/,'').rep
 const modelGender=m=>{ const n=modelName(m); return /(^|-)boy(-|$)/.test(n)?'boy':/(^|-)girl(-|$)/.test(n)?'girl':null; };
 // which models to show for the chosen gender: neutral -> all; boy/girl -> that gender + any unisex photo.
 const modelsFor=(g,sel)=>g.models.filter(m=>{ const mg=modelGender(m); return sel==='neutral'||mg===null||mg===sel; });
-// Print positions (Body + rest): where on the Front file the body print's box lies (AT above). size = the Body print size the
+// Print positions (Body + rest): which box of the photo's Front file (json: files) the body print takes. size = the Body print size the
 // slider takes when the position is chosen (the slider still moves after that); a position without size leaves the slider.
 const POSITIONS={
   default:{ label:'Default' },
@@ -868,7 +846,7 @@ function mapQuadsFrom(pxRaw,ids,W,H){
 const ahead=new Map(), mapKey=(spec,model)=>spec.map+(spec.json||spec.print?'|print':model?'|model':'');
 const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
 function preload(spec,model){ const key=mapKey(spec,model); if(garmentCache.has(key)||ahead.has(key)) return;
-  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json,spec.files).catch(()=>{}); }
+  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
 function analyzeMap(spec,model){
   const key=mapKey(spec,model), own=!!(spec.json||spec.print);   // own: placed by its json, so none of the map's own placing is worked out
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
@@ -1533,27 +1511,22 @@ function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
 // The garment of a view: the map analysed, plus the tables of its set. The tables hang on the analysed garment, so they
 // leave the memory with it.
 const printGarments=new WeakMap();
-// spec.json = the address of the set (a view of its own: spec.files = what lies on each print file, PRINT_SIZES of the product);
-// spec.print = the set given directly, layers included.
+// spec.json = the address of the set; spec.print = the set given directly, through withLayers.
 const printSets=new Map();
-// A layer of the set with `layers:[{ SoLd:{ Trnf } }]` = the product's print file lies as a smart object inside this photo's own
-// file: Trnf = its four corners there (moved, scaled, turned; print-area-tuner.html). The repeat takes the scale only.
-function nested(layers, L){ const T=L.layers[0].SoLd.Trnf, w=L.Sz.Wdth, v=L.Sz.Hght, h=homography([[0,0],[w,0],[w,v],[0,v]],[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]);
-  const on=(x,y)=>{ const d=h[6]*x+h[7]*y+1; return [(h[0]*x+h[1]*y+h[2])/d,(h[3]*x+h[4]*y+h[5])/d]; }, z=Math.hypot(T[2]-T[0],T[3]-T[1])/w;
-  return layers.map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:l.PtFl.Scl*z } }:{ ...l, SoLd:{ ...l.SoLd, Trnf:[0,2,4,6].flatMap(i=>on(l.SoLd.Trnf[i],l.SoLd.Trnf[i+1])) } }); }
-function withLayers(set, files){ const P={ ...set, panels:{} };
-  const on=L=>{ const layers=files&&files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" for this product (PRINT_SIZES)'); return { ...L, layers:L.layers?nested(layers,L):layers }; };
+// set.files = what lies on each print file (by its name): each layer that carries the file gets it as `layers`.
+function withLayers(set){ const P={ ...set, panels:{} };
+  const on=L=>{ const layers=set.files&&set.files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" in the json (files)'); return { ...L, layers }; };
   for(const k in set.panels) P.panels[k]=on(set.panels[k]);
   if(set.body) P.body=on(set.body);
   return P; }
-function loadSet(url, files){ const c=printSets.get(url); if(c&&c.files===files) return c.p;
-  const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(s=>withLayers(s,files));
-  printSets.set(url,{ files, p }); p.catch(()=>printSets.delete(url)); return p; }
+function loadSet(url){ if(!printSets.has(url)){ const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(withLayers);
+    printSets.set(url,p); p.catch(()=>printSets.delete(url)); }
+  return printSets.get(url); }
 // set.start 'map' = a set worked out from an older map (map-to-json-*): the repeat starts as on every map view (compose: the body
 // panel centred, the others a fixed offset from the middle of the file) instead of autoPhase, and G.r is the size the file has on
 // the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
 async function analyzeGarment(spec,model){
-  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json,spec.files):spec.print]); if(!P) return G0;
+  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json):spec.print]); if(!P) return G0;
   let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
   if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=patWdth(M), map=P.start==='map', r=map?ref*fileScale(M,cw)/cw:ref/cw, fm=r*cw/ref;
     // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile

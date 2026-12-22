@@ -1,6 +1,6 @@
 # Compositor bản mới: hướng dẫn tích hợp cho ssshub
 
-Từ 2026-12-22, mỗi ảnh mockup gồm 3 file: **mock + map + JSON**. JSON quyết định pattern nằm ở đâu, xoay và cong thế nào, thay cho `r`, `bc`, `br` và các nét, chấm vẽ trên map.
+Từ 2026-12-22, mỗi ảnh mockup gồm 3 file: **mock + map + JSON**. JSON chứa mọi số của ảnh: pattern nằm ở đâu, xoay và cong thế nào, cỡ pattern, cỡ và vị trí hình in thân. Nó thay cho `r`, `bc`, `br` và các nét, chấm vẽ trên map.
 
 ## 1. Nhận gì
 
@@ -13,10 +13,7 @@ File zip có 131 file JSON, mỗi ảnh một file. Mock và map giữ nguyên n
 
 ## 2. Phần code cần copy
 
-Mở trang mẫu, xem mã nguồn trang (Ctrl + U), rồi copy:
-
-1. Nguyên khối từ `// ===== SHARED BLOCK` đến `// ===== END SHARED BLOCK =====`.
-2. Phần nằm trước khối đó: `BODY_BOX`, `CHEST`, `AT`, `PRINT_SIZES`, `printFiles` (tìm `const BODY_BOX`).
+Mở trang mẫu, xem mã nguồn trang (Ctrl + U), rồi copy nguyên khối từ `// ===== SHARED BLOCK` đến `// ===== END SHARED BLOCK =====`.
 
 Không sửa bên trong khối engine, để lần sau chỉ cần thay nguyên khối.
 
@@ -25,7 +22,6 @@ Không sửa bên trong khối engine, để lần sau chỉ cần thay nguyên 
 | Thuộc về | Trường mới | Giá trị |
 |---|---|---|
 | View | `jsonUrl` | Địa chỉ file JSON của ảnh |
-| Garment | Cỡ in | Dòng của sản phẩm đó trong `PRINT_SIZES`, ví dụ `{ Scl: 341.4 }` |
 
 **Tìm JSON của một ảnh cũ:** lấy tên file mock, bỏ `zum-model-` hoặc `zum-flatlay-mock-` ở đầu, bỏ đuôi file và phần `?v=`.
 
@@ -41,8 +37,7 @@ Lưu các file JSON này trên ssshub, `jsonUrl` trỏ tới đó.
 ## 4. Cách gọi
 
 ```js
-const files = printFiles(PRINT_SIZES[garment]);
-const G = await analyzeGarment({ mock, map, json: jsonUrl, files }, isModel);
+const G = await analyzeGarment({ mock, map, json: jsonUrl }, isModel);
 const J = printJob(G, { scale: 1 }, pattern, options, position);
 const canvas = compose(J.G, pattern, J.r, trim, J.o);
 ```
@@ -50,7 +45,7 @@ const canvas = compose(J.G, pattern, J.r, trim, J.o);
 | Tham số | Ý nghĩa |
 |---|---|
 | `isModel` | `true` = ảnh người mặc, `false` = flatlay |
-| `scale` | Thanh Motif size, 1 = cỡ chuẩn của sản phẩm |
+| `scale` | Thanh Motif size, 1 = cỡ ghi trong JSON |
 | `pattern` | Ảnh pattern đã tải (image, bitmap hoặc canvas) |
 | `position` | `'default'`, `'collar'` hoặc `'heart'`; chỉ dùng khi in thân |
 | `trim` | `[r, g, b]`, hoặc `null` = giữ màu viền của ảnh gốc |
@@ -82,6 +77,6 @@ const canvas = compose(J.G, pattern, J.r, trim, J.o);
 View chưa có `jsonUrl` vẫn chạy như cũ với `r`, `bc`, `br`, nên có thể chuyển từng garment:
 
 1. Thay engine, chưa thêm JSON. Ảnh cũ phải ra như trước.
-2. Thêm `jsonUrl` và cỡ in cho một garment, so với trang mẫu.
+2. Thêm `jsonUrl` cho một garment, so với trang mẫu.
 3. Đúng rồi thì chuyển các garment còn lại.
 4. Mọi view đã có JSON thì mới xoá `r`, `bc`, `br`, `positions`.

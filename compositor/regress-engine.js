@@ -4,18 +4,17 @@
 //   node regress-engine.js run <page.html> <out.json> [key,key..]   run the block of that page over all garments (or those: split a run
 //                                                       over a few processes)
 //   node regress-engine.js compare <a.json> <b.json>      diff two runs (exit 1 when any hash differs)
-//   node regress-engine.js render <page.html> <outdir> [garmentKey] [r-overrides.json]
+//   node regress-engine.js render <page.html> <outdir> [garmentKey] [scales.json]
 //                                                       write a gingham composite of every view as JPEG (eyeball
-//                                                       motif size; overrides = {"<view name>": r} tried in place
-//                                                       of the page's r without editing GARMENT DATA)
+//                                                       motif size; scales = {"<view name>": 0.8} multiplies the
+//                                                       print file size of the json, as the Motif size slider)
 //
 // It extracts the block between the "// ===== GARMENT DATA" / "// ===== END SHARED BLOCK" markers (garment table +
 // engine; on pattern-mockup-v2.html the engine header reads "V2 ENGINE" but the end marker is the same), runs it
 // in node-canvas over every view of every garment in GARMENTS (flatlays + model photos, mocks and maps cached from the
-// CDN in the OS temp dir), and hashes every analysis field (ids, boxes, grain, axes incl. the swept-frame normals,
-// fans, trim / fabric references) plus the composed pixels of two compose() calls per view (with trim, and without).
-// ~1 min per run. Deterministic, so the same page twice gives the same json. Baseline for the current engine:
-// commit 62cb81b (fan + fold displace + feather + swept axis landed there, so earlier runs are not comparable). Typical use:
+// CDN in the OS temp dir), and hashes every analysis field (ids, box, extents on the print file, fabric white) plus the composed pixels of two compose() calls per view (with trim, and without).
+// ~1 min per run. Deterministic, so the same page twice gives the same json. Runs from before
+// 2026-12-23 (r / bc / br dropped) are not comparable. Typical use:
 //   node regress-engine.js run pattern-mockup.html before.json   (on the committed page)
 //   ...edit the block...
 //   node regress-engine.js run pattern-mockup.html after.json && node regress-engine.js compare before.json after.json
@@ -111,14 +110,12 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
       for (const [name, spec, model] of specs) {
         const s = { ...spec, mock: await cached(spec.mock), map: await cached(spec.map) };
         const G = await eng.analyzeGarment(s, model);
-        const r = ov[name] !== undefined ? ov[name] : spec.r;
-        const J = eng.printJob ? eng.printJob(G, { ...spec, r }, patImg, copt, null) : { G, o: copt, r };   // a view with a json (PSD): its own placing
-        const disp = eng.compose(J.G, patImg, J.r || r, ctrim, J.o);
+        const J = eng.printJob(G, { scale: ov[name] || 1 }, patImg, copt, null), disp = eng.compose(J.G, patImg, J.size, ctrim, J.o);
         const outW = +process.env.OUTW || 900, small = createCanvas(outW, Math.round(disp.height * outW / disp.width));   // OUTW=0/unset = 900 px wide contact size; OUTW=1900 = full
         small.getContext('2d').drawImage(disp, 0, 0, small.width, small.height);
         const f = path.join(arg2, key + '-' + name + '.jpg');
         fs.writeFileSync(f, small.toBuffer('image/jpeg', { quality: 0.85 }));
-        console.log(f, 'r=' + (J.r || r).toFixed(3));
+        console.log(f, 'size=' + J.size.toFixed(3));
       }
     }
     return;
@@ -142,17 +139,12 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
       const analyzeMs = Date.now() - t0;
       const arr = x => Array.from(x);
       const rec = {
-        w: G.w, h: G.h, ids: h(fullIds(G)), box: G.box, Lref: G.Lref, Fref: G.Fref,
-        cnt: hj(arr(G.cnt)), cx: hj(arr(G.cx)), cy: hj(arr(G.cy)), cs: hj(arr(G.cs)), sn: hj(arr(G.sn)),
-        pbox: hj(G.pbox.map(arr)), ext: hj([G.ext.x0, G.ext.x1, G.ext.y0, G.ext.y1].map(arr)),
-        axes: G.axes.map((A, k) => A ? { k, n: A.n, px: h(A.px), py: h(A.py), s: h(A.s), nx: h(A.nx), ny: h(A.ny), wP: h(A.wP), wN: h(A.wN), fP: h(A.fP), fN: h(A.fN), near: h(A.near) } : null).filter(Boolean),
-        fans: G.fans ? G.fans.map((F, k) => F ? { k, cx: +F.cx.toFixed(3), cy: +F.cy.toFixed(3), bx: +F.bx.toFixed(6), by: +F.by.toFixed(6), R0: +F.R0.toFixed(3) } : null).filter(Boolean) : null,
-        tlo: G.tlo ? h(G.tlo) : null, analyzeMs, runs: [],
+        w: G.w, h: G.h, ids: h(fullIds(G)), box: G.box, Fref: G.Fref,
+        ext: hj([G.ext.x0, G.ext.x1, G.ext.y0, G.ext.y1].map(arr)), analyzeMs, runs: [],
       };
       for (const [sc, tr] of [[1.0, trim], [0.7, null]]) {
         const t1 = Date.now();
-        const J = eng.printJob ? eng.printJob(G, { ...spec, r: spec.r && sc * spec.r, scale: sc }, patImg, undefined, null) : { G, o: undefined, r: sc * spec.r };
-        const disp = eng.compose(J.G, patImg, J.r || sc * spec.r, tr, J.o);   // sc = the Motif-size slider
+        const J = eng.printJob(G, { scale: sc }, patImg, undefined, null), disp = eng.compose(J.G, patImg, J.size, tr, J.o);   // sc = the Motif-size slider
         const d = disp.getContext('2d').getImageData(0, 0, disp.width, disp.height).data;
         rec.runs.push({ sc, trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
       }

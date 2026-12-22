@@ -2,18 +2,16 @@
 #   python map-to-json-fit.py <dump dir of map-to-json-dump.js> <outdir> [garment,garment..]
 # Per view one set (same fields as psd-pack.py): each fabric panel = one smart object on a 4000 x 4800 print file, with a plain
 # transform when the panel is flat, else one split warp over the part of the file the panel uses. `files` = what lies on the
-# print files: one repeat = Scl x 10 file px, the body print's box (1527 file px) per print position.
+# print files: Sz = Scl x 10, the size of the print file = of one repeat, the body print's box (1527 file px) per print position.
 import sys, os, json, glob, math, numpy as np
 from scipy.sparse import coo_matrix, vstack, identity, diags, bmat
 from scipy.sparse.linalg import splu
 src,out=sys.argv[1:3]; only=sys.argv[3].split(',') if len(sys.argv)>3 else None; os.makedirs(out,exist_ok=True)
 CW=1600; BOX=1527; BC=(2000,1890.5); AT=dict(default=(0,0),collar=(0,-.12),heart=(.2,-.25))   # canvas width of the set; body print box: size and centre on the Front file; AT: where each print position lies from there, share of BOX
 NOBR={'romper':490,'blanket':380,'zipHoodie':380,'compressionSocks':340}   # products without a body print: size of one repeat, free choice
-def files(panels,scl):
-    pat=dict(name='pattern',PtFl=dict(Scl=scl)); h=BOX/2; F={}
-    for L in panels:
-        F[L['file']]=[pat]+([dict(name=n,SoLd=dict(Trnf=[round(BC[0]+dx*BOX+a*h,3) if i%2==0 else round(BC[1]+dy*BOX+a*h,3) for i,a in enumerate((-1,-1,1,-1,1,1,-1,1))])) for n,(dx,dy) in AT.items()] if L['file']=='Front' else [])
-    return F
+def files(panels):
+    h=BOX/2
+    return {'Front':[dict(name=n,SoLd=dict(Trnf=[round(BC[0]+dx*BOX+a*h,3) if i%2==0 else round(BC[1]+dy*BOX+a*h,3) for i,a in enumerate((-1,-1,1,-1,1,1,-1,1))])) for n,(dx,dy) in AT.items()]} if any(L['file']=='Front' for L in panels) else {}
 def bern(t): a=1-t; return np.stack([a*a*a,3*t*a*a,3*t*t*a,t*t*t],1)
 def basis(u,cuts):   # place on the file -> patch index, place in the patch
     n=len(cuts)-1; q=np.clip(np.searchsorted(cuts,u,side='right')-1,0,n-1); return q,(u-cuts[q])/(cuts[q+1]-cuts[q])
@@ -110,7 +108,8 @@ for f in sorted(glob.glob(src+'/*.json')):
         if big: own=L
         else: panels[k]=L
         rep.append(dict(fold=0 if size=='flat' else round(100*bf,2),hold=0 if size=='flat' else bh,k=k,how=P['how'],px=P['px'],mesh=size,p50=round(float(np.median(err)),2),p99=round(float(np.percentile(err,99)),2),max=round(float(err.max()),1),off2=round(100*float((err>2).mean()),2)))
-    json.dump(dict(canvas=[CW,round(V['H']*k0)],start='map',files=files([*panels.values(),*([own] if own else [])],scl),panels=panels,**(dict(body=own) if own else {})),open(f'{out}/{V["id"]}.json','w'),separators=(',',':'))
+    for L in [*panels.values(),*([own] if own else [])]: L['Sz']=dict(Wdth=round(scl*10,4),Hght=round(scl*12,4))   # the size of the print file; the mesh stays 4000 x 4800 (warp bounds)
+    json.dump(dict(canvas=[CW,round(V['H']*k0)],start='map',files=files([*panels.values(),*([own] if own else [])]),panels=panels,**(dict(body=own) if own else {})),open(f'{out}/{V["id"]}.json','w'),separators=(',',':'))
     rows.append(dict(id=V['id'],g=V['g'],scl=scl,box=round((V['br'] or V['BR'])/V['BR'],3) if V['BR'] else None,panels=rep))
 json.dump(rows,open(f"{out}/_fit-{(only[0]+"-"+str(len(only))) if only else "all"}.report","w"))
 print(only,len(rows),'views')

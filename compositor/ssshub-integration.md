@@ -37,14 +37,13 @@ Lưu các file JSON này trên ssshub, `jsonUrl` trỏ tới đó.
 ## 4. Cách gọi
 
 ```js
-const G = await analyzeGarment({ mock, map, json: jsonUrl }, isModel);
+const G = await analyzeGarment({ mock, map, json: jsonUrl });
 const J = printJob(G, { scale: 1 }, pattern, options, position);
-const canvas = compose(J.G, pattern, J.r, trim, J.o);
+const canvas = compose(J.G, pattern, J.size, trim, J.o);
 ```
 
 | Tham số | Ý nghĩa |
 |---|---|
-| `isModel` | `true` = ảnh người mặc, `false` = flatlay |
 | `scale` | Thanh Motif size, 1 = cỡ ghi trong JSON |
 | `pattern` | Ảnh pattern đã tải (image, bitmap hoặc canvas) |
 | `position` | `'default'`, `'collar'` hoặc `'heart'`; chỉ dùng khi in thân |
@@ -72,11 +71,10 @@ const canvas = compose(J.G, pattern, J.r, trim, J.o);
 - **JSON, mock và map phải cho phép tải từ tên miền của ssshub** (header `Access-Control-Allow-Origin`).
 - **Map phải là PNG gốc**, không nén lại, không đổi sang JPEG hay WebP.
 
-## 6. Chuyển dần
+## 6. Thay cùng lúc
 
-View chưa có `jsonUrl` vẫn chạy như cũ với `r`, `bc`, `br`, nên có thể chuyển từng garment:
+Engine này không còn đọc `r`, `bc`, `br`, `positions`: ảnh thiếu `jsonUrl` sẽ báo lỗi. Vì vậy:
 
-1. Thay engine, chưa thêm JSON. Ảnh cũ phải ra như trước.
-2. Thêm `jsonUrl` cho một garment, so với trang mẫu.
-3. Đúng rồi thì chuyển các garment còn lại.
-4. Mọi view đã có JSON thì mới xoá `r`, `bc`, `br`, `positions`.
+1. Thêm `jsonUrl` cho mọi ảnh trước.
+2. Thay engine và cách gọi ở mục 4, dùng bộ JSON gửi kèm đúng bản này. JSON gửi trước ngày 2026-12-23 không dùng được với engine này.
+3. So vài ảnh với trang mẫu, cả in kín lẫn in thân, rồi mới xoá `r`, `bc`, `br`, `positions`.

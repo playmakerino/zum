@@ -1,17 +1,18 @@
 # psd-pack.py (TRIAL, 2026-12-22) - a Photoshop mockup (.psd) -> a light package: mock.jpg + map.png + set.json.
-#   python psd-pack.py <mockup.psd> <outdir> [Scl]     Scl = size of one repeat to start with (one repeat = Scl x 10 px of the print file)
+#   python psd-pack.py <mockup.psd> <outdir>
+# The uploaded pattern always fits the print file (Sz, 4000 x 4800), as when the content of the smart object is replaced in Photoshop.
 # Expected PSD (its layers, or those of its one artboard): the photo at the bottom, then one or more groups (group mask = the
 # outline of what is in it) holding one smart object per fabric panel (own layer mask, or none = all of the group) and
 # flat-colour smart objects for the trim, then the shading layers above the groups. The print files may be linked files. Colour, shading and folds are the engine's job, so the shading layers are left out.
 #   mock.jpg  every visible layer below the first group
 #   map.png   which layer is on top at each pixel: R = panel id x 20, 9 = trim, 0 = outside the garment
 #   set.json  per panel the smart object's own Photoshop fields (Sz, Trnf, nonAffineTransform, warp, quiltWarp) + its file name;
-#             files = what the code puts on each print file: the repeat, and on Front the body print's box. Set both by eye in print-area-tuner.html
+#             files = on Front, the body print's box per print position (set it by eye in print-area-tuner.html)
 # Anything in a group this cannot carry over stops the run with the name of the layer.
 import sys, os, io, json, numpy as np
 from PIL import Image
 from psd_tools import PSDImage
-src,out=sys.argv[1:3]; scl=float(sys.argv[3]) if len(sys.argv)>3 else 380; os.makedirs(out,exist_ok=True); Image.MAX_IMAGE_PIXELS=None
+src,out=sys.argv[1:3]; os.makedirs(out,exist_ok=True); Image.MAX_IMAGE_PIXELS=None
 p=PSDImage.open(src); W,H=p.size
 def fail(l,why): sys.exit(f'layer "{l.name}": {why}')
 def conv(v):   # Photoshop descriptor -> plain JSON
@@ -67,11 +68,10 @@ for g,l in [(g,l) for g in groups for l in g]:   # bottom to top: a later layer 
     ids[(mask(l)>=128)&(mask(g)>=128)]=k
 base.convert('RGB').save(f'{out}/mock.jpg',quality=92,subsampling=0)
 Image.fromarray(np.repeat((ids*20)[...,None],3,2)).save(f'{out}/map.png',optimize=True)
-files={}
-for L in panels.values():
-    n=os.path.splitext(L['file'])[0]; files[n]=[dict(name='pattern',PtFl=dict(Scl=scl))]
-    if n=='Front': files[n]+=[dict(name=k,SoLd=dict(Trnf=[x-763.5,y-763.5,x+763.5,y-763.5,x+763.5,y+763.5,x-763.5,y+763.5])) for k,x,y in (('default',2000,1890.5),('collar',2000,1707.26),('heart',2305.4,1508.75))]
+files={'Front':[dict(name=k,SoLd=dict(Trnf=[x-763.5,y-763.5,x+763.5,y-763.5,x+763.5,y+763.5,x-763.5,y+763.5])) for k,x,y in (('default',2000,1890.5),('collar',2000,1707.26),('heart',2305.4,1508.75))]} if any(os.path.splitext(L['file'])[0]=='Front' for L in panels.values()) else {}
 json.dump(dict(canvas=[W,H],files=files,panels=panels),open(f'{out}/set.json','w'),separators=(',',':'))
 print(os.path.basename(src),f'{os.path.getsize(src)/1e6:.0f} MB ->',', '.join(f'{f} {os.path.getsize(out+"/"+f)/1024:.0f} KB' for f in ('mock.jpg','map.png','set.json')))
 for k,v in panels.items(): print('  panel',k,v['name'],'<-',v['file'],int((ids==k).sum()),'px')
+if 1 not in panels: print('  WARNING no body: no print file is named front*. Right for a photo without a body (socks); else ask the designer to name the body file Front')
+if not trim: print('  WARNING no trim: no smart object in one flat colour')
 print('  trim:',trim,int((ids==9).sum()),'px | left out (shading):',[l.name for l in above if l.visible])

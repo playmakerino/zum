@@ -480,7 +480,7 @@ const V=(mock,map)=>({ mock:CDN+mock, map:CDN+map });
 const PSD=dir=>{ const at='psd-packs/'+dir+'/'; return { name:dir, mock:at+'mock.jpg', thumb:at+'mock.jpg', map:at+'map.png', json:at+'set.json' }; };
 // All numbers of a photo are in its json, as in a .psd (nothing is shared between photos). Its `files` = what lies on the print
 // files (4000 x 4800 px) for the pattern someone uploads:
-//   PtFl.Scl   one repeat = Scl x 10 px of the file (a larger Scl = larger motifs)
+//   Sz.Wdth    size of the print file on every panel, 4000 = as large as the mesh. The pattern always fits the file (larger = larger motifs)
 //   SoLd.Trnf  corners of the body print's box at Body print size 1, one per print position (POSITIONS)
 // print-area-tuner.html changes them. A body panel whose json says Pattern instead of Front has no body print (legs, a cropped
 // body, products without one).
@@ -526,7 +526,7 @@ const GARMENTS={
                        V('zum-model-pajama-men-10.jpg?v=1789642263','zum-flatlay-model-map-pajama-men-10.png?v=1789461065'),
                        V('zum-model-pajama-men-11.jpg?v=1789642267','zum-flatlay-model-map-pajama-men-11.png?v=1789380839') ] },
   // bodyRef = the flat print-area-tuner.html shows as the reference (default flats[0]).
-  // bc = Photoshop px on the mock / mock size (2026-10-08 list from the user; 11 kept from 2026-10-07: a pants shot,
+  // Old body centres, now in the json: Photoshop px on the mock / mock size (2026-10-08 list from the user; 11 kept from 2026-10-07: a pants shot,
   // only the hem of the top in frame, so the body centre sits above it). bc [10,10] = far outside the frame: no print on the body.
   womenPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-women-1.jpg?v=1791539391','zum-flatlay-model-map-pajama-women-1.png?v=1791539402'),
                         V('zum-flatlay-mock-women-pajama.png?v=1789642270','zum-flatlay-map-women-pajama.png?v=1789030368'),
@@ -576,7 +576,7 @@ const GARMENTS={
               models:[ V('zum-model-zip-hoodie-1.jpg?v=1791452949','zum-flatlay-model-map-zip-hoodie-1.png?v=1791452929'),
                        V('zum-model-zip-hoodie-2.jpg?v=1791452954','zum-flatlay-model-map-zip-hoodie-2.png?v=1791452934'),
                        V('zum-model-zip-hoodie-3.jpg?v=1791452959','zum-flatlay-model-map-zip-hoodie-3.png?v=1791452939') ] },
-  // men's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
+  // men's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos; body print not tuned yet
   menTshirt:{ flats:[ V('zum-flatlay-mock-men-tshirt.jpg?v=1796270419','zum-flatlay-map-men-tshirt.png?v=1796270430') ],
              models:[ V('zum-model-men-tshirt-1.jpg?v=1796270493','zum-flatlay-model-map-men-tshirt-1.png?v=1796270448'),
                       V('zum-model-men-tshirt-2.jpg?v=1796270499','zum-flatlay-model-map-men-tshirt-2.png?v=1796270453'),
@@ -587,7 +587,7 @@ const GARMENTS={
                       V('zum-model-men-tshirt-7.jpg?v=1797566632','zum-flatlay-model-map-men-tshirt-7.png?v=1797566615'),
                       V('zum-model-men-tshirt-8.jpg?v=1797566635','zum-flatlay-model-map-men-tshirt-8.png?v=1797566617'),
                       V('zum-model-men-tshirt-9.jpg?v=1797566638','zum-flatlay-model-map-men-tshirt-9.png?v=1797566619') ] },
-  // women's crewneck sweatshirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
+  // women's crewneck sweatshirt (2026-12-03): one flatlay product shot, then on-model photos; body print not tuned yet
   womenSweatshirt:{ flats:[ V('zum-flatlay-mock-women-sweatshirt.jpg?v=1796270442','zum-flatlay-map-women-sweatshirt.png?v=1796270436') ],
                    models:[ V('zum-model-women-sweatshirt-1.jpg?v=1796270518','zum-flatlay-model-map-women-sweatshirt-1.png?v=1796270471'),
                             V('zum-model-women-sweatshirt-2.jpg?v=1796270524','zum-flatlay-model-map-women-sweatshirt-2.png?v=1796270477'),
@@ -714,11 +714,10 @@ const POSITIONS={
 // Nothing in here touches the DOM or page state: it reads images (+ an optional options object) and returns pixels.
 
 // Map encoding: red channel / 20 -> panel id. 0 = background (incl. skin/hair), 1..8 = fabric panels, 9 = trim.
-// Panel 6 = inside of the collar (wrong side of a one-sided print): mirrored + faint bleed-through.
-// Model maps never use id 6. Per-panel tile phase offsets: seams cut the print, so adjacent panels must not line up.
-// Motif size: the pattern is rastered to r x mock width (r = the view's own number in the page's GARMENT
-// DATA x the Motif-size slider) and tiled. Nothing is derived from the garment's extent on the map.
-const OFFX=[0,0.37,0.71,0.13,0.58,0.92,0.26,0.64,0.45];
+// Where the print file lies on each panel, how large, turned and curved, comes from the photo's json only ("views with a json"
+// below); the map only says which pixels belong to which panel. OFFX / OFFY (json with start 'map'): the print file of every panel
+// but the body is moved by this share of its size, so that neighbouring panels do not line up at a seam.
+const OFFX=[0,0.37,0.71,0.13,0.58,0.92,0.74,0.64,0.45];
 const OFFY=[0,0.53,0.19,0.81,0.34,0.67,0.08,0.46,0.88];
 const OUT_AREA=1900*2356;  // output pixels (~1900px wide) - crisp motifs
 const SS=1.3;              // supersample factor: mild edge anti-aliasing only; the pattern itself is sampled bilinearly
@@ -726,15 +725,6 @@ const SS=1.3;              // supersample factor: mild edge anti-aliasing only; 
 // Trim (id 9) has no rules of its own: every mock's trim is the same plain white fabric as the body (the coloured rib
 // trim was erased offline, 2026-09-17), so the chosen trim colour is multiplied by mock/Fref exactly like the print on a
 // fabric panel - same shading, same sub-pixel edge. (The old Lref / low-pass / knee / floor / ceiling machinery went with it.)
-const COLLAR_ID=6;
-const AXIS_MIN=250;        // map G channel >= this = a hand-drawn grain axis for the panel it sits on (R keeps the id)
-const AX_STEP=10;          // limb axis sample spacing (px at the analysis size)
-const AX_CURVE=0.035;      // max deviation/chord above which a drawn stroke counts as bent and becomes a curved axis
-const AX_RMIN=2;           // min bend radius of the curved-axis normal field, in panel half-widths (fold guard, see buildAxis)
-const AX_SMOOTH=0.25;      // axis smoothing half-window as a fraction of the panel width (x3 passes): the (u,v) map folds where
-                           // the bend radius drops below the half-width; 0.25 keeps a 90 deg elbow fold-free yet visibly bent
-
-// --- colour helpers ---
 const HEX_RE=/^#?([0-9a-f]{6})$/i;
 const parseHex=s=>{ const m=HEX_RE.exec(String(s||'').trim()); return m?m[1].toUpperCase():null; };   // 'RRGGBB' or null
 const hexToRgb=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
@@ -812,43 +802,18 @@ function genderFromHex(v){
 }
 
 // --- garment analysis: independent of pattern/scale/trim, so computed once per garment ---
-// One pass over the map yields: panel id per pixel, garment bbox (width for motif size, box for the
-// compose loop: on a model photo ~70% of the frame is background), per-panel centroid +
-// major-axis angle (PCA; the print is rotated to follow each panel's grain), the trim
-// luminance reference (90th percentile of panel 9) and the fabric white reference (95th percentile
-// of each channel over panels 1..8), both sampled every 2nd pixel each axis.
-// model=true (on-model photo): a drawn curved axis also gets the tube wrap; the flatlay stays flat (see limb axes below).
-// LRU of a few garments (never below 2 flats + 2 models, or a new random model pick evicts a flatlay): each entry holds ids (1 byte/px) + axes; the mock is re-rasterised per compose
+// One pass over the map yields: panel id per pixel, the box of the garment (on a model photo ~70% of the frame is background)
+// and the fabric white reference (95th percentile of each channel over panels 1..8, every 2nd pixel each axis).
+// LRU of a few garments (never below 2 flats + 2 models, or a new random model pick evicts a flatlay): each entry holds ids (1 byte/px); the mock is re-rasterised per compose
 // from the decoded image, so switching between the 12 maps does not pile up 30MB pixel buffers.
 const garmentCache=new Map(), CACHE_MAX=6;   // 2 flats + up to 4 model photos: a new random pick must not evict a flatlay
-function mapQuadsFrom(pxRaw,ids,W,H){
-  if(!pxRaw.length) return null;
-  const fanOf=new Map(); const px=pxRaw.map(v=>{ const i=v<0?-1-v:v; fanOf.set(i,v<0); return i; });
-  const inSet=new Set(px), seen=new Set(), blobs=[];
-  for(const s0 of px){ if(seen.has(s0)) continue;
-    const st=[s0]; seen.add(s0); let n=0, nf=0, sx=0, sy=0; const kc=new Uint32Array(10);
-    while(st.length){ const i=st.pop(); n++; if(fanOf.get(i)) nf++; sx+=i%W; sy+=(i/W)|0; kc[ids[i]]++;
-      for(const j of [i-1,i+1,i-W,i+W]) if(j>=0&&j<W*H&&inSet.has(j)&&!seen.has(j)){ seen.add(j); st.push(j); } }
-    let k=0; for(let q=1;q<=8;q++) if(kc[q]>kc[k]) k=q;
-    blobs.push({ k, n, nf, x:sx/n, y:sy/n }); }
-  const out={}; let any=false;
-  for(let k=1;k<=8;k++){ const b=blobs.filter(o=>o.k===k&&o.n>=4).sort((a,c)=>c.n-a.n).slice(0,4); if(b.length<4) continue;
-    const fan=b.reduce((a,o)=>a+o.nf,0)*2>b.reduce((a,o)=>a+o.n,0);   // blue dots (B only) = fan, cyan dots (G+B) = perspective
-    // Garment panels hang: the two highest dots are the top edge (TL = left of them), the two lowest the bottom edge
-    // (BR = right of them). Angle-based ordering failed twice (a dot exactly at -135 deg; a hem-left dot placed higher
-    // than the waist-left dot so min x+y picked the wrong one).
-    b.sort((a,c)=>a.y-c.y);
-    const top=b.slice(0,2).sort((a,c)=>a.x-c.x), bot=b.slice(2).sort((a,c)=>a.x-c.x);
-    out[k]=[top[0],top[1],bot[1],bot[0]].map(o=>[o.x/W,o.y/H]); out[k].fan=fan; any=true; }
-  return any?out:null;
-}
 // The files of a photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
-const ahead=new Map(), mapKey=(spec,model)=>spec.map+(spec.json||spec.print?'|print':model?'|model':'');
+const ahead=new Map(), mapKey=spec=>spec.map;
 const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
-function preload(spec,model){ const key=mapKey(spec,model); if(garmentCache.has(key)||ahead.has(key)) return;
+function preload(spec){ const key=mapKey(spec); if(garmentCache.has(key)||ahead.has(key)) return;
   const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
-function analyzeMap(spec,model){
-  const key=mapKey(spec,model), own=!!(spec.json||spec.print);   // own: placed by its json, so none of the map's own placing is worked out
+function analyzeMap(spec){
+  const key=mapKey(spec);
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
   const p=(async()=>{
     const CA=OUT_AREA*SS*SS;
@@ -860,63 +825,21 @@ function analyzeMap(spec,model){
     // 30MB smoothed raster itself is out of scope before the id raster is drawn, so the two never sit in memory together.
     let rs; { const MS=rasterArea(mapImg,CA,true); rs=new Uint8Array(MS.w*MS.h); for(let i=0,p=0;i<rs.length;i++,p+=4) rs[i]=MS.data[p]; }
     const ids=new Uint8Array(N);
-    const cnt=new Float64Array(10), sx=new Float64Array(10), sy=new Float64Array(10),
-          sxx=new Float64Array(10), sxy=new Float64Array(10), syy=new Float64Array(10);
     const fh=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)]; let nFab=0;   // fabric per-channel histograms
     let bx0=W, bx1=-1, by0=H, by1=-1;   // compose bbox (fabric + trim)
-    const pbx0=new Int32Array(10).fill(W), pby0=new Int32Array(10).fill(H), pbx1=new Int32Array(10).fill(-1), pby1=new Int32Array(10).fill(-1);   // per-panel bbox (axis grids)
-    const linePx=[];                    // every G-maxed pixel, traced into strokes below
-    const cornerPx=[];                  // v2: every B-maxed fabric pixel = a corner dot baked into the map (blue = fan, cyan = perspective quad)
-    // hand-drawn grain axis: pixels whose map G channel is maxed, summed per panel to a direction below
-    const acnt=new Float64Array(10), asx=new Float64Array(10), asy=new Float64Array(10), asxx=new Float64Array(10), asyy=new Float64Array(10), asxy=new Float64Array(10);
     { const xd=rasterArea(mapImg,CA,false).data;   // the id raster lives for this one pass: ids + rs are all that is kept of the map
     if(mapImg.close) mapImg.close();
     for(let y=0, i=0, p=0; y<H; y++) for(let x=0; x<W; x++, i++, p+=4){
-      const k=((xd[p]+10)/20)|0, dot=xd[p+2]>=AXIS_MIN, axis=!dot&&xd[p+1]>=AXIS_MIN, even=!((x|y)&1); ids[i]=k;
-      if(dot&&k>=1&&k<=8) cornerPx.push(xd[p+1]>=AXIS_MIN ? i : -1-i);   // negative = fan dot (B only), positive = perspective dot (G and B maxed)
+      const k=((xd[p]+10)/20)|0; ids[i]=k;
       if(k>=1&&k<=9){ if(x<bx0)bx0=x; if(x>bx1)bx1=x; if(y<by0)by0=y; if(y>by1)by1=y; }
-      if(k>=1&&k<=8){ if(x<pbx0[k])pbx0[k]=x; if(x>pbx1[k])pbx1[k]=x; if(y<pby0[k])pby0[k]=y; if(y>pby1[k])pby1[k]=y;
-        cnt[k]++; sx[k]+=x; sy[k]+=y; sxx[k]+=x*x; sxy[k]+=x*y; syy[k]+=y*y;
-        if(even){ fh[0][md[p]]++; fh[1][md[p+1]]++; fh[2][md[p+2]]++; nFab++; }
-        if(axis){ acnt[k]++; asx[k]+=x; asy[k]+=y; asxx[k]+=x*x; asyy[k]+=y*y; asxy[k]+=x*y; } }
-      if(axis) linePx.push(i);   // any id: a stroke crossing a seam gap must stay one connected component
+      if(k>=1&&k<=8&&!((x|y)&1)){ fh[0][md[p]]++; fh[1][md[p+1]]++; fh[2][md[p+2]]++; nFab++; }
     } }
-    // v2: corner dots -> quads. Dots are 4-connected blobs; each blob's panel = the id under it. A panel with exactly
-    // 4 blobs gets a quad ordered TL,TR,BR,BL (map convention: R = id, G = axis, B = corner; blue = fan, cyan = perspective).
-    const mapQuads=own?null:mapQuadsFrom(cornerPx,ids,W,H);
-    const cx=new Float64Array(10), cy=new Float64Array(10), cs=new Float64Array(10).fill(1), sn=new Float64Array(10);
-    // One uniform rule for every fabric panel: the grain runs along the panel's own PCA major axis. An
-    // upright torso resolves to vertical, a sleeve/leg to the limb direction - no panel is singled out.
-    // (A near-square panel has no dominant axis so its angle is unstable; the accepted cost of one rule.)
-    for(let k=1;k<=8;k++){ if(cnt[k]<50) continue;
-      cx[k]=sx[k]/cnt[k]; cy[k]=sy[k]/cnt[k];
-      // A hand-drawn axis line on the map (>=50 maxed-G pixels) sets the grain for that panel; else PCA.
-      // The line is straight, so its own PCA direction is its angle - a vertical stroke gives vertical grain.
-      const src = acnt[k]>=50 ? [acnt[k],asx[k],asy[k],asxx[k],asyy[k],asxy[k]] : [cnt[k],sx[k],sy[k],sxx[k],syy[k],sxy[k]];
-      const n=src[0], mx=src[1]/n, my=src[2]/n, vxx=src[3]/n-mx*mx, vyy=src[4]/n-my*my, vxy=src[5]/n-mx*my;
-      // Negated: the tiling frame's along-grain axis is (-sn,cs), so the grain follows the major axis only with -th.
-      // (Symmetric gingham hid the sign on limbs; a drawn torso axis against the body makes it visible.)
-      const th=-0.5*Math.atan2(2*vxy, vyy-vxx); cs[k]=Math.cos(th); sn[k]=Math.sin(th); }
     const pct=(h,n,q)=>{ let acc=0; for(let v=0;v<256;v++){ acc+=h[v]; if(acc>=n*q) return v; } return 255; };
     // Fabric white per channel: the print is multiplied by mock/Fref instead of mock/255, so the brightest
     // fabric shows the pattern file's exact colour, and a warm-white photo (pajama, pink hue) no longer
     // tints the print. Capped at 1 in compose: a print is never brighter than its file.
     const Fref=[0,1,2].map(c=>Math.max(1,pct(fh[c],nFab,0.95)));
-    const G={ key:spec.map, H:null, mapQuads, w:W, h:H, mockImg, ids, box:[bx0,by0,bx1,by1], pbox:[pbx0,pby0,pbx1,pby1], cnt, cx, cy, cs, sn, axes:[], ext:null, Fref };
-    // Limb axes (see below): only from strokes drawn on the map. A stroke that bends becomes a curved axis
-    // in any view (a straight one already set the grain angle above); the tube wrap applies in the model
-    // view only. No automatic axis: every guess (PCA elongation, axis length / width, end-cap endpoints)
-    // misread some torso (neck hole, raised shoulder) and printed it 20-30 deg off. A human draws the bends.
-    if(!own&&linePx.length) for(const d of traceDrawn(W,H,ids,linePx)){ if(d.curve>=AX_CURVE) G.axes[d.k]=buildAxis(d.k,d.px,d.py,G,!!model); }
-    // v2: a panel whose four dots are blue (B only) is a fan, not a perspective quad: centre = where the two
-    // side edges TL-BL / TR-BR meet, tile x = arc length at the waist radius, tile y = radius. See fanFromQuad().
-    G.fans=null;
-    if(mapQuads) for(const k in mapQuads){ if(!mapQuads[k].fan) continue;
-      const f=fanFromQuad(mapQuads[k].map(([x,y])=>[x*W,y*H])); if(f){ (G.fans=G.fans||[])[k]=f; delete mapQuads[k]; G.axes[k]=null; } }
-    // Placement print (bodyMode): panel-1 pixels on the map border. Many = the frame crops the body, so its measured centroid
-    // and width only cover the visible part.
-    G.cut=0; { const k=MAIN_PANEL; for(let x=0;x<W;x++){ if(ids[x]===k) G.cut++; if(ids[(H-1)*W+x]===k) G.cut++; }
-      for(let y=1;y<H-1;y++){ if(ids[y*W]===k) G.cut++; if(ids[y*W+W-1]===k) G.cut++; } }
+    const G={ key:spec.map, w:W, h:H, mockImg, ids, box:[bx0,by0,bx1,by1], Fref };
     // Soft edge without a halo. Over the box grown by 1 px: the panel a pixel samples (its own id; for an id-0
     // pixel touching fabric, that neighbour's id) and its fabric coverage 0..255 from the smoothed map raster, read only
     // where the 3x3 neighbourhood touches id 0 (background, skin, a drawstring). Everywhere else coverage is full, so nothing
@@ -942,7 +865,6 @@ function analyzeMap(spec,model){
     G.edge={ j:Int32Array.from(eI), k:Uint8Array.from(eK), c:Uint8Array.from(eC) }; G.ebox=[ex0,ey0,ex1,ey1];
     // From here on ids covers the ebox only (EW x EH, index (y - ey0) x EW + x - ex0): nothing outside it is ever read again.
     { const c=new Uint8Array(EW*EH); for(let y=ey0;y<=ey1;y++) c.set(ids.subarray(y*W+ex0,y*W+ex1+1),(y-ey0)*EW); G.ids=c; }
-    if(!own) G.ext=panelExtents(G);
     keepMock(G,md);
     return G;
   })();
@@ -950,169 +872,9 @@ function analyzeMap(spec,model){
   while(garmentCache.size>CACHE_MAX) garmentCache.delete(garmentCache.keys().next().value);
   return p;
 }
-// --- limb axes: a fabric panel may get a centerline drawn on the map; its pixels are then mapped to curved
-// coordinates (u = arc length along the line, v = signed perpendicular distance) so the print follows a bent
-// arm/leg instead of one flat angle. Panels without an axis keep the PCA / drawn-angle rotation above.
-// The stroke is the G-maxed line traced as a polyline; only a stroke that actually bends (curvature >=
-// AX_CURVE) becomes an axis, a straight stroke just sets the grain angle. Tube wrap (model views): across
-// the axis, v is compressed toward a silhouette edge (fabric curving away from the camera) and left linear
-// toward a seam. Strokes are baked offline (zum-prd/prompt-test/model-map/bake_axes.py) and reviewed on an
-// overlay. Draw one stroke per panel, running the full length of the limb: the panel's mean width is
-// area / stroke length, and a half-length stroke doubles it and over-smooths the bend.
-// max perpendicular deviation of a polyline from its chord, over the chord length
-const curveOf=(px,py)=>{ const n=px.length, ex=px[n-1]-px[0], ey=py[n-1]-py[0], el=Math.hypot(ex,ey)||1; let md=0;
-  for(let j=0;j<n;j++){ const p=Math.abs((px[j]-px[0])*ey-(py[j]-py[0])*ex)/el; if(p>md) md=p; } return md/el; };
-// v2 fan from four blue dots TL,TR,BR,BL (px): centre C = intersection of the side edges TL-BL and TR-BR, bisector
-// = from C through the middle of the quad, R0 = mean distance from C to the top corners (the waist arc). Rejected
-// (null) when the sides are near-parallel (< 2 deg) or C lies below the top edge (sides diverging upward).
-function fanFromQuad(P){
-  const [TL,TR,BR,BL]=P, ax=BL[0]-TL[0], ay=BL[1]-TL[1], bx=BR[0]-TR[0], by=BR[1]-TR[1];
-  const la=Math.hypot(ax,ay)||1, lb=Math.hypot(bx,by)||1, den=(ax/la)*(by/lb)-(ay/la)*(bx/lb);
-  if(Math.abs(den)<Math.sin(2*Math.PI/180)) return null;
-  const t=((TR[0]-TL[0])*(by/lb)-(TR[1]-TL[1])*(bx/lb))/den, cx=TL[0]+t*(ax/la), cy=TL[1]+t*(ay/la);
-  const mx=(TL[0]+TR[0]+BR[0]+BL[0])/4, my=(TL[1]+TR[1]+BR[1]+BL[1])/4;
-  const tx=(TL[0]+TR[0])/2-cx, ty=(TL[1]+TR[1])/2-cy;
-  if(tx*(mx-cx)+ty*(my-cy)<=0) return null;   // centre must be on the far side of the top edge
-  let vx=mx-cx, vy=my-cy; const vl=Math.hypot(vx,vy)||1; vx/=vl; vy/=vl;
-  const R0=(Math.hypot(TL[0]-cx,TL[1]-cy)+Math.hypot(TR[0]-cx,TR[1]-cy))/2;
-  return { cx, cy, bx:vx, by:vy, R0 };
-}
-// pixel -> fan frame: LX = signed angle from the bisector x R0 (arc length at the waist), LY = radius - R0
-function fanXY(F,x,y){
-  const dx=x-F.cx, dy=y-F.cy, r=Math.hypot(dx,dy);
-  const th=Math.atan2(dx*F.by-dy*F.bx, dx*F.bx+dy*F.by);   // signed angle from the bisector
-  LX=th*F.R0; LY=r-F.R0;
-}
-// Drawn strokes: 8-connected components of G-maxed pixels -> ordered polyline (BFS from the pixel farthest
-// from the stroke's centroid, bucketed every AX_STEP of geodesic distance), panel = majority id under it.
-function traceDrawn(W,H,ids,linePx){
-  const N=W*H, mark=new Uint8Array(N); for(const i of linePx) mark[i]=1;
-  const nb=[-W-1,-W,-W+1,-1,1,W-1,W,W+1], okStep=(i,j)=>Math.abs(i%W-j%W)<=1;   // no wrapping across rows
-  const out=[];
-  for(const i0 of linePx){ if(mark[i0]!==1) continue;
-    const comp=[i0]; mark[i0]=2; let sx=0, sy=0;
-    for(let h=0;h<comp.length;h++){ const i=comp[h]; sx+=i%W; sy+=(i/W)|0;
-      for(const d of nb){ const j=i+d; if(j<0||j>=N||mark[j]!==1||!okStep(i,j)) continue; mark[j]=2; comp.push(j); } }
-    if(comp.length<50) continue;
-    const mx=sx/comp.length, my=sy/comp.length; let s=i0, bd=-1;
-    for(const i of comp){ const dx=i%W-mx, dy=((i/W)|0)-my, dd=dx*dx+dy*dy; if(dd>bd){ bd=dd; s=i; } }
-    const q=[s], dist=[0]; mark[s]=3; const bx=[], by=[], bn=[], idCnt=new Float64Array(10);
-    for(let h=0;h<q.length;h++){ const i=q[h], d0=dist[h], b=(d0/AX_STEP)|0;
-      while(bx.length<=b){ bx.push(0); by.push(0); bn.push(0); }
-      bx[b]+=i%W; by[b]+=(i/W)|0; bn[b]++; idCnt[ids[i]<=8?ids[i]:0]++;
-      for(const d of nb){ const j=i+d; if(j<0||j>=N||mark[j]!==2||!okStep(i,j)) continue; mark[j]=3; q.push(j); dist.push(d0+1); } }
-    let k=0; for(let t=1;t<=8;t++) if(idCnt[t]>idCnt[k]) k=t;
-    const px=[], py=[]; for(let b=0;b<bn.length;b++) if(bn[b]){ px.push(bx[b]/bn[b]); py.push(by[b]/bn[b]); }
-    if(k===0||px.length<8) continue;   // a speck on the map is not a stroke: under 8 samples (~80 px) is ignored
-    if(py[0]>py[py.length-1]){ px.reverse(); py.reverse(); }   // start at the higher end
-    out.push({ k, px, py, curve:curveOf(px,py) });
-  }
-  return out;
-}
-function buildAxis(k,px,py,G,wrap){
-  const {w:W,h:H,ids,cnt,pbox:[pbx0,pby0,pbx1,pby1]}=G;
-  let plen=0; for(let j=1;j<px.length;j++) plen+=Math.hypot(px[j]-px[j-1],py[j]-py[j-1]);
-  // Smooth the line over AX_SMOOTH x the panel width each side: the (u,v) mapping folds where the bend
-  // radius is smaller than the distance to the axis, so a wide panel needs a gentler axis, but too wide
-  // a window rounds an elbow away (the print then barely bends).
-  const avgW=cnt[k]/Math.max(1,plen), hw=Math.max(1,Math.min(60,Math.round(avgW*AX_SMOOTH/AX_STEP)));
-  for(let pass=0;pass<3;pass++){ const qx=px.slice(), qy=py.slice();
-    for(let j=0;j<qx.length;j++){ let ax=0,ay=0,m=0; for(let o=-hw;o<=hw;o++){ const jj=Math.min(qx.length-1,Math.max(0,j+o)); ax+=qx[jj]; ay+=qy[jj]; m++; } px[j]=ax/m; py[j]=ay/m; } }
-  const n=px.length, s=new Float32Array(n), dx=new Float32Array(n), dy=new Float32Array(n), len=new Float32Array(n);
-  for(let j=0;j<n-1;j++){ const ex=px[j+1]-px[j], ey=py[j+1]-py[j], L=Math.hypot(ex,ey)||1; dx[j]=ex/L; dy[j]=ey/L; len[j]=L; s[j+1]=s[j]+L; }
-  // Tube wrap: per sample, walk the normal to each side until the panel ends -> half-width, and whether
-  // that edge is the silhouette (id 0: fabric curves away, print compresses toward it) or a seam to
-  // another panel (flat). f = silhouette fraction, smoothed so the two regimes blend along the limb.
-  const wP=new Float32Array(n), wN=new Float32Array(n), fP=new Float32Array(n), fN=new Float32Array(n), valid=new Uint8Array(n);
-  const maxW=Math.max(20,avgW*4);
-  const at=(x,y)=>{ const xi=Math.round(x), yi=Math.round(y); return (xi<0||yi<0||xi>=W||yi>=H)?0:ids[yi*W+xi]; };
-  for(let j=0;j<n;j++){ const tj=Math.min(j,n-2), tx=dx[tj], ty=dy[tj], x0=px[j], y0=py[j];
-    if(at(x0,y0)!==k) continue; valid[j]=1;
-    let sP=1, hP=0; for(;sP<maxW;sP++){ const q=at(x0+sP*ty,y0-sP*tx); if(q!==k){ hP=q; break; } }
-    let sN=1, hN=0; for(;sN<maxW;sN++){ const q=at(x0-sN*ty,y0+sN*tx); if(q!==k){ hN=q; break; } }
-    wP[j]=sP; wN[j]=sN; fP[j]=(wrap&&hP===0)?1:0; fN[j]=(wrap&&hN===0)?1:0; }
-  for(let j=0;j<n;j++){ if(valid[j]) continue; let src=-1;
-    for(let d=1; d<n && src<0; d++){ if(j-d>=0&&valid[j-d]) src=j-d; else if(j+d<n&&valid[j+d]) src=j+d; }
-    if(src<0) break; wP[j]=wP[src]; wN[j]=wN[src]; fP[j]=fP[src]; fN[j]=fN[src]; }
-  const box=(arr,h)=>{ const q=arr.slice(); for(let j=0;j<n;j++){ let a=0,m=0; for(let o=-h;o<=h;o++){ const jj=Math.min(n-1,Math.max(0,j+o)); a+=q[jj]; m++; } arr[j]=a/m; } };
-  box(wP,3); box(wN,3); box(fP,hw); box(fN,hw);
-  // coarse grid of nearest sample index, refined per pixel in compose. Only the cells under the panel's
-  // bbox are filled: the grid is read for pixels of this panel only, so the rest of the frame never is.
-  const CS=8, gw=Math.ceil(W/CS), gh=Math.ceil(H/CS), near=new Int16Array(gw*gh);
-  for(let gy=(pby0[k]/CS)|0, gy1=(pby1[k]/CS)|0; gy<=gy1; gy++) for(let gx=(pbx0[k]/CS)|0, gx1=(pbx1[k]/CS)|0; gx<=gx1; gx++){
-    const cxp=gx*CS+CS/2, cyp=gy*CS+CS/2; let bi=0, bd=Infinity;
-    for(let j=0;j<n;j++){ const ex=px[j]-cxp, ey=py[j]-cyp, dd=ex*ex+ey*ey; if(dd<bd){ bd=dd; bi=j; } } near[gy*gw+gx]=bi; }
-  // v2: one normal per NODE (mean of the two adjacent segment normals, unit), interpolated along each segment in
-  // axisUV so the iso-u lines rotate continuously through a bend instead of jumping at every joint.
-  const nx=new Float32Array(n), ny=new Float32Array(n), th=new Float64Array(n);
-  for(let j=0;j<n;j++){ const a=Math.max(0,j-1), b=Math.min(n-2,j); th[j]=Math.atan2(-dx[a]-dx[b], dy[a]+dy[b]);
-    if(j){ let d=th[j]-th[j-1]; th[j]=th[j-1]+Math.atan2(Math.sin(d),Math.cos(d)); } }   // unwrapped
-  // Fold guard: the iso-u lines of a bend meet at its centre of curvature, R = len / dtheta from the axis, and the print
-  // on the inner side is compressed by (R - v) / R. Where the stroke bends tighter than the panel is wide (a hip on a
-  // seated pant leg: R ~ 1.3 W) that compression runs to zero at the inner edge and the print collapses into a fan.
-  // Cap the normal rotation per segment so R >= AX_RMIN x the local half-width, spreading the turn over neighbouring
-  // nodes: the axis keeps its true path, only the normals turn more gently (no worse than AX_SMOOTH already does).
-  const cap=new Float64Array(n-1); for(let j=0;j<n-1;j++) cap[j]=len[j]/(AX_RMIN*Math.max(1,wP[j],wN[j],wP[j+1],wN[j+1]));
-  for(let it=0;it<200;it++){ let moved=false;
-    for(let j=0;j<n-1;j++){ const d=th[j+1]-th[j], ad=Math.abs(d); if(ad>cap[j]+1e-6){ const e=(ad-cap[j])/2*(d>0?1:-1); th[j]+=e; th[j+1]-=e; moved=true; } }
-    if(!moved) break; }
-  for(let j=0;j<n;j++){ nx[j]=Math.cos(th[j]); ny[j]=Math.sin(th[j]); }
-  // axisUV's quadratic terms that only depend on the segment (interior case; the two end segments past the stroke end
-  // use the end normal and are computed there): kd = L (d x n_j), kb = -L (d x (n_j+1 - n_j))
-  const kd=new Float64Array(n-1), kb=new Float64Array(n-1);
-  for(let j=0;j<n-1;j++){ const ax=nx[j], ay=ny[j], bx=nx[j+1]-ax, by=ny[j+1]-ay; kd[j]=len[j]*(dx[j]*ay-dy[j]*ax); kb[j]=-len[j]*(dx[j]*by-dy[j]*bx); }
-  return { n, px:Float32Array.from(px), py:Float32Array.from(py), s, dx, dy, len, nx, ny, kd, kb, wP, wN, fP, fN, near, gw, CS };
-}
-// Panel-local coordinates of the last localXY() call: LX across the grain / limb axis (tile x), LY along it (tile y).
-// Globals instead of a return value: this runs once per fabric pixel.
+// Place of a pixel on its panel's print file, in px at the working size: written by uvXY / printXY. Globals instead of a return
+// value: this runs once per fabric pixel.
 let LX=0, LY=0;
-function axisUV(A,x,y){
-  // v2 swept frame: on segment j the normal is n(tau) = n_j + tau (n_j+1 - n_j), tau = t/len, and the iso-u line at tau
-  // passes through p_j + tau len d_j with direction n(tau). The pixel sits on that line when
-  // (r - tau len d) x n(tau) = 0, a quadratic in tau (linear when the two node normals agree, i.e. a straight run).
-  // A polyline with fixed per-segment normals left a wedge (u frozen, print smeared) outside every joint and an overlap
-  // (u jumps, print torn) inside it, v x dtheta wide, repeating every AX_STEP px along a bend: the sawtooth on curved limbs.
-  // With continuous normals the outer side stretches evenly and the inner side compresses evenly, fold-free while |v| < bend radius.
-  const c=A.near[((y/A.CS)|0)*A.gw+((x/A.CS)|0)], n=A.n; let bestKey=Infinity, bj=0, bt=0;
-  for(let j=Math.max(0,c-3), je=Math.min(n-2,c+3); j<=je; j++){
-    const rx=x-A.px[j], ry=y-A.py[j], L=A.len[j], dxj=A.dx[j], dyj=A.dy[j], t0=(rx*dxj+ry*dyj)/L;
-    // Past either end of the stroke (a half-length stroke leaves the thigh above a shin stroke) the frame is the end
-    // segment extended straight with the END node's normal held fixed, as the old projection did: interpolating the
-    // normal at tau < 0 turns it the wrong way and the iso-u lines converge on the stroke's end (a fan on the thigh).
-    const end=(j===0&&t0<0)||(j===n-2&&t0>1);
-    const ax=end?(j===0?A.nx[0]:A.nx[n-1]):A.nx[j], ay=end?(j===0?A.ny[0]:A.ny[n-1]):A.ny[j], bx=end?0:A.nx[j+1]-ax, by=end?0:A.ny[j+1]-ay;
-    const C=rx*ay-ry*ax, B=(rx*by-ry*bx)-(end?L*(dxj*ay-dyj*ax):A.kd[j]), Aq=end?-L*(dxj*by-dyj*bx):A.kb[j];
-    let tau;
-    if(Math.abs(Aq)<1e-7*Math.abs(B)){ if(B===0) continue; tau=-C/B; }
-    else { const disc=B*B-4*Aq*C; if(disc<0) continue;
-      const q=-0.5*(B+(B>=0?1:-1)*Math.sqrt(disc)), t1=q/Aq, t2=q!==0?C/q:t1;   // stable pair, keep the root nearest the plain projection
-      tau=Math.abs(t1-t0)<=Math.abs(t2-t0)?t1:t2; }
-    let pen=0;   // extrapolate only past the axis ends; inside, a tau outside [0,1] belongs to a neighbour segment
-    if(tau<0){ if(j>0){ pen=-tau*L; tau=0; } } else if(tau>1){ if(j<n-2){ pen=(tau-1)*L; tau=1; } }
-    const nxT=ax+tau*bx, nyT=ay+tau*by, nl=Math.hypot(nxT,nyT)||1;
-    const tL=tau*L, v=((rx-tL*dxj)*nxT+(ry-tL*dyj)*nyT)/nl;
-    const key=pen>0 ? 1e12+pen : Math.abs(v);   // a segment that owns the pixel wins; several (fold) -> nearest axis; none -> least overshoot
-    if(key<bestKey){ bestKey=key; bj=j; bt=tau; LY=A.s[j]+tL; LX=v; }
-  }
-  // tube wrap: v -> w*asin(v/w) on the silhouette side (fabric arc length), linear on a seam side
-  const fr=bt, j1=bj+1, pos=LX>=0;
-  const wA=pos?A.wP:A.wN, fA=pos?A.fP:A.fN;
-  const w=wA[bj]+(wA[j1]-wA[bj])*fr, f=fA[bj]+(fA[j1]-fA[bj])*fr;
-  if(f>0.001&&w>1){ const a=Math.abs(LX), r=a/w;
-    const wrapped = r<1 ? w*Math.asin(r) : w*1.5708+(a-w)*1.5;
-    LX=(pos?1:-1)*(a+f*(wrapped-a)); }
-}
-// Pixel (x,y) of panel k -> its tiling frame: curved (across / along the limb axis) when the panel has
-// an axis, otherwise rotated about the centroid by -theta so tile x runs across the grain, tile y along it.
-function localXY(G,k,x,y){
-  if(G.uv&&G.uv[k]){ printXY(G,k,x,y); return; }        // a view with a json: its own placing (printXY)
-  const F=G.fans&&G.fans[k], Q=G.H&&G.H[k];   // v2: fan (two strokes) and/or quad (four dots) replace axis / rotation
-  if(F){ fanXY(F,x,y); if(!Q) return; x=LX; y=LY; }     // a quad on a fan panel is perspective applied to the fan frame
-  if(Q){ const h=Q.h, d=h[6]*x+h[7]*y+1; LX=(h[0]*x+h[1]*y+h[2])/d-Q.w/2; LY=(h[3]*x+h[4]*y+h[5])/d-Q.hh/2; return; }
-  const A=G.axes[k];
-  if(A) axisUV(A,x,y);
-  else { const dx=x-G.cx[k], dy=y-G.cy[k]; LX=dx*G.cs[k]+dy*G.sn[k]; LY=-dx*G.sn[k]+dy*G.cs[k]; }
-}
 // Extent of each panel in its own tiling frame (min/max LX, LY) + its centroid there (sum LX, LY / n). Garment-only, so
 // it is measured once here and cached with the garment; compose reads it to place the tile phase (seam avoidance) and
 // to centre panel MAIN_PANEL (opt.center / opt.body).
@@ -1122,7 +884,7 @@ function panelExtents(G){
         y0=new Float64Array(10).fill(Infinity), y1=new Float64Array(10).fill(-Infinity),
         sx=new Float64Array(10), sy=new Float64Array(10), n=new Float64Array(10);
   for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++){ const k=ids[i]; if(k<1||k>8) continue;
-    if(G.uv&&G.uv[k]) uvXY(G.uv[k],G.w,x,y); else localXY(G,k,x,y);
+    if(!G.uv[k]) continue; uvXY(G.uv[k],G.w,x,y);
     sx[k]+=LX; sy[k]+=LY; n[k]++;
     if(LX<x0[k])x0[k]=LX; if(LX>x1[k])x1[k]=LX; if(LY<y0[k])y0[k]=LY; if(LY>y1[k])y1[k]=LY; }
   return { x0, x1, y0, y1, sx, sy, n };
@@ -1178,45 +940,16 @@ function foldLum(out,W,ids,box,ebox,r){
 const last={ img:null, px:null, dl:null };
 function keepMock(G,px){ last.img=G.mockImg; last.px=px; last.dl=null; }
 function mockOf(G){ if(last.img!==G.mockImg){ last.px=last.dl=null; keepMock(G,raster(G.mockImg,G.w,G.h,true).data); } return last.px; }
-// quads {k:[[nx,ny]x4]} (normalised to the mock, TL TR BR BL) -> {k:{h,w,hh}}: the quad maps onto a w x hh
-// rectangle, w = the longer of the top/bottom edges, hh = the longer side, so the wide end keeps the flat motif size.
-function buildQuads(q,W,H,G){
-  if(!q) return null; const out={}; let any=false;
-  for(const k in q){ const F=G&&G.fans&&G.fans[k];
-    const P=q[k].map(([x,y])=>{ if(F){ fanXY(F,x*W,y*H); return [LX,LY]; } return [x*W,y*H]; }), L=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-    const w=Math.max(L(P[0],P[1]),L(P[3],P[2])), hh=Math.max(L(P[0],P[3]),L(P[1],P[2]));
-    if(w<2||hh<2) continue;
-    out[k]={ h:homography(P,[[0,0],[w,0],[w,hh],[0,hh]]), w, hh }; any=true; }
-  return any?out:null;
-}
-
-// ratio: pattern raster width as a fraction of the mock width (the view's r x the Motif-size slider).
-// trim: [r,g,b] or null (keep the mock's own trim). opt (optional): { quads:false } = ignore the map's cyan perspective dots,
-// { quads:{<map url>:{k:[[nx,ny]x4]}} } overrides them. Returns a canvas (W/SS x H/SS).
+// size: width of the print file as a fraction of the mock width (printJob). trim: [r,g,b] or null (keep the mock's own trim).
+// opt: see layoutOpt of the page and printJob. Returns a canvas (W/SS x H/SS).
 const MAIN_PANEL=1;   // placement print (compose opt.rest): the panel that takes the main pattern, map R = 20
-const BODY_REF_FRAC=1;    // body print: the square file at this Body size sets the top edge limit, see compose
-const BODY_CUT_FRAC=0.05; // panel-1 pixels on the map border, as a share of the panel's width, that make a cropped body:
-                          // a hem tip reaching the frame (kan-wsi-02, ~1%) is not a crop, the cropped photos measured start at ~15%
-// Body print on a view: 'bc' = the view declares the body centre (spec.bc); 'auto' = the body is whole in the frame, so the
-// centroid holds; 'none' = cropped and no bc: the print cannot be placed, so the body panel takes only the background (body.bg).
-const bodyMode=(G,spec)=>spec.bc?'bc':G.cut<BODY_CUT_FRAC*(G.pbox[2][MAIN_PANEL]-G.pbox[0][MAIN_PANEL]+1)?'auto':'none';
-// br (body ratio) = body width / pattern width (a larger br, a larger body print; until 2026-10-08 it was K = pattern / body).
-// With the pattern width P = r x W and the body width B (panel-1 width in its tiling frame):  br = B / P = B / (r x W). r keeps
-// the motif count across the chest equal between the views of a garment, so br is one number per garment: measured on an
-// uncropped view, it gives the body width of any view as B = br x r x W, whatever the frame crops.
-function bodyBr(G,r){ const e=G.ext, k=MAIN_PANEL; return e.x1[k]>e.x0[k]&&r>0 ? (e.x1[k]-e.x0[k])/(r*G.w) : 0; }
-// compose opt for Body + rest on one view: base = the page's opt (body.frac + rest), br = bodyBr of the garment's uncropped
-// reference view. Width = frac x br x r x W on every view; centre = spec.bc, else the centroid; mode 'none' = body.none.
-function bodyOpt(base,G,spec,br){ const mode=bodyMode(G,spec);
-  return { ...base, body:{ ...base.body, br, r:spec.r, ...(mode==='bc'?{ at:spec.bc }:mode==='none'?{ none:true }:{}) } }; }
-function compose(G, pat, ratio, trim, opt){
+const BODY_REF_FRAC=1;    // body print: the square file at this Body print size sets the top edge limit, see compose
+function compose(G, pat, size, trim, opt){
   opt=opt||{};
   const {w:W,h:H,ids,box:[bx0,by0,bx1,by1]}=G; const BW=bx1-bx0+1;
   const iFr=1/G.Fref[0], iFg=1/G.Fref[1], iFb=1/G.Fref[2], iFl=1/(G.Fref[0]*0.299+G.Fref[1]*0.587+G.Fref[2]*0.114);
-  const patW = ratio*W;
-  // Perspective homography per panel (cyan dots) replaces axis / PCA / fan for that panel; extents re-measured because the frame changed
-  G.H=buildQuads(opt.quads===false ? null : ((opt.quads&&opt.quads[G.key])||G.mapQuads), W, H, G);
-  const ext=G.H?panelExtents(G):G.ext;
+  const patW = size*W;
+  const ext=G.ext;
   // Tile phase per panel: a fixed fraction of the tile (OFFX/OFFY); a panel smaller than the tile gets the matching slice
   const phase=(pw,ph)=>{ const ox=OFFX.map(v=>v*pw), oy=OFFY.map(v=>v*ph);
     for(let k=1;k<=8;k++){ if(ext.x1[k]<ext.x0[k]) continue;
@@ -1226,17 +959,14 @@ function compose(G, pat, ratio, trim, opt){
   // { rest:{pat} | {solid:[r,g,b]} }: placement print. Panel MAIN_PANEL (map R = 20) takes pat; every other fabric panel
   // takes rest.pat (same motif size, same phase rule) or the flat rest.solid colour (multiplied like the trim). Trim (id 9) is unchanged.
   const rest=opt.rest||null, solid=rest&&rest.solid||null;
-  // { body:{frac}, rest }: panel MAIN_PANEL prints the pattern file ONCE (no tiling, ratio ignored there): file width =
-  // frac x the panel's width in its tiling frame, file centre on the panel centroid. Outside the file the panel takes
-  // the rest (solid colour, or rest.pat at ratio). Every other panel as in the plain rest.
-  // body.at = [nx,ny] the body centre as a fraction of the mock (may lie outside it) replaces the centroid, and body.br x
-  // body.r x W (body.br = bodyBr of an uncropped view) replaces the measured width: the frame may crop the body.
-  // The centre (bc or centroid) is the chest point and holds for a square file at BODY_REF_FRAC; its top edge is the
+  // { body:{frac}, rest }: panel MAIN_PANEL prints the pattern file ONCE (no tiling): file width = frac x body.wide, the width of the
+  // body print's box in the json (printJob). Outside the file the panel takes the rest (solid colour, or rest.pat at size).
+  // Every other panel as in the plain rest. The middle of the box holds for a square file at BODY_REF_FRAC; its top edge is the
   // highest the file may reach. A taller file (portrait, or a larger body.frac) moves down until its top sits on that
-  // limit; a shorter one (landscape) stays centred on the chest, so its top lies further from the collar.
+  // limit; a shorter one (landscape) stays centred, so its top lies further from the collar.
   // body.bg = [r,g,b]: the body panel around the file takes this colour (else the rest). body.none: no file on the body
   // (a cropped body with no centre to place it on): the body panel takes body.bg only, or keeps the mock without one.
-  const B=opt.body, noBody=!!(B&&rest&&B.none), bodyBg=B&&rest&&B.bg||null, bW=B&&(B.br&&B.r ? B.br*B.r*W : ext.x1[MAIN_PANEL]-ext.x0[MAIN_PANEL]);
+  const B=opt.body, noBody=!!(B&&rest&&B.none), bodyBg=B&&rest&&B.bg||null, bW=B&&B.wide;
   const PB=B&&rest&&!noBody&&bW>0 ? rasterWidth(pat, Math.max(2,Math.round(B.frac*bW)), true) : null;
   // the tiled main raster: skipped when the body file (or an empty body) + a rest cover every fabric panel (nothing would sample it)
   const P=(PB||noBody)&&(solid||rest.pat) ? null : rasterWidth(pat, Math.max(2,Math.round(patW)), true);
@@ -1251,9 +981,9 @@ function compose(G, pat, ratio, trim, opt){
   { const k=MAIN_PANEL, sn=ext.n[k], mx=ext.sx[k]/sn, my=ext.sy[k]/sn;
     if(sn&&opt.center&&P){ ox[k]=PW/2-mx; oy[k]=PH/2-my; }
     if(sn&&opt.center&&P2){ ox2[k]=PW2/2-mx; oy2[k]=PH2/2-my; }   // the rest on the body panel is centred the same way, so one phase serves all-over and Body + rest
-    if(sn&&PB){ let bx=mx, by=my; if(B.at){ localXY(G,k,B.at[0]*W,B.at[1]*H); bx=LX; by=LY; }
+    if(sn&&PB){ let by=my;
       by+=Math.max(0,(PB.h-BODY_REF_FRAC*bW)/2);   // top edge limit: a file taller than the reference square moves down
-      pbx=PB.w/2-bx; pby=PB.h/2-by; } }
+      pbx=PB.w/2-mx; pby=PB.h/2-by; } }
 
   const mock=mockOf(G), out=new Uint8ClampedArray(mock), img=new ImageData(out,W,H);
   const [tr,tg,tb]=trim||[0,0,0];
@@ -1266,7 +996,8 @@ function compose(G, pat, ratio, trim, opt){
   const {ebox:[ex0,ey0,ex1,ey1]}=G, {j:eJ,k:eK,c:eC}=G.edge, nE=eJ.length;
   let e=0, ej=nE?eJ[0]:-1;
   const powKey=new Int32Array(4096).fill(-1), powVal=new Float64Array(4096);   // Math.pow of the dark lift, kept per mock colour: a photo has few of them
-  const UV=G.uv||[], turned=G.bodyH?MAIN_PANEL:0;   // turned: the panel whose place still goes through the body print's box (printXY)
+  const UV=G.uv, FADE=[]; for(const n in G.print.panels){ const L=G.print.panels[n]; if(L.Opct!==undefined&&L.Opct<100) FADE[n]={ a:L.Opct/100, u:L.under.map(v=>v*(1-L.Opct/100)) }; }   // a panel's layer opacity over its flat colour
+  const turned=G.bodyH?MAIN_PANEL:0;   // turned: the panel whose place still goes through the body print's box (printXY)
 
   for(let y=ey0, j=0; y<=ey1; y++) for(let x=ex0, i=y*W+ex0; x<=ex1; x++, i++, j++){
     let k, a=255;
@@ -1293,9 +1024,9 @@ function compose(G, pat, ratio, trim, opt){
       let gx=(dl[j+1]-dl[j-1])*(0.5/DISP_GREF), gy=(dl[j+BW]-dl[j-BW])*(0.5/DISP_GREF);
       if(gx>1) gx=1; else if(gx<-1) gx=-1; if(gy>1) gy=1; else if(gy<-1) gy=-1;
       xs=x+gx*amp; ys=y+gy*amp; }
-    let lx, ly; const T=UV[k];
-    if(T&&k!==turned) uvXY(T,W,xs,ys); else localXY(G,k,xs,ys);
-    lx=LX; ly=LY;
+    const T=UV[k]; if(!T) continue;   // a panel the json does not place keeps the mock
+    if(k!==turned) uvXY(T,W,xs,ys); else printXY(G,k,xs,ys);
+    const lx=LX, ly=LY;
     // src: 1 = main pattern (tiled), 2 = rest, 3 = body file (opt.body, inside the file's rectangle)
     let src=k===MAIN_PANEL?1:2, bu=0, bv=0;
     if(PB&&k===MAIN_PANEL){ bu=lx+pbx; bv=ly+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
@@ -1323,14 +1054,13 @@ function compose(G, pat, ratio, trim, opt){
     else if(src!==3){
     const two=!!P2&&src===2, qd=two?pd2:pd, QW=two?PW2:PW, QH=two?PH2:PH, qx=two?ox2:ox, qy=two?oy2:oy;
     let fx=lx+qx[k]; fx-=Math.floor(fx/QW)*QW; if(fx>=QW) fx=0; let fy=ly+qy[k]; fy-=Math.floor(fy/QH)*QH; if(fy>=QH) fy=0;
-    if(k===COLLAR_ID){ fx=QW-fx; if(fx>=QW) fx=0; }
     const x0=fx|0, y0=fy|0, ax=fx-x0, ay=fy-y0, x1=x0+1===QW?0:x0+1, y1=y0+1===QH?0:y0+1;
     const p00=(y0*QW+x0)*4, p10=(y0*QW+x1)*4, p01=(y1*QW+x0)*4, p11=(y1*QW+x1)*4;
     const w00=(1-ax)*(1-ay), w10=ax*(1-ay), w01=(1-ax)*ay, w11=ax*ay;
     let pr=qd[p00]*w00+qd[p10]*w10+qd[p01]*w01+qd[p11]*w11,
         pg=qd[p00+1]*w00+qd[p10+1]*w10+qd[p01+1]*w01+qd[p11+1]*w11,
         pb=qd[p00+2]*w00+qd[p10+2]*w10+qd[p01+2]*w01+qd[p11+2]*w11;
-    if(k===COLLAR_ID){ pr=pr*0.4+126; pg=pg*0.4+126; pb=pb*0.4+126; }
+    const F=FADE[k]; if(F){ pr=pr*F.a+F.u[0]; pg=pg*F.a+F.u[1]; pb=pb*F.a+F.u[2]; }
     R=pr*Pr; Gc=pg*Pg; Bc=pb*Pb;
     }
     if(bA<1){ const t=1-bA; R=bR+t*R; Gc=bG+t*Gc; Bc=bB+t*Bc; }
@@ -1361,15 +1091,18 @@ function compose(G, pat, ratio, trim, opt){
   return disp;
 }
 // --- views with a json (view.print): mock + map + set, the placing written with Photoshop's own fields ---
-// Such a view takes the place of every pixel on the flat fabric from its set: per panel the smart object's Sz, corners
-// (nonAffineTransform) and warp / quiltWarp, plus `layers` = what lies on that file (PtFl = the repeating pattern, SoLd = the
-// body print's box). The engine's own reading of the map (grain angle, limb axis, fan, perspective), r, bc and br are not used
-// for it; the map only says which pixels belong to which panel and where the trim is. Colour, shading and folds are the same
-// as for every other view. psd-pack.py makes the three files from a .psd. compose() needs printJob() first for these views.
+// The place of every pixel on the flat fabric comes from the json: per panel the smart object's Sz, corners
+// (nonAffineTransform) and warp / quiltWarp, plus `layers` = what lies on that file besides the pattern (SoLd = the
+// body print's box). A panel may carry a layer opacity (Opct, percent) over a flat colour (under, [r,g,b]): the pale wrong side
+// inside a collar. The map only says which pixels belong to which panel and where the trim is. psd-pack.py makes the three
+// files from a .psd. compose() needs printJob() first.
 // A patch runs file -> photo; compose needs photo -> file, so each mesh is drawn once onto a coarse grid (patchTable) and
 // looked up from it.
-// One repeat on a panel's file, px: Scl is Photoshop's percent of the pattern's own px, every pattern taken as 1000 px wide.
-function patWdth(L){ return L.layers.find(l=>l.PtFl).PtFl.Scl/100*1000; }
+// The uploaded pattern always fits the print file, so one repeat = the file: Sz.Wdth, in the px of the mesh (warp bounds).
+// Sz = bounds: the file covers the mesh once, as in Photoshop. A smaller Sz: the file lies smaller, around the middle of the
+// mesh, and repeats past its own edges.
+function fileWdth(L){ return L.Sz.Wdth; }
+function meshBox(L){ const q=L.quiltWarp; return (q&&q.warpStyle!=='warpNone' ? q : L.warp).bounds; }
 // Photoshop layer -> what the table needs: the mesh after Free Transform, in units of the canvas width, and the patch cuts
 // as fractions of the file. As Photoshop does it (checked 2026-12-20 on the layers of Mockup master Twirl Dress.psd, MK3:
 // outline 99.7% the same): the box around the mesh points -> the four nonAffineTransform corners, a perspective map applied
@@ -1383,7 +1116,7 @@ function psLayer(L, cw){
   for(let i=0;i<mx.length;i++){ const d=h[6]*mx[i]+h[7]*my[i]+1; X.push((h[0]*mx[i]+h[1]*my[i]+h[2])/d/cw); Y.push((h[3]*mx[i]+h[4]*my[i]+h[5])/d/cw); }
   const even=n=>Array.from({length:n+1},(_,i)=>i/n);
   const sx=e.quiltSliceX ? e.quiltSliceX.quiltSliceX.map(v=>(v-B.Left)/(B.Rght-B.Left)) : even(GC), sy=e.quiltSliceY ? e.quiltSliceY.quiltSliceY.map(v=>(v-B.Top)/(B.Btom-B.Top)) : even(GR);
-  return { GC, GR, X, Y, sx, sy, uw:L.Sz.Wdth/cw, vh:L.Sz.Hght/cw };
+  return { GC, GR, X, Y, sx, sy, uw:(B.Rght-B.Left)/cw, vh:(B.Btom-B.Top)/cw };
 }
 // Bezier weights + the cut of s (0..1 over the patches) into a place on the file (0..1 of its width)
 const bez=(t,o)=>{ const a=1-t; o[0]=a*a*a; o[1]=3*t*a*a; o[2]=3*t*t*a; o[3]=t*t*t; };
@@ -1401,67 +1134,33 @@ function homography(src, dst){ const A=[];
     for(let i=0;i<8;i++) if(i!==c){ const f=A[i][c]/A[c][c]; for(let j=c;j<9;j++) A[i][j]-=f*A[c][j]; } }
   return A.map((q,i)=>q[8]/q[i]); }
 // the placed layer of a print position on the body panel's file (else the one named `default`)
-// set.body (optional) = the body print's own smart object, when it does not lie on the photo as the body's pattern does
-const bodyLayer=P=>P.body||P.panels[MAIN_PANEL];
-const printLayer=(P,pos)=>{ const L=bodyLayer(P), ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
+const printLayer=(P,pos)=>{ const L=P.panels[MAIN_PANEL], ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
 // What compose gets for a view with a number set: { G, o } = the garment and the options, set so that the engine draws
 // what the layers say and applies no placing rule of its own. pos = the print position for Body + rest (o.body), else unused.
-// spec.scale = the Motif-size slider (spec.r = the width of one repeat over the photo width, given outright). Returns r for compose. o.rest.pat = the second pattern.
-// - Pattern Fill phase (not for a set with start 'map'): the engine adds its own tile offset per panel, worked out from the panel's extents (G.ext). The
-//   extents handed over here are made up so that this offset comes out as the phase written in the set (a panel of
-//   zero size at phase + OFFX x tile), and the engine's centring on the body is switched off.
-// - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (localXY below: the four
+// spec.scale = the Motif-size slider (Motif size). Returns size for compose. o.rest.pat = the second pattern.
+// - Where the print file lies (not for a set with start 'map', which has it centred on the body): its middle on the middle of the
+//   mesh, on every panel. The engine adds its own tile offset per panel, worked out from the panel's extents (G.ext); the
+//   extents handed over here are made up so that this comes out.
+// - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (printXY below: the four
 //   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn, and the made-up
 //   centroid is the centre of that square. No layer for the body: no body print (body.none).
-// Where the repeat starts on each panel, for panels whose Pattern Fill has no phase (mockups made from a PSD: every panel lies
-// on the same print file, so the two sides of a seam could show the same motif). seamPairs reads, along every seam of the map,
-// the place on the file on both sides; autoPhase then moves the repeat panel by panel (the first one stays) to where the two
-// sides are furthest apart on the repeat, at the closest point of its seams. Size, direction and curve are not touched.
-function seamPairs(G){
-  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), S={};
-  const at=(x,y)=>{ const k=ids[(y-y0)*EW+x-x0]; return k>8?0:k; };
-  for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5) for(const [dx,dy] of [[D,0],[0,D]]){
-    const p=at(x,y), q=at(x+dx,y+dy); if(!p||!q||p===q||!G.uv[p]||!G.uv[q]) continue;
-    const a=Math.min(p,q), b=Math.max(p,q), mx=x+dx/2, my=y+dy/2; localXY(G,a,mx,my); const ax=LX, ay=LY; localXY(G,b,mx,my);
-    (S[a+'-'+b]||(S[a+'-'+b]=[])).push([ax-LX, ay-LY]); }
-  return Object.entries(S).map(([k,l])=>{ const [a,b]=k.split('-').map(Number), n=Math.ceil(l.length/200); return { a, b, d:l.filter((_,i)=>i%n===0) }; });
-}
-function autoPhase(G, P, PW, PH){
-  const free=Object.keys(P.panels).map(Number).filter(k=>!P.panels[k].layers.find(l=>l.PtFl).PtFl.phase), ph={}; if(!free.length) return ph;
-  const seams=(G.seams||(G.seams=seamPairs(G))).filter(s=>free.includes(s.a)&&free.includes(s.b)), N=40;
-  const gap=(v,T)=>{ v-=Math.floor(v/T)*T; return v<T-v?v:T-v; };
-  ph[free[0]]=[0,0];
-  for(let pass=0;pass<2;pass++) for(const k of free.slice(1)){   // second pass: each panel again, now against all of its neighbours
-    const near=seams.filter(s=>(s.a===k&&ph[s.b])||(s.b===k&&ph[s.a])); let best=-1, at=ph[k]||[0,0];
-    for(let i=0;i<N&&near.length;i++) for(let j=0;j<N;j++){ const u=i*PW/N, v=j*PH/N; let m=Infinity;
-      for(const s of near){ const o=ph[s.a===k?s.b:s.a], g=s.a===k?1:-1, su=g*(u-o[0]), sv=g*(v-o[1]);
-        for(const [a,b] of s.d){ const e=gap(a-su,PW), f=gap(b-sv,PH), r=e*e+f*f; if(r<m){ m=r; if(m<=best) break; } }
-        if(m<=best) break; }
-      if(m>best){ best=m; at=[u,v]; } }
-    ph[k]=at; }
-  return ph;
-}
-// one repeat over the photo width at Motif size 1: what a view with a set carries as r. (panels[1], not
-// MAIN_PANEL: the page's GARMENT DATA calls this before the constants below it exist.)
-function printR(P){ return patWdth(P.panels[1]||Object.values(P.panels)[0])/P.canvas[0]; }
 function printJob(G, spec, pat, o, pos){
-  const P=G.print; if(!P) return { G, o, r:spec.r }; o=o||{};
-  const r=spec.r||G.r*(spec.scale||1);
-  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=patWdth(P.panels[k]||Object.values(P.panels)[0]);
-  const PW=Math.max(2,Math.round(r*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), e=G.ext;
+  const P=G.print; o=o||{};
+  const size=G.size*(spec.scale||1);
+  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=fileWdth(P.panels[k]||Object.values(P.panels)[0]);
+  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), e=G.ext;
   const ext={ x0:e.x0.slice(), x1:e.x1.slice(), y0:e.y0.slice(), y1:e.y1.slice(), sx:e.sx.slice(), sy:e.sy.slice(), n:e.n.slice() };
-  const map=P.start==='map', auto=map?{}:autoPhase(G,P,PW,PH);   // px of the tile, for the panels without a phase of their own
-  if(!map) for(const i in P.panels){ const L=P.panels[i], at=auto[i], s=at?1:ref/patWdth(L)*W/cw, ph=at?{ Hrzn:at[0], Vrtc:at[1] }:L.layers.find(l=>l.PtFl).PtFl.phase;
-    ext.x0[i]=ext.x1[i]=ph.Hrzn*s+OFFX[i]*PW; ext.y0[i]=ext.y1[i]=ph.Vrtc*s+OFFY[i]*PH; }
+  const map=P.start==='map';
+  if(!map) for(const i in P.panels){ const L=P.panels[i], B=meshBox(L), s=ref/fileWdth(L)*W/cw/2;   // s: engine px per mesh px, halved
+    ext.x0[i]=ext.x1[i]=OFFX[i]*PW-PW/2+(B.Left+B.Rght)*s; ext.y0[i]=ext.y1[i]=OFFY[i]*PH-PH/2+(B.Top+B.Btom)*s; }
   const out={ ...G, ext };
-  if(!o.body) return { G:out, o:{ ...o, center:map }, r };
+  if(!o.body) return { G:out, o:{ ...o, center:map }, size };
   const A=printLayer(P,pos);
-  if(!A||!(e.n[k]>0)) return { G:out, o:{ ...o, center:map, body:{ ...o.body, none:true } }, r };
-  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.bfm;
+  if(!A||!(e.n[k]>0)) return { G:out, o:{ ...o, center:map, body:{ ...o.body, none:true } }, size };
+  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.fm;
   ext.n[k]=1; ext.sx[k]=S/2; ext.sy[k]=S/2;
-  out.bodyH={ h:homography([[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]],[[0,0],[1,0],[1,1],[0,1]]), S, q:cw/W/G.bfm };
-  if(P.body){ out.uv=G.uv.slice(); out.uv[k]=G.buv; }
-  return { G:out, o:{ ...o, center:false, body:{ ...o.body, br:side/ref, r:P.body?G.r*G.bfm/G.fm:G.r } }, r };
+  out.bodyH={ h:homography([[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]],[[0,0],[1,0],[1,1],[0,1]]), S, q:cw/W/G.fm };
+  return { G:out, o:{ ...o, center:false, body:{ ...o.body, wide:side/ref*G.size*W } }, size };
 }
 // The table of one panel: for the nodes of a grid of step 4 px over the photo, the place on the file. The mesh is sampled
 // evenly in s, t and each cell drawn as two triangles onto the grid (file -> photo is the direction the mesh runs, so
@@ -1505,7 +1204,6 @@ function uvXY(T,W,x,y){
   LX=((U[q]*(1-ax)+U[q+1]*ax)*(1-ay)+(U[q+nx]*(1-ax)+U[q+nx+1]*ax)*ay)*W;
   LY=((Vv[q]*(1-ax)+Vv[q+1]*ax)*(1-ay)+(Vv[q+nx]*(1-ax)+Vv[q+nx+1]*ax)*ay)*W;
 }
-// localXY of a panel with a table (G.uv)
 function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
   const b=G.bodyH;   // Body + rest: the body panel in the frame of the placed layer's box (printJob)
   if(b&&k===MAIN_PANEL){ const h=b.h, fx=LX*b.q, fy=LY*b.q, d=h[6]*fx+h[7]*fy+1; LX=(h[0]*fx+h[1]*fy+h[2])/d*b.S; LY=(h[3]*fx+h[4]*fy+h[5])/d*b.S; } }
@@ -1514,32 +1212,30 @@ function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
 const printGarments=new WeakMap();
 // spec.json = the address of the set; spec.print = the set given directly, through withLayers.
 const printSets=new Map();
-// set.files = what lies on each print file (by its name): each layer that carries the file gets it as `layers`.
+// set.files = the body print's box per print position, by the name of the print file: each panel that carries the file gets it as `layers`.
 function withLayers(set){ const P={ ...set, panels:{} };
-  const on=L=>{ const layers=set.files&&set.files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" in the json (files)'); return { ...L, layers }; };
+  const on=L=>({ ...L, layers:set.files&&set.files[L.file.replace(/\.\w+$/,'')]||[] });
   for(const k in set.panels) P.panels[k]=on(set.panels[k]);
-  if(set.body) P.body=on(set.body);
   return P; }
 function loadSet(url){ if(!printSets.has(url)){ const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(withLayers);
     printSets.set(url,p); p.catch(()=>printSets.delete(url)); }
   return printSets.get(url); }
 // set.start 'map' = a set worked out from an older map (map-to-json-*): the repeat starts as on every map view (compose: the body
-// panel centred, the others a fixed offset from the middle of the file) instead of autoPhase, and G.r is the size the file has on
+// panel centred, the others a fixed offset from the middle of the file) instead of the middle of the mesh on every panel, and G.size is the size the file has on
 // the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
-async function analyzeGarment(spec,model){
-  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json):spec.print]); if(!P) return G0;
+async function analyzeGarment(spec){
+  const [G0,P]=await Promise.all([analyzeMap(spec), spec.json?loadSet(spec.json):spec.print]); if(!P) throw new Error('No json for '+spec.mock);
   let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
-  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=patWdth(M), map=P.start==='map', r=map?ref*fileScale(M,cw)/cw:ref/cw, fm=r*cw/ref;
+  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=fileWdth(M), map=P.start==='map', size=map?ref*fileScale(M,cw)/cw:ref/cw, fm=size*cw/ref;
     // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile
-    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/patWdth(L), T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
-      if(map&&+k!==MAIN_PANEL){ const du=L.Sz.Wdth/2/cw*f, dv=L.Sz.Hght/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
-    const B=P.body, bfm=B&&map?fm*fileScale(B,cw)/fileScale(M,cw):fm, buv=B?patchTable(B, cw, G0.w, G0.h, bfm):uv[MAIN_PANEL];   // the body print: its table and its size on the photo
-    const G={ ...G0, uv, buv, bfm, print:P, r, fm, mapQuads:null, fans:null, axes:[] }; G.ext=panelExtents(G); m.set(P,G); }
+    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/fileWdth(L), T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
+      if(map&&+k!==MAIN_PANEL){ const B=meshBox(L), du=(B.Left+B.Rght)/2/cw*f, dv=(B.Top+B.Btom)/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
+    const G={ ...G0, uv, print:P, size, fm }; G.ext=panelExtents(G); m.set(P,G); }
   return m.get(P);
 }
 // photo px (of the set's canvas) per file px, down the middle of a panel's mesh
 function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
-  for(let i=1;i<40;i++){ const t=i/40, [ax,ay]=ev(.5,t-.005).slice(), [bx,by]=ev(.5,t+.005); s.push(Math.hypot(bx-ax,by-ay)*cw/(Math.abs(cutAt(M.sy,t+.005,M.GR)-cutAt(M.sy,t-.005,M.GR))*L.Sz.Hght)); }
+  for(let i=1;i<40;i++){ const t=i/40, [ax,ay]=ev(.5,t-.005).slice(), [bx,by]=ev(.5,t+.005); s.push(Math.hypot(bx-ax,by-ay)*cw/(Math.abs(cutAt(M.sy,t+.005,M.GR)-cutAt(M.sy,t-.005,M.GR))*M.vh*cw)); }
   return s.sort((a,b)=>a-b)[s.length>>1]; }
 // ===== END SHARED BLOCK =====
 
@@ -1560,7 +1256,7 @@ let patImg=null, patName='', autoTrim=null, busy=false, stopReq=false;
 // placement print: layout 'allover' | 'placement' (main pattern on the body panel, map R = 20); rest of the garment
 // 'solid' | 'pattern' (second pattern). Layout + rest kind are remembered; the second pattern is not.
 let layout=store.get('pm-layout','allover'), restKind=store.get('pm-rest','solid'), pat2Img=null, pat2Name='';
-// print position (POSITIONS): which set of per-photo bc / br the body print uses; remembered
+// print position (POSITIONS): which box of the photo's json the body print uses; remembered
 let position=POSITIONS[store.get('pm-position','')] ? store.get('pm-position','') : 'default';
 const posSize=()=>POSITIONS[position].size||0.75;   // the Body print size Reset goes back to
 let autoRest=null;   // the pattern's background colour ('#rrggbb'): the Auto value of the rest colour
@@ -1813,7 +1509,7 @@ async function generate(){
         const G=await analyzeGarment(c.view, !c.isFlat);
         if(sel[i+1]) preload(sel[i+1].view, !sel[i+1].isFlat);
         const J=printJob(G, { scale }, patImg, lopt, position);   // the json places the print; Motif size scales the repeat
-        const canvas=compose(J.G, patImg, J.r, trim, J.o);
+        const canvas=compose(J.G, patImg, J.size, trim, J.o);
         const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
         if(!blob) throw new Error('PNG encode failed');
         results.set(c.id, { blob, url:URL.createObjectURL(blob) });

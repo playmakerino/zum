@@ -181,8 +181,8 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
     <div class="cap">All-over</div>
     <div class="box">
     <section class="sec" id="rGrp">
-      <div class="fld"><div class="h">Pattern size <span class="sub" id="r0"></span></div>
-      <div class="row"><input type="range" id="rRange" aria-label="Pattern size" min="0" max="1" step="0.001"><input type="number" id="r" aria-label="Pattern size" step="any" title="" class="num"></div></div>
+      <div class="fld"><div class="h">Print file size <span class="sub" id="r0"></span></div>
+      <div class="row"><input type="range" id="rRange" aria-label="Print file size" min="0" max="1" step="0.001"><input type="number" id="r" aria-label="Print file size" step="any" title="" class="num"></div></div>
     </section>
     </div>
     <div class="cap">Body + rest <span class="sub" id="posSub"></span></div>
@@ -246,22 +246,23 @@ function main(){
   const modes=()=>!allMode&&hasBody()?['allover','placement']:['allover'];   // canvas rows, top to bottom
   let pos='default';
   // ---- the numbers of one photo: read from its json and written back (apply-photo-numbers.js runs these lines too) ----
-  // n = { p: pattern size (PtFl.Scl), x, y: middle of the body print's box, right and down from the middle of the chest on the
+  // n = { p: print file size (Sz.Wdth / 10; 400 = as large as the mesh; the pattern always fits the file), x, y: middle of the body print's box, right and down from the middle of the chest on the
   // file (share of BODY_BOX), s: width of that box as it lies on the photo, in the unit of p, a: turned, degrees }.
   // The print positions (collar, heart) move, grow and turn with the default box. The warp is untouched.
   const BODY_BOX=1527, CHEST=[2000,1890.5], NUMS=['p','x','y','s','a'];   // px on the file, measured on mk-tshirt women.psd
   const fmt=(n,d)=>+(+n).toFixed(d), sameNums=(n,m)=>NUMS.every(k=>Math.abs(n[k]-m[k])<1e-4);
-  const boxOf=set=>{ const l=(set.files.Front||[]).find(l=>l.name==='default'); return l?l.SoLd.Trnf:null; };   // null: no body print
-  // a body print on a mesh of its own (body) lies larger or smaller on the photo than the body's pattern: s says so
-  const bodyScale=set=>{ const M=set.panels[MAIN_PANEL], c=set.canvas[0]; return set.body&&M?fileScale(set.body,c)/fileScale(M,c):1; };
-  function numsOf(set){ const n={ p:Object.values(set.files)[0].find(l=>l.PtFl).PtFl.Scl, x:0, y:0, s:0, a:0 }, T=boxOf(set); if(!T) return n;
-    const dx=T[2]-T[0], dy=T[3]-T[1]; n.s=fmt(Math.hypot(dx,dy)/10*bodyScale(set),2); n.a=fmt(Math.atan2(dy,dx)*180/Math.PI,2);
+  const boxOf=set=>{ const l=(set.files&&set.files.Front||[]).find(l=>l.name==='default'); return l?l.SoLd.Trnf:null; };   // null: no body print
+
+
+  function numsOf(set){ const n={ p:fmt((set.panels[MAIN_PANEL]||Object.values(set.panels)[0]).Sz.Wdth/10,3), x:0, y:0, s:0, a:0 }, T=boxOf(set); if(!T) return n;
+    const dx=T[2]-T[0], dy=T[3]-T[1]; n.s=fmt(Math.hypot(dx,dy)/10,2); n.a=fmt(Math.atan2(dy,dx)*180/Math.PI,2);
     n.x=fmt(((T[0]+T[4])/2-CHEST[0])/BODY_BOX,3); n.y=fmt(((T[1]+T[5])/2-CHEST[1])/BODY_BOX,3); return n; }
   function withNums(set,n){ const was=numsOf(set), T=boxOf(set), files={}, k=n.s/was.s, r=(n.a-was.a)*Math.PI/180, C=Math.cos(r)*k, D=Math.sin(r)*k, move=T&&!sameNums({ ...n, p:0 },{ ...was, p:0 });
     const c=T&&[(T[0]+T[4])/2,(T[1]+T[5])/2], to=T&&[c[0]+(n.x-was.x)*BODY_BOX,c[1]+(n.y-was.y)*BODY_BOX];
     const box=Q=>[0,2,4,6].flatMap(i=>{ const x=Q[i]-c[0], y=Q[i+1]-c[1]; return [fmt(to[0]+C*x-D*y,3),fmt(to[1]+D*x+C*y,3)]; });
-    for(const f in set.files) files[f]=set.files[f].map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:n.p } }:move?{ ...l, SoLd:{ ...l.SoLd, Trnf:box(l.SoLd.Trnf) } }:l);
-    return { ...set, files }; }
+    for(const f in set.files) files[f]=set.files[f].map(l=>move?{ ...l, SoLd:{ ...l.SoLd, Trnf:box(l.SoLd.Trnf) } }:l);
+    const sized=L=>({ ...L, Sz:{ Wdth:fmt(n.p*10,3), Hght:fmt(n.p*10*L.Sz.Hght/L.Sz.Wdth,3) } }), panels={}; for(const k in set.panels) panels[k]=sized(set.panels[k]);
+    return { ...set, files, panels }; }
   // ---- end of the numbers ----
   // photoEd = not in the json yet (localStorage). Copy gives the line that apply-photo-numbers.js writes into the json; an edit is dropped once the json holds it.
   const PH_LS='printAreaTuner.photos';
@@ -379,7 +380,7 @@ function main(){
     for(let e=0;e<4;e++) for(let i=0;i<12;i++){ const A=c[e], B=c[(e+1)%4], k=i/12, E=ev(...filePoint(M,L,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k)); o.push([E[0],E[1]]); }
     return o; }
   // a place on the photo (0..1 of its width / height) -> px on the file
-  const toFile=(G,nx,ny)=>{ const T=G.buv, q=G.print.canvas[0]/G.w/G.bfm; uvXY(T,G.w,nx*G.w,ny*G.h); let x=LX*q, y=LY*q; return [x,y]; };
+  const toFile=(G,nx,ny)=>{ const T=G.uv[MAIN_PANEL], q=G.print.canvas[0]/G.w/G.fm; uvXY(T,G.w,nx*G.w,ny*G.h); let x=LX*q, y=LY*q; return [x,y]; };
 
 
 
@@ -494,7 +495,7 @@ function main(){
   $('reset').onclick=()=>{ delete photoEd[rawKey(view)]; savePhotos(); afterEdit(); };
   // ---- Copy: one line per photo, in the numbers of the fields; apply-photo-numbers.js writes such lines into the json files ----
   async function lineOf(v){ await rawOf(v); const n=nums(v);
-    return vid(v)+' pattern='+n.p+(n.s?' x='+n.x+' y='+n.y+' size='+n.s:''); }   // an angle the json holds stays as it is
+    return vid(v)+' file='+n.p+(n.s?' x='+n.x+' y='+n.y+' size='+n.s:''); }   // an angle the json holds stays as it is
   async function copyLines(vs){
     try{ const L=[]; for(const v of vs) L.push(await lineOf(v));
       if(L.length) await navigator.clipboard.writeText(L.join('\n'));
@@ -545,7 +546,7 @@ function main(){
     await rawOf(v); const s=st(v), key=stateKey(v,m); if(s.img[m]&&s.key[m]===key) return;   // the key needs the photo's own numbers
     const {G}=await prep(v);
     const base=m==='placement' ? { center:true, body:{ frac:+$('frac').value, bg:[255,255,255] }, rest:{ solid:REST } } : { center:true };
-    const J=printJob(G, {}, patOf(m), base, pos), c=compose(J.G, patOf(m), J.r, null, J.o), o=document.createElement('canvas');   // compose reuses one canvas: copy it out
+    const J=printJob(G, {}, patOf(m), base, pos), c=compose(J.G, patOf(m), J.size, null, J.o), o=document.createElement('canvas');   // compose reuses one canvas: copy it out
     o.width=c.width; o.height=c.height; o.getContext('2d').drawImage(c,0,0);
     if(stateKey(v,m)===key){ s.img[m]=o; s.key[m]=key; }
   }

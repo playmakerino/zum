@@ -1308,6 +1308,7 @@ function compose(G, pat, ratio, trim, opt){
   let pbx=0, pby=0;
   { const k=MAIN_PANEL, sn=ext.n[k], mx=ext.sx[k]/sn, my=ext.sy[k]/sn;
     if(sn&&opt.center&&P){ ox[k]=PW/2-mx; oy[k]=PH/2-my; }
+    if(sn&&opt.center&&P2){ ox2[k]=PW2/2-mx; oy2[k]=PH2/2-my; }   // the rest on the body panel is centred the same way, so one phase serves all-over and Body + rest
     if(sn&&PB){ let bx=mx, by=my; if(B.at){ localXY(G,k,B.at[0]*W,B.at[1]*H); bx=LX; by=LY; }
       by+=Math.max(0,(PB.h-BODY_REF_FRAC*bW)/2);   // top edge limit: a file taller than the reference square moves down
       pbx=PB.w/2-bx; pby=PB.h/2-by; } }

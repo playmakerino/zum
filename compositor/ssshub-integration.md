@@ -9,9 +9,7 @@ Từ 2026-12-22, mỗi ảnh mockup gồm 3 file: **mock + map + JSON**. JSON qu
 | Trang mẫu, cũng là nơi lấy code engine | https://playmakerino.github.io/zum/compositor/pattern-mockup.html |
 | Bộ JSON | File `ssshub-json.zip` gửi kèm |
 
-Trong file zip:
-- `mock-json/`: 131 file JSON của các ảnh cũ. Mock và map của các ảnh này giữ nguyên như đang dùng.
-- `psd-packs/`: 3 ảnh làm từ PSD, mỗi thư mục có `mock.jpg`, `map.png`, `set.json` (đây là file JSON của ảnh).
+File zip có 131 file JSON, mỗi ảnh một file. Mock và map của các ảnh giữ nguyên như đang dùng.
 
 ## 2. Phần code cần copy
 

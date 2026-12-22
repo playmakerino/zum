@@ -106,16 +106,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 .drop .x{ position:absolute; top:4px; right:4px; width:20px; height:20px; padding:0; border-radius:50%; font-size:13px; line-height:1; display:none; }
 .drop.custom .x{ display:block; }
 
-/* new photo: file buttons */
-.file{ display:flex; align-items:center; gap:8px; height:var(--h); padding:0 12px; border-radius:var(--r); cursor:pointer; background:#fff; box-shadow:var(--field-shadow); }
-.file:hover{ box-shadow:var(--field-hover); }
-.file b{ font-weight:500; flex:none; }
-.file span{ color:var(--mute); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.file input{ display:none; }
-.kind{ display:flex; gap:16px; font-size:13px; }
-.kind label{ display:flex; gap:6px; align-items:center; cursor:pointer; }
 .v.own::before{ content:''; position:absolute; top:6px; left:6px; width:8px; height:8px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px var(--acc); z-index:1; }
-.kind input{ accent-color:var(--acc); margin:0; }
 
 /* right pane */
 .whorow{ display:flex; align-items:baseline; gap:8px; min-width:0; }
@@ -155,13 +146,6 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
     <section class="sec">
       <select id="garment"></select>
     </section>
-    <section class="sec">
-      <div class="h">Add a photo</div>
-      <label class="file"><b>Mock</b><span id="upMockName">Choose image</span><input type="file" id="upMock" accept="image/*"></label>
-      <label class="file"><b>Map</b><span id="upMapName">Choose PNG</span><input type="file" id="upMap" accept="image/png"></label>
-      <label class="file"><b>JSON</b><span id="upSetName">Choose JSON</span><input type="file" id="upSet" accept=".json,application/json"></label>
-      <div class="kind" id="upKind"><label><input type="radio" name="upKind" value="model" checked> On-model</label><label><input type="radio" name="upKind" value="flat"> Flatlay</label></div>
-    </section>
     <section class="sec grow">
       <div class="h">Photos</div>
       <div class="views" id="views"></div>
@@ -186,7 +170,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
     </section>
     <section class="sec" id="rGrp">
       <div class="h">Pattern size <span class="sub" id="r0"></span></div>
-      <div class="row"><input type="range" id="rRange" min="0" max="1" step="0.001"><input type="number" id="r" step="1" class="num"></div>
+      <div class="row"><input type="range" id="rRange" min="0" max="1" step="0.001"><input type="number" id="r" step="any" title="" class="num"></div>
     </section>
     <section class="sec" id="bcGrp">
       <div class="h">Body print position <span class="sub" id="bc0"></span></div>
@@ -196,12 +180,12 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
           <button id="bcL" aria-label="Left">←</button><span></span><button id="bcR" aria-label="Right">→</button>
           <span></span><button id="bcD" aria-label="Down">↓</button><span></span>
         </div>
-        <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01"></label><label><span>y</span><input type="number" id="by" step="0.01"></label></div>
+        <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01" title=""></label><label><span>y</span><input type="number" id="by" step="0.01" title=""></label></div>
       </div>
       <div class="h">Body print size <span class="sub" id="br0"></span></div>
-      <input type="number" id="br" step="1" min="1">
+      <input type="number" id="br" step="any" title="" min="1">
       <div class="h">Rotation, degrees <span class="sub" id="rot0"></span></div>
-      <input type="number" id="rot" step="0.5">
+      <input type="number" id="rot" step="0.5" title="">
     </section>
     </div>
     <button id="own0">Match the product</button>
@@ -271,8 +255,8 @@ function main(){
   let photoEd={}; try{ photoEd=JSON.parse(localStorage.getItem(PH_LS)||'{}')||{}; }catch(e){}
   const savePhotos=()=>{ try{ localStorage.setItem(PH_LS,JSON.stringify(photoEd)); }catch(e){} };
   const sameOwn=(p,q)=>Object.keys(OWN0).every(k=>Math.abs(p[k]-q[k])<1e-4);
-  const RAW=new Map(), rawKey=v=>v.json||v.vid;   // the json as it is in the file
-  async function rawOf(v){ const k=rawKey(v); if(!RAW.has(k)) RAW.set(k,v.set||await fetch(v.json,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+v.json); return r.json(); }));
+  const RAW=new Map(), rawKey=v=>v.json;   // the json as it is in the file
+  async function rawOf(v){ const k=rawKey(v); if(!RAW.has(k)) RAW.set(k,await fetch(v.json,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+v.json); return r.json(); }));
     if(photoEd[k]&&sameOwn(photoEd[k],savedOwn(v))){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
   const cornersOf=(o,c,L)=>{ const r=o.a*Math.PI/180, C=Math.cos(r)*o.s, D=Math.sin(r)*o.s, w=L.Sz.Wdth, h=L.Sz.Hght;   // scaled and turned about c, then moved
     return [[0,0],[w,0],[w,h],[0,h]].flatMap(([x,y])=>[c[0]+C*(x-c[0])-D*(y-c[1])+o.x*BODY_BOX, c[1]+D*(x-c[0])+C*(y-c[1])+o.y*BODY_BOX].map(n=>fmt(n,3))); };
@@ -288,15 +272,12 @@ function main(){
     if(M&&/^Front\b/.test(M.file)){ const L=bare(set.body||M), extra=set.body&&JSON.stringify(L)!==JSON.stringify(bare(M));   // extra: a body layer that lies on its own mesh stays
       delete R.body; if(extra||moved||o.z!==1) R.body=moved?{ ...L, layers:[{ SoLd:{ Trnf:cornersOf(o,CHEST,L) } }] }:L; }
     return R; }
-  const uploaded={};             // garment -> [{v,flat}] added in this tab
-  const vid=v=>v.vid||flatName(v);
-  const gOf=v=>GOF.get(v)||v.garment;
-  const allViews=g=>[...GARMENTS[g].flats.map(v=>({v,flat:true})), ...GARMENTS[g].models.map(v=>({v,flat:false})), ...(uploaded[g]||[])];
-  const isFlat=v=>v.vid?!!v.isFlat:allViews(GOF.get(v)||garment).some(o=>o.v===v&&o.flat);
+  const vid=v=>flatName(v), gOf=v=>GOF.get(v);
+  const allViews=g=>[...GARMENTS[g].flats.map(v=>({v,flat:true})), ...GARMENTS[g].models.map(v=>({v,flat:false}))];
+  const isFlat=v=>GARMENTS[gOf(v)].flats.includes(v);
   const refFlat=()=>{ const g=GARMENTS[garment]; return g.flats[g.bodyRef||0]; };   // left column: the garment's reference flatlay
   const refOf=g=>GARMENTS[g].flats[GARMENTS[g].bodyRef||0];
   const allRefs=()=>Object.keys(GARMENTS).map(refOf).filter(Boolean);   // a product without a flatlay (compression socks) has none
-  const allItems=()=>[...allRefs(), ...(uploaded.__all||[]).map(o=>o.v)];   // the All overview: references + photos added there
 
   const userPat={ allover:null, placement:null };   // patterns the user dropped, one per row (replace the defaults)
   // per view: { a: assets, G: analysed garment (+ gk: the sizes it was made with), img:{mode:render}, key:{mode:state key} }
@@ -330,10 +311,10 @@ function main(){
 
   function paintViews(){
     const box=$('views'); box.innerHTML='';
-    for(const {v,flat} of allMode?allItems().map(v=>({v,flat:isFlat(v)})):allViews(garment)){
+    for(const {v,flat} of allMode?allRefs().map(v=>({v,flat:isFlat(v)})):allViews(garment)){
       const d=document.createElement('div'); d.className='v'+(v===view?' on':'')+(photoEd[rawKey(v)]?' edited':'')+(sameOwn(own(v),OWN0)?'':' own');
       const im=document.createElement('img'); im.loading='lazy'; im.src=v.thumb||(v.mock+(v.mock.includes('?')?'&':'?')+'width=200'); d.appendChild(im);
-      const t=document.createElement('div'); t.className='tag'; t.textContent=(allMode?(GOF.get(v)||'new · '+vid(v).replace(/^new-/,'')):(flat?'F · ':'')+(MOC[vid(v)]||vid(v))).replace(/([a-z])([A-Z])/g,'$1\u200b$2'); d.appendChild(t);   // zero-width space: a long camelCase name wraps at its word joint (men|Pajama)
+      const t=document.createElement('div'); t.className='tag'; t.textContent=(allMode?gOf(v):(flat?'F · ':'')+(MOC[vid(v)]||vid(v))).replace(/([a-z])([A-Z])/g,'$1\u200b$2'); d.appendChild(t);   // zero-width space: a long camelCase name wraps at its word joint (men|Pajama)
       d.title=vid(v); d.onclick=()=>selectView(v); box.appendChild(d);
     }
     const n=Object.keys(photoEd).length;
@@ -354,7 +335,7 @@ function main(){
   const LIVE=[];
   function keep(v){
     const i=LIVE.indexOf(v); if(i>=0) LIVE.splice(i,1); LIVE.push(v);
-    const max=Math.max(10, (allMode?allItems().length:0)+3), keepers=new Set([view, refFlat()]);
+    const max=Math.max(10, (allMode?allRefs().length:0)+3), keepers=new Set([view, refFlat()]);
     for(let j=0; LIVE.length>max && j<LIVE.length; ){ const o=LIVE[j];
       if(keepers.has(o)){ j++; continue; }
       LIVE.splice(j,1); const s=st(o); s.G=null; s.img={}; s.key={}; }
@@ -365,7 +346,7 @@ function main(){
     busy('Loading…');
     try{
       const ref=refFlat();
-      await Promise.all((allMode?allItems():[v,ref]).filter(Boolean).map(async o=>{ const s=st(o); if(!s.a) s.a=await loadAssets(o); }));   // quick: preview shows
+      await Promise.all((allMode?allRefs():[v,ref]).filter(Boolean).map(async o=>{ const s=st(o); if(!s.a) s.a=await loadAssets(o); }));   // quick: preview shows
       if(view!==v) return; draw(); busy('Rendering…');
       await Promise.all([prep(v), ref?prep(ref):null]);
       if(view!==v) return;
@@ -409,7 +390,7 @@ function main(){
   // cells take the photos' aspect (the wider of the two), so the photos sit edge to edge with the same GAP across and down;
   // the whole grid is as large as fits and centred in the canvas
   function allCells(){
-    const W=cv.width, H=cv.height, refs=allItems(), cols=4, rows=Math.ceil(refs.length/cols), g=GAP*(window.devicePixelRatio||1);
+    const W=cv.width, H=cv.height, refs=allRefs(), cols=4, rows=Math.ceil(refs.length/cols), g=GAP*(window.devicePixelRatio||1);
     const asp=Math.max(...refs.filter(v=>st(v).a).map(v=>st(v).a.mock.width/st(v).a.mock.height), 0.1)||0.75;
     const cw=Math.max(1,Math.min((W-g*(cols+1))/cols, (H-g*(rows+1))/rows*asp)), ch=cw/asp;
     const x0=(W-(cols*cw+(cols-1)*g))/2, y0=(H-(rows*ch+(rows-1)*g))/2;
@@ -496,9 +477,6 @@ function main(){
     if(!view) return; const w=own(view), w0=savedOwn(view), B=baseSizes(view), was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
     $('r').value=fmt(w.z*B.z,1); $('rRange').value=Math.log(w.z/RMIN)/Math.log(RMAX/RMIN); $('bx').value=w.x; $('by').value=w.y; $('br').value=fmt(w.s*B.s,1); $('rot').value=w.a; $('own0').disabled=sameOwn(w,OWN0);
     was('r0',fmt(w.z*B.z,1),fmt(w0.z*B.z,1)); was('bc0',[w.x,w.y],[w0.x,w0.y]); was('br0',fmt(w.s*B.s,1),fmt(w0.s*B.s,1)); was('rot0',w.a,w0.a);
-    // All compares reference flatlays: a photo added there is a flatlay, On-model is greyed out
-    { const mr=document.querySelector('input[name=upKind][value=model]'), fr=document.querySelector('input[name=upKind][value=flat]');
-      mr.disabled=allMode; mr.parentElement.classList.toggle('off',allMode); if(allMode) fr.checked=true; }
     $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
     { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
     $('posSub').textContent=!allMode&&hasBody()&&st(view).G&&!ready()?'no body print on this photo':'';
@@ -524,7 +502,7 @@ function main(){
     }catch(e){ console.warn(e); busy('Not copied: '+e.message); }
     setTimeout(()=>busy(''),1500); }
   $('copy').onclick=()=>{ if(view) copyLines([view]); };
-  $('copyAll').onclick=()=>copyLines([...new Set(Object.keys(GARMENTS).flatMap(g=>allViews(g).map(o=>o.v)).concat((uploaded.__all||[]).map(o=>o.v)))].filter(v=>photoEd[rawKey(v)]));
+  $('copyAll').onclick=()=>copyLines([...new Set(Object.keys(GARMENTS).flatMap(g=>allViews(g).map(o=>o.v)))].filter(v=>photoEd[rawKey(v)]));
   for(const [k,p] of Object.entries(POSITIONS)){ const o=document.createElement('option'); o.value=k; o.textContent=p.label+(p.size?' · size '+p.size:''); $('position').appendChild(o); }
   $('position').value=pos;
   // choosing a position puts Body print size on the position's own size (when it has one); the slider still moves after that
@@ -575,7 +553,7 @@ function main(){
   async function renderAll(){
     const my=++jobs, ref=refFlat(), todo=[];
     for(const m of modes()) todo.push([view,m]);
-    if(allMode) for(const v of allItems()){ if(v!==view) todo.push([v,'allover']); }
+    if(allMode) for(const v of allRefs()){ if(v!==view) todo.push([v,'allover']); }
     else if(ref&&ref!==view) for(const m of modes()) todo.push([ref,m]);
     busy('Rendering…');
     try{ for(const [v,m] of todo){ if(my!==jobs) return; await render(v,m); draw(); } }
@@ -593,28 +571,6 @@ function main(){
       try{ for(const m of modes()){ if(my!==jobs) return; await render(v,m); } }catch(e){ console.warn('prefetch',e); return; }
     }
   }
-
-  // ---- upload a new photo: mock + map + json (psd-pack.py), added to the current product once all three are picked ----
-  // Kind: flatlay or on-model, as in GARMENTS
-  let upEntry=null;
-  const kindFlat=()=>document.querySelector('input[name=upKind]:checked').value==='flat';
-  const addUpload=async()=>{
-    const fm=$('upMock').files[0], fp=$('upMap').files[0], fs=$('upSet').files[0]; if(!fm||!fp||!fs) return;
-    const g=allMode?gOf(view):garment; let set; try{ set=JSON.parse(await fs.text()); withLayers(set,printFiles(sizeOf(g))); }catch(e){ busy('Cannot use '+fs.name+': '+e.message); return; }
-    const v={ mock:URL.createObjectURL(fm), map:URL.createObjectURL(fp), set, garment:g, vid:'new-'+fm.name.replace(/\.[^.]+$/,'') };
-    v.thumb=v.mock;
-    if(upEntry&&upEntry.fm===fm&&upEntry.fp===fp) for(const l of Object.values(uploaded)){ const i=l.indexOf(upEntry); if(i>=0) l.splice(i,1); }
-    upEntry={ v, flat:kindFlat(), fm, fp }; v.isFlat=upEntry.flat;
-    const bucket=allMode?'__all':garment;   // on All the photo joins the overview, next to the references
-    (uploaded[bucket]=uploaded[bucket]||[]).push(upEntry);
-    selectView(v);
-  };
-  const fname=(id,label)=>{ const f=$(id).files[0]; $(id+'Name').textContent=f?f.name:label; };
-  $('upMock').onchange=()=>{ fname('upMock','Choose image'); addUpload(); };
-  $('upMap').onchange=()=>{ fname('upMap','Choose PNG'); addUpload(); };
-  $('upSet').onchange=()=>{ fname('upSet','Choose JSON'); addUpload(); };
-  for(const el of document.querySelectorAll('input[name=upKind]')) el.onchange=()=>{ if(!upEntry) return; upEntry.flat=upEntry.v.isFlat=kindFlat();
-    const s=st(upEntry.v); s.G=null; s.img={}; s.key={}; if(view===upEntry.v) selectView(view); };
 
   $('clearAll').onclick=()=>{ if(!confirm('Drop the unsaved changes of every photo?')) return; photoEd={}; savePhotos(); afterEdit(); };
 

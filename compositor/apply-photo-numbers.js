@@ -8,7 +8,7 @@ const nothing=new Proxy(function(){},{ get:(t,k)=>k===Symbol.toPrimitive?()=>0:n
 const T=new Function('document',cut(page,'// ===== GARMENT DATA','// ===== END SHARED BLOCK =====')+`
   const fmt=(n,d)=>+(+n).toFixed(d), RAW=new Map(), rawKey=v=>v.json, GOF=new Map(); for(const g in GARMENTS) for(const v of [...GARMENTS[g].flats,...GARMENTS[g].models]) GOF.set(v,g);
   const gOf=v=>GOF.get(v), OWN0={ z:1, x:0, y:0, s:1, a:0 };
-`+cut(tuner,'  const sizeOf=','\n')+'\n'+cut(tuner,'  const sameOwn=','\n')+'\n'+cut(tuner,'  const cornersOf=','  function ownOf')+cut(tuner,'  function applyOwn','  const uploaded=')+cut(tuner,'  function baseSizes','\n\n')+`
+`+cut(tuner,'  const sizeOf=','\n')+'\n'+cut(tuner,'  const sameOwn=','\n')+'\n'+cut(tuner,'  const cornersOf=','  function ownOf')+cut(tuner,'  function applyOwn','  const vid=')+cut(tuner,'  function baseSizes','\n\n')+`
   return { views:[...GOF.keys()], viewId, RAW, baseSizes, applyOwn, fmt };`)(nothing);
 const jobs=fs.readFileSync(file,'utf8').split(/\r?\n/).filter(l=>l.trim()).map(l=>{ const [id,...f]=l.trim().split(/\s+/), n=Object.fromEntries(f.map(x=>x.split('=')).map(([k,v])=>[k,+v]));
   const v=T.views.find(v=>T.viewId(v)===id); if(!v) throw new Error('no such photo: '+id); for(const k of ['pattern','x','y','size','rotation']) if(!isFinite(n[k])) throw new Error('no '+k+' in: '+l); return { id, v, n }; });

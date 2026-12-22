@@ -867,7 +867,7 @@ function hsvToRgb(h,s,v){ const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),
 // --- image helpers ---
 // rAF never fires in a hidden tab, so a timer fallback keeps a build moving when the user switches away
 const nextPaint=()=>new Promise(r=>{ let done=false; const go=()=>{ if(!done){ done=true; setTimeout(r,0); } }; requestAnimationFrame(go); setTimeout(go,120); });
-const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>res(i); i.onerror=()=>rej(new Error('image load failed: '+src)); i.src=src; });
+const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>i.decode?i.decode().then(()=>res(i),()=>res(i)):res(i); i.onerror=()=>rej(new Error('image load failed: '+src)); i.src=src; });
 // The panel map is an exact id image - it must NOT be chroma-subsampled. An <img> lets Shopify's CDN serve
 // WebP, whose 4:2:0 subsampling bleeds sharp colour edges (e.g. a drawn G axis line) into the R channel and
 // corrupts the id, printing thin stray-panel lines. Fetch it as PNG so every pixel's id stays exact.
@@ -962,12 +962,17 @@ function mapQuadsFrom(pxRaw,ids,W,H){
     out[k]=[top[0],top[1],bot[1],bot[0]].map(o=>[o.x/W,o.y/H]); out[k].fan=fan; any=true; }
   return any?out:null;
 }
-function analyzeGarment(spec,model){
-  const key=spec.map+(model?'|model':'');
+// The files of a photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
+const ahead=new Map(), mapKey=(spec,model)=>spec.map+(spec.json||spec.print?'|print':model?'|model':'');
+const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
+function preload(spec,model){ const key=mapKey(spec,model); if(garmentCache.has(key)||ahead.has(key)) return;
+  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json,spec.files).catch(()=>{}); }
+function analyzeMap(spec,model){
+  const key=mapKey(spec,model), own=!!(spec.json||spec.print);   // own: placed by its json, so none of the map's own placing is worked out
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
   const p=(async()=>{
     const CA=OUT_AREA*SS*SS;
-    const [mockImg,mapImg]=await Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
+    const files=ahead.get(key)||loadPair(spec); ahead.delete(key); const [mockImg,mapImg]=await files;
     const M=rasterArea(mockImg,CA,true), W=M.w, H=M.h, md=M.data, N=W*H;
     // Fabric coverage for the soft edge: the map rastered once more WITH smoothing. Its R channel is then id x 20 x the
     // share of source pixels carrying that id, so at an edge against id 0 it reads how much of the pixel is fabric
@@ -998,7 +1003,7 @@ function analyzeGarment(spec,model){
     } }
     // v2: corner dots -> quads. Dots are 4-connected blobs; each blob's panel = the id under it. A panel with exactly
     // 4 blobs gets a quad ordered TL,TR,BR,BL (map convention: R = id, G = axis, B = corner; blue = fan, cyan = perspective).
-    const mapQuads=mapQuadsFrom(cornerPx,ids,W,H);
+    const mapQuads=own?null:mapQuadsFrom(cornerPx,ids,W,H);
     const cx=new Float64Array(10), cy=new Float64Array(10), cs=new Float64Array(10).fill(1), sn=new Float64Array(10);
     // One uniform rule for every fabric panel: the grain runs along the panel's own PCA major axis. An
     // upright torso resolves to vertical, a sleeve/leg to the limb direction - no panel is singled out.
@@ -1022,7 +1027,7 @@ function analyzeGarment(spec,model){
     // in any view (a straight one already set the grain angle above); the tube wrap applies in the model
     // view only. No automatic axis: every guess (PCA elongation, axis length / width, end-cap endpoints)
     // misread some torso (neck hole, raised shoulder) and printed it 20-30 deg off. A human draws the bends.
-    if(linePx.length) for(const d of traceDrawn(W,H,ids,linePx)){ if(d.curve>=AX_CURVE) G.axes[d.k]=buildAxis(d.k,d.px,d.py,G,!!model); }
+    if(!own&&linePx.length) for(const d of traceDrawn(W,H,ids,linePx)){ if(d.curve>=AX_CURVE) G.axes[d.k]=buildAxis(d.k,d.px,d.py,G,!!model); }
     // v2: a panel whose four dots are blue (B only) is a fan, not a perspective quad: centre = where the two
     // side edges TL-BL / TR-BR meet, tile x = arc length at the waist radius, tile y = radius. See fanFromQuad().
     G.fans=null;
@@ -1044,9 +1049,11 @@ function analyzeGarment(spec,model){
     const eI=[], eK=[], eC=[];
     for(let y=ey0,j=0;y<=ey1;y++) for(let x=ex0,i=y*W+ex0;x<=ex1;x++,i++,j++){ const k=ids[i];
       if(k>=1&&k<=9){ let z=false;
-        for(let dy=-1;dy<=1&&!z;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx++){ const xx=x+dx; if(xx<0||xx>=W) continue; if(ids[yy*W+xx]===0){ z=true; break; } } }
+        if(x>0&&y>0&&x<W-1&&y<H-1) z=!(ids[i-1]&&ids[i+1]&&ids[i-W]&&ids[i+W]&&ids[i-W-1]&&ids[i-W+1]&&ids[i+W-1]&&ids[i+W+1]);
+        else for(let dy=-1;dy<=1&&!z;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx++){ const xx=x+dx; if(xx<0||xx>=W) continue; if(ids[yy*W+xx]===0){ z=true; break; } } }
         if(z){ eI.push(j); eK.push(k); eC.push(Math.round(255*Math.min(1,rs[i]/(20*k)))); } }
       else if(k===0){ let kk=0;
+        if(x>0&&y>0&&x<W-1&&y<H-1&&!(ids[i-1]|ids[i+1]|ids[i-W]|ids[i+W]|ids[i-W-1]|ids[i-W+1]|ids[i+W-1]|ids[i+W+1])) continue;   // nothing around it
         if(x>0&&ids[i-1]>=1&&ids[i-1]<=8) kk=ids[i-1]; else if(x<W-1&&ids[i+1]>=1&&ids[i+1]<=8) kk=ids[i+1]; else if(y>0&&ids[i-W]>=1&&ids[i-W]<=8) kk=ids[i-W]; else if(y<H-1&&ids[i+W]>=1&&ids[i+W]<=8) kk=ids[i+W];
         else for(let dy=-1;dy<=1&&!kk;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx+=2){ const xx=x+dx; if(xx<0||xx>=W) continue; const q=ids[yy*W+xx]; if(q>=1&&q<=8){ kk=q; break; } } }
         // a fabric neighbour wins (the print reaches the edge); only an edge pixel touching trim alone takes the trim colour
@@ -1055,7 +1062,8 @@ function analyzeGarment(spec,model){
     G.edge={ j:Int32Array.from(eI), k:Uint8Array.from(eK), c:Uint8Array.from(eC) }; G.ebox=[ex0,ey0,ex1,ey1];
     // From here on ids covers the ebox only (EW x EH, index (y - ey0) x EW + x - ex0): nothing outside it is ever read again.
     { const c=new Uint8Array(EW*EH); for(let y=ey0;y<=ey1;y++) c.set(ids.subarray(y*W+ex0,y*W+ex1+1),(y-ey0)*EW); G.ids=c; }
-    G.ext=panelExtents(G);
+    if(!own) G.ext=panelExtents(G);
+    keepMock(G,md);
     return G;
   })();
   garmentCache.set(key,p); p.catch(()=>garmentCache.delete(key));
@@ -1217,6 +1225,7 @@ function axisUV(A,x,y){
 // Pixel (x,y) of panel k -> its tiling frame: curved (across / along the limb axis) when the panel has
 // an axis, otherwise rotated about the centroid by -theta so tile x runs across the grain, tile y along it.
 function localXY(G,k,x,y){
+  if(G.uv&&G.uv[k]){ printXY(G,k,x,y); return; }        // a view with a json: its own placing (printXY)
   const F=G.fans&&G.fans[k], Q=G.H&&G.H[k];   // v2: fan (two strokes) and/or quad (four dots) replace axis / rotation
   if(F){ fanXY(F,x,y); if(!Q) return; x=LX; y=LY; }     // a quad on a fan panel is perspective applied to the fan frame
   if(Q){ const h=Q.h, d=h[6]*x+h[7]*y+1; LX=(h[0]*x+h[1]*y+h[2])/d-Q.w/2; LY=(h[3]*x+h[4]*y+h[5])/d-Q.hh/2; return; }
@@ -1233,7 +1242,8 @@ function panelExtents(G){
         y0=new Float64Array(10).fill(Infinity), y1=new Float64Array(10).fill(-Infinity),
         sx=new Float64Array(10), sy=new Float64Array(10), n=new Float64Array(10);
   for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++){ const k=ids[i]; if(k<1||k>8) continue;
-    localXY(G,k,x,y); sx[k]+=LX; sy[k]+=LY; n[k]++;
+    if(G.uv&&G.uv[k]) uvXY(G.uv[k],G.w,x,y); else localXY(G,k,x,y);
+    sx[k]+=LX; sy[k]+=LY; n[k]++;
     if(LX<x0[k])x0[k]=LX; if(LX>x1[k])x1[k]=LX; if(LY<y0[k])y0[k]=LY; if(LY>y1[k])y1[k]=LY; }
   return { x0, x1, y0, y1, sx, sy, n };
 }
@@ -1283,17 +1293,11 @@ function foldLum(out,W,ids,box,ebox,r){
   for(let j=0;j<BW*BH;j++) v[j]=m[j]>0?v[j]/m[j]:0;
   return v;
 }
-// 4-point homography src->dst (each [[x,y]x4]); returns h[0..8] with h[8]=1. Direct 8x8 Gaussian elimination.
-function homography(src,dst){
-  const A=[], B=[];
-  for(let i=0;i<4;i++){ const [x,y]=src[i], [u,v]=dst[i];
-    A.push([x,y,1,0,0,0,-u*x,-u*y]); B.push(u);
-    A.push([0,0,0,x,y,1,-v*x,-v*y]); B.push(v); }
-  for(let c=0;c<8;c++){ let p=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
-    [A[c],A[p]]=[A[p],A[c]]; [B[c],B[p]]=[B[p],B[c]]; const d=A[c][c]||1e-12;
-    for(let r=0;r<8;r++){ if(r===c) continue; const f=A[r][c]/d; if(!f) continue; for(let k=c;k<8;k++) A[r][k]-=f*A[c][k]; B[r]-=f*B[c]; } }
-  const h=B.map((b,i)=>b/(A[i][i]||1e-12)); h.push(1); return h;
-}
+// The mock's pixels at the working size and its fold field, of the last photo only (about 60 MB): the same photo is often drawn
+// several times in a row (all-over, then body print; another size), and its first draw follows its analysis.
+const last={ img:null, px:null, dl:null };
+function keepMock(G,px){ last.img=G.mockImg; last.px=px; last.dl=null; }
+function mockOf(G){ if(last.img!==G.mockImg){ last.px=last.dl=null; keepMock(G,raster(G.mockImg,G.w,G.h,true).data); } return last.px; }
 // quads {k:[[nx,ny]x4]} (normalised to the mock, TL TR BR BL) -> {k:{h,w,hh}}: the quad maps onto a w x hh
 // rectangle, w = the longer of the top/bottom edges, hh = the longer side, so the wide end keeps the flat motif size.
 function buildQuads(q,W,H,G){
@@ -1308,7 +1312,7 @@ function buildQuads(q,W,H,G){
 
 // ratio: pattern raster width as a fraction of the mock width (the view's r x the Motif-size slider).
 // trim: [r,g,b] or null (keep the mock's own trim). opt (optional): { quads:false } = ignore the map's cyan perspective dots,
-// { quads:{<map url>:{k:[[nx,ny]x4]}} } overrides them, { showQuad:true } draws them (demo aid). Returns a canvas (W/SS x H/SS).
+// { quads:{<map url>:{k:[[nx,ny]x4]}} } overrides them. Returns a canvas (W/SS x H/SS).
 const MAIN_PANEL=1;   // placement print (compose opt.rest): the panel that takes the main pattern, map R = 20
 const BODY_REF_FRAC=1;    // body print: the square file at this Body size sets the top edge limit, see compose
 const BODY_CUT_FRAC=0.05; // panel-1 pixels on the map border, as a share of the panel's width, that make a cropped body:
@@ -1370,18 +1374,18 @@ function compose(G, pat, ratio, trim, opt){
       by+=Math.max(0,(PB.h-BODY_REF_FRAC*bW)/2);   // top edge limit: a file taller than the reference square moves down
       pbx=PB.w/2-bx; pby=PB.h/2-by; } }
 
-  big.width=W; big.height=H;
-  bctx.imageSmoothingEnabled=true; bctx.imageSmoothingQuality='high'; bctx.drawImage(G.mockImg,0,0,W,H);
-  const img=bctx.getImageData(0,0,W,H), out=img.data;
+  const mock=mockOf(G), out=new Uint8ClampedArray(mock), img=new ImageData(out,W,H);
   const [tr,tg,tb]=trim||[0,0,0];
 
   // Fold displacement field: low-pass of the mock luminance over the box (fabric + trim only), built per compose.
   // Edge pixels (panel sampled + coverage) come from analyzeGarment as a list in raster order over the box grown by 1 px;
   // every other pixel samples its own id (1..9) at full coverage.
   const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS;
-  const dl=foldLum(out,W,ids,G.box,G.ebox,dpx);
+  const dl=last.dl||(last.dl=foldLum(mock,W,ids,G.box,G.ebox,dpx));
   const {ebox:[ex0,ey0,ex1,ey1]}=G, {j:eJ,k:eK,c:eC}=G.edge, nE=eJ.length;
   let e=0, ej=nE?eJ[0]:-1;
+  const powKey=new Int32Array(4096).fill(-1), powVal=new Float64Array(4096);   // Math.pow of the dark lift, kept per mock colour: a photo has few of them
+  const UV=G.uv||[], turned=G.bodyH?MAIN_PANEL:0;   // turned: the panel whose place still goes through the body print's box (printXY)
 
   for(let y=ey0, j=0; y<=ey1; y++) for(let x=ex0, i=y*W+ex0; x<=ex1; x++, i++, j++){
     let k, a=255;
@@ -1408,10 +1412,12 @@ function compose(G, pat, ratio, trim, opt){
       let gx=(dl[j+1]-dl[j-1])*(0.5/DISP_GREF), gy=(dl[j+BW]-dl[j-BW])*(0.5/DISP_GREF);
       if(gx>1) gx=1; else if(gx<-1) gx=-1; if(gy>1) gy=1; else if(gy<-1) gy=-1;
       xs=x+gx*amp; ys=y+gy*amp; }
-    localXY(G,k,xs,ys);
+    let lx, ly; const T=UV[k];
+    if(T&&k!==turned) uvXY(T,W,xs,ys); else localXY(G,k,xs,ys);
+    lx=LX; ly=LY;
     // src: 1 = main pattern (tiled), 2 = rest, 3 = body file (opt.body, inside the file's rectangle)
     let src=k===MAIN_PANEL?1:2, bu=0, bv=0;
-    if(PB&&k===MAIN_PANEL){ bu=LX+pbx; bv=LY+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
+    if(PB&&k===MAIN_PANEL){ bu=lx+pbx; bv=ly+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
     // body file with alpha (transparent PNG): its premultiplied colour over what the panel takes outside the file
     let bA=1, bR=0, bG=0, bB=0;
     if(src===3){
@@ -1435,7 +1441,7 @@ function compose(G, pat, ratio, trim, opt){
     if(fill){ R=fill[0]*Pr; Gc=fill[1]*Pg; Bc=fill[2]*Pb; }
     else if(src!==3){
     const two=!!P2&&src===2, qd=two?pd2:pd, QW=two?PW2:PW, QH=two?PH2:PH, qx=two?ox2:ox, qy=two?oy2:oy;
-    let fx=LX+qx[k]; fx-=Math.floor(fx/QW)*QW; if(fx>=QW) fx=0; let fy=LY+qy[k]; fy-=Math.floor(fy/QH)*QH; if(fy>=QH) fy=0;
+    let fx=lx+qx[k]; fx-=Math.floor(fx/QW)*QW; if(fx>=QW) fx=0; let fy=ly+qy[k]; fy-=Math.floor(fy/QH)*QH; if(fy>=QH) fy=0;
     if(k===COLLAR_ID){ fx=QW-fx; if(fx>=QW) fx=0; }
     const x0=fx|0, y0=fy|0, ax=fx-x0, ay=fy-y0, x1=x0+1===QW?0:x0+1, y1=y0+1===QH?0:y0+1;
     const p00=(y0*QW+x0)*4, p10=(y0*QW+x1)*4, p01=(y1*QW+x0)*4, p11=(y1*QW+x1)*4;
@@ -1456,8 +1462,10 @@ function compose(G, pat, ratio, trim, opt){
         if(w>2){   // brightness above 0.8: untouched (the gain would still move strong edges a few levels)
           let Pm=Pl;   // local mean of the shading, from the fold field (box only)
           if(x>=bx0&&x<=bx1&&y>=by0&&y<=by1){ Pm=dl[(y-by0)*BW+(x-bx0)]*iFl; if(Pm>1) Pm=1; }
-          let Pu=(r*0.299+g*0.587+b*0.114)*iFl; if(Pu>1) Pu=1;   // mock / fabric white for the volume term
-          const L=w*(DARK_LIFT*Math.pow(Pu,DARK_POW)+DARK_BASE*Pm+DARK_GAIN*(Pl-Pm));
+          const key=r<<16|g<<8|b, q=(r*31+g*997+b*61)&4095;
+          if(powKey[q]!==key){ let Pu=(r*0.299+g*0.587+b*0.114)*iFl; if(Pu>1) Pu=1;   // mock / fabric white for the volume term
+            powKey[q]=key; powVal[q]=Math.pow(Pu,DARK_POW); }
+          const L=w*(DARK_LIFT*powVal[q]+DARK_BASE*Pm+DARK_GAIN*(Pl-Pm));
           R+=L; Gc+=L; Bc+=L;
           if(R<0) R=0; else if(R>255) R=255; if(Gc<0) Gc=0; else if(Gc>255) Gc=255; if(Bc<0) Bc=0; else if(Bc>255) Bc=255; } } }
     // soft edge: a partially covered edge pixel keeps the mock for its non-fabric share
@@ -1465,19 +1473,198 @@ function compose(G, pat, ratio, trim, opt){
     out[o]=R|0; out[o+1]=Gc|0; out[o+2]=Bc|0;
   }
 
-  bctx.putImageData(img,0,0);
+  big.width=W; big.height=H; bctx.putImageData(img,0,0);
   disp.width=Math.round(W/SS); disp.height=Math.round(H/SS);
   dctx.imageSmoothingQuality='high';
   dctx.drawImage(big,0,0,disp.width,disp.height);
-  // Picked quads drawn on top (demo aid; off = the plain composite)
-  const qs=opt.showQuad&&opt.quads&&opt.quads[G.key];
-  if(qs){ dctx.save(); dctx.lineWidth=3; dctx.strokeStyle='#ff2d8a'; dctx.fillStyle='#ff2d8a'; dctx.font='bold 28px sans-serif';
-    for(const k in qs){ const Pq=qs[k]; dctx.beginPath();
-      Pq.forEach(([nx,ny],j)=>{ const X=nx*disp.width, Y=ny*disp.height; j?dctx.lineTo(X,Y):dctx.moveTo(X,Y); }); dctx.closePath(); dctx.stroke();
-      Pq.forEach(([nx,ny],j)=>dctx.fillText(String(j+1)+(j?'':' · panel '+k), nx*disp.width+6, ny*disp.height-6)); }
-    dctx.restore(); }
   return disp;
 }
+// --- views with a json (view.print): mock + map + set, the placing written with Photoshop's own fields ---
+// Such a view takes the place of every pixel on the flat fabric from its set: per panel the smart object's Sz, corners
+// (nonAffineTransform) and warp / quiltWarp, plus `layers` = what lies on that file (PtFl = the repeating pattern, SoLd = the
+// body print's box). The engine's own reading of the map (grain angle, limb axis, fan, perspective), r, bc and br are not used
+// for it; the map only says which pixels belong to which panel and where the trim is. Colour, shading and folds are the same
+// as for every other view. psd-pack.py makes the three files from a .psd. compose() needs printJob() first for these views.
+// A patch runs file -> photo; compose needs photo -> file, so each mesh is drawn once onto a coarse grid (patchTable) and
+// looked up from it.
+// One repeat on a panel's file, px: Scl is Photoshop's percent of the pattern's own px, every pattern taken as 1000 px wide.
+function patWdth(L){ return L.layers.find(l=>l.PtFl).PtFl.Scl/100*1000; }
+// Photoshop layer -> what the table needs: the mesh after Free Transform, in units of the canvas width, and the patch cuts
+// as fractions of the file. As Photoshop does it (checked 2026-12-20 on the layers of Mockup master Twirl Dress.psd, MK3:
+// outline 99.7% the same): the box around the mesh points -> the four nonAffineTransform corners, a perspective map applied
+// to the control points, and the Bezier patches are worked out after it. A Split Warp sits in quiltWarp (warp is then warpNone).
+function psLayer(L, cw){
+  const q=L.quiltWarp, w=q&&q.warpStyle!=='warpNone' ? q : L.warp, B=w.bounds, nc=w.deformNumCols||4, nr=w.deformNumRows||4, GC=(nc-1)/3, GR=(nr-1)/3;
+  const flat=n=>Array.from({length:16},(_,i)=>n ? B.Top+(B.Btom-B.Top)*(i>>2)/3 : B.Left+(B.Rght-B.Left)*(i&3)/3);   // warpNone: 4 x 4 points spread evenly
+  const e=w.customEnvelopeWarp||{ meshPoints:{ Hrzn:flat(0), Vrtc:flat(1) } }, mx=e.meshPoints.Hrzn, my=e.meshPoints.Vrtc;
+  const l=Math.min(...mx), r=Math.max(...mx), t=Math.min(...my), b=Math.max(...my), T=L.nonAffineTransform||L.Trnf, src=[[l,t],[r,t],[r,b],[l,b]];
+  const h=homography(src,[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]), X=[], Y=[];
+  for(let i=0;i<mx.length;i++){ const d=h[6]*mx[i]+h[7]*my[i]+1; X.push((h[0]*mx[i]+h[1]*my[i]+h[2])/d/cw); Y.push((h[3]*mx[i]+h[4]*my[i]+h[5])/d/cw); }
+  const even=n=>Array.from({length:n+1},(_,i)=>i/n);
+  const sx=e.quiltSliceX ? e.quiltSliceX.quiltSliceX.map(v=>(v-B.Left)/(B.Rght-B.Left)) : even(GC), sy=e.quiltSliceY ? e.quiltSliceY.quiltSliceY.map(v=>(v-B.Top)/(B.Btom-B.Top)) : even(GR);
+  return { GC, GR, X, Y, sx, sy, uw:L.Sz.Wdth/cw, vh:L.Sz.Hght/cw };
+}
+// Bezier weights + the cut of s (0..1 over the patches) into a place on the file (0..1 of its width)
+const bez=(t,o)=>{ const a=1-t; o[0]=a*a*a; o[1]=3*t*a*a; o[2]=3*t*t*a; o[3]=t*t*t; };
+const cutAt=(c,s,n)=>{ let q=Math.floor(s*n); if(q<0) q=0; else if(q>n-1) q=n-1; return c[q]+(s*n-q)*(c[q+1]-c[q]); };
+// position on the photo, in units of the photo width, of s, t (0..1 over the whole mesh; outside 0..1 the edge patch runs on)
+function meshEval(M){ const { GC, GR, X, Y }=M, nc=3*GC+1, bs=new Float64Array(4), bt=new Float64Array(4), E=[0,0];
+  return (s,t)=>{ let qs=Math.floor(s*GC), qt=Math.floor(t*GR); if(qs<0) qs=0; else if(qs>GC-1) qs=GC-1; if(qt<0) qt=0; else if(qt>GR-1) qt=GR-1;
+    bez(s*GC-qs,bs); bez(t*GR-qt,bt); let x=0, y=0;
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const q=(3*qt+i)*nc+3*qs+j, w=bt[i]*bs[j]; x+=w*X[q]; y+=w*Y[q]; }
+    E[0]=x; E[1]=y; return E; }; }
+// the perspective map that takes four points to four points: [a,b,c,d,e,f,g,h] with x' = (a x + b y + c) / (g x + h y + 1)
+function homography(src, dst){ const A=[];
+  for(let i=0;i<4;i++){ const [x,y]=src[i], [X,Y]=dst[i]; A.push([x,y,1,0,0,0,-X*x,-X*y,X],[0,0,0,x,y,1,-Y*x,-Y*y,Y]); }
+  for(let c=0;c<8;c++){ let p=c; for(let i=c+1;i<8;i++) if(Math.abs(A[i][c])>Math.abs(A[p][c])) p=i; [A[c],A[p]]=[A[p],A[c]];
+    for(let i=0;i<8;i++) if(i!==c){ const f=A[i][c]/A[c][c]; for(let j=c;j<9;j++) A[i][j]-=f*A[c][j]; } }
+  return A.map((q,i)=>q[8]/q[i]); }
+// the placed layer of a print position on the body panel's file (else the one named `default`)
+// set.body (optional) = the body print's own smart object, when it does not lie on the photo as the body's pattern does
+const bodyLayer=P=>P.body||P.panels[MAIN_PANEL];
+const printLayer=(P,pos)=>{ const L=bodyLayer(P), ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
+// What compose gets for a view with a number set: { G, o } = the garment and the options, set so that the engine draws
+// what the layers say and applies no placing rule of its own. pos = the print position for Body + rest (o.body), else unused.
+// spec.scale = the Motif-size slider (spec.r = the width of one repeat over the photo width, given outright). Returns r for compose. o.rest.pat = the second pattern.
+// - Pattern Fill phase (not for a set with start 'map'): the engine adds its own tile offset per panel, worked out from the panel's extents (G.ext). The
+//   extents handed over here are made up so that this offset comes out as the phase written in the set (a panel of
+//   zero size at phase + OFFX x tile), and the engine's centring on the body is switched off.
+// - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (localXY below: the four
+//   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn, and the made-up
+//   centroid is the centre of that square. No layer for the body: no body print (body.none).
+// Where the repeat starts on each panel, for panels whose Pattern Fill has no phase (mockups made from a PSD: every panel lies
+// on the same print file, so the two sides of a seam could show the same motif). seamPairs reads, along every seam of the map,
+// the place on the file on both sides; autoPhase then moves the repeat panel by panel (the first one stays) to where the two
+// sides are furthest apart on the repeat, at the closest point of its seams. Size, direction and curve are not touched.
+function seamPairs(G){
+  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), S={};
+  const at=(x,y)=>{ const k=ids[(y-y0)*EW+x-x0]; return k>8?0:k; };
+  for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5) for(const [dx,dy] of [[D,0],[0,D]]){
+    const p=at(x,y), q=at(x+dx,y+dy); if(!p||!q||p===q||!G.uv[p]||!G.uv[q]) continue;
+    const a=Math.min(p,q), b=Math.max(p,q), mx=x+dx/2, my=y+dy/2; localXY(G,a,mx,my); const ax=LX, ay=LY; localXY(G,b,mx,my);
+    (S[a+'-'+b]||(S[a+'-'+b]=[])).push([ax-LX, ay-LY]); }
+  return Object.entries(S).map(([k,l])=>{ const [a,b]=k.split('-').map(Number), n=Math.ceil(l.length/200); return { a, b, d:l.filter((_,i)=>i%n===0) }; });
+}
+function autoPhase(G, P, PW, PH){
+  const free=Object.keys(P.panels).map(Number).filter(k=>!P.panels[k].layers.find(l=>l.PtFl).PtFl.phase), ph={}; if(!free.length) return ph;
+  const seams=(G.seams||(G.seams=seamPairs(G))).filter(s=>free.includes(s.a)&&free.includes(s.b)), N=40;
+  const gap=(v,T)=>{ v-=Math.floor(v/T)*T; return v<T-v?v:T-v; };
+  ph[free[0]]=[0,0];
+  for(let pass=0;pass<2;pass++) for(const k of free.slice(1)){   // second pass: each panel again, now against all of its neighbours
+    const near=seams.filter(s=>(s.a===k&&ph[s.b])||(s.b===k&&ph[s.a])); let best=-1, at=ph[k]||[0,0];
+    for(let i=0;i<N&&near.length;i++) for(let j=0;j<N;j++){ const u=i*PW/N, v=j*PH/N; let m=Infinity;
+      for(const s of near){ const o=ph[s.a===k?s.b:s.a], g=s.a===k?1:-1, su=g*(u-o[0]), sv=g*(v-o[1]);
+        for(const [a,b] of s.d){ const e=gap(a-su,PW), f=gap(b-sv,PH), r=e*e+f*f; if(r<m){ m=r; if(m<=best) break; } }
+        if(m<=best) break; }
+      if(m>best){ best=m; at=[u,v]; } }
+    ph[k]=at; }
+  return ph;
+}
+// one repeat over the photo width at Motif size 1: what a view with a set carries as r. (panels[1], not
+// MAIN_PANEL: the page's GARMENT DATA calls this before the constants below it exist.)
+function printR(P){ return patWdth(P.panels[1]||Object.values(P.panels)[0])/P.canvas[0]; }
+function printJob(G, spec, pat, o, pos){
+  const P=G.print; if(!P) return { G, o, r:spec.r }; o=o||{};
+  const r=spec.r||G.r*(spec.scale||1);
+  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=patWdth(P.panels[k]||Object.values(P.panels)[0]);
+  const PW=Math.max(2,Math.round(r*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), e=G.ext;
+  const ext={ x0:e.x0.slice(), x1:e.x1.slice(), y0:e.y0.slice(), y1:e.y1.slice(), sx:e.sx.slice(), sy:e.sy.slice(), n:e.n.slice() };
+  const map=P.start==='map', auto=map?{}:autoPhase(G,P,PW,PH);   // px of the tile, for the panels without a phase of their own
+  if(!map) for(const i in P.panels){ const L=P.panels[i], at=auto[i], s=at?1:ref/patWdth(L)*W/cw, ph=at?{ Hrzn:at[0], Vrtc:at[1] }:L.layers.find(l=>l.PtFl).PtFl.phase;
+    ext.x0[i]=ext.x1[i]=ph.Hrzn*s+OFFX[i]*PW; ext.y0[i]=ext.y1[i]=ph.Vrtc*s+OFFY[i]*PH; }
+  const out={ ...G, ext };
+  if(!o.body) return { G:out, o:{ ...o, center:map }, r };
+  const A=printLayer(P,pos);
+  if(!A||!(e.n[k]>0)) return { G:out, o:{ ...o, center:map, body:{ ...o.body, none:true } }, r };
+  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.bfm;
+  ext.n[k]=1; ext.sx[k]=S/2; ext.sy[k]=S/2;
+  out.bodyH={ h:homography([[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]],[[0,0],[1,0],[1,1],[0,1]]), S, q:cw/W/G.bfm };
+  if(P.body){ out.uv=G.uv.slice(); out.uv[k]=G.buv; }
+  return { G:out, o:{ ...o, center:false, body:{ ...o.body, br:side/ref, r:P.body?G.r*G.bfm/G.fm:G.r } }, r };
+}
+// The table of one panel: for the nodes of a grid of step 4 px over the photo, the place on the file. The mesh is sampled
+// evenly in s, t and each cell drawn as two triangles onto the grid (file -> photo is the direction the mesh runs, so
+// nothing is solved). A margin around the mesh is drawn first, from the edge patches running on, then the mesh over it;
+// nodes still empty take their nearest filled neighbour. f scales the file's px to the engine's tile (see analyzeGarment).
+function patchTable(L, cw, W, H, f){
+  const asp=H/W, M=psLayer(L,cw), { GC, GR, sx, sy, uw, vh }=M, ev=meshEval(M);
+  const C=12*Math.max(GC,GR); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0;i<=C;i++) for(let j=0;j<=C;j++){ const E=ev(j/C,i/C); if(E[0]<x0)x0=E[0]; if(E[0]>x1)x1=E[0]; if(E[1]<y0)y0=E[1]; if(E[1]>y1)y1=E[1]; }
+  x0=Math.max(0,x0); y0=Math.max(0,y0); x1=Math.min(1,x1); y1=Math.min(asp,y1);
+  const step=4/W, nx=Math.max(2,Math.ceil((x1-x0)/step)+1), ny=Math.max(2,Math.ceil((y1-y0)/step)+1), U=new Float32Array(nx*ny), Vv=new Float32Array(nx*ny), done=new Uint8Array(nx*ny);
+  const MG=0.1, NS=Math.min(900,Math.ceil(1.2*(1+2*MG)*Math.max(nx,ny))), n1=NS+1;
+  const px=new Float32Array(n1*n1), py=new Float32Array(n1*n1), pu=new Float32Array(n1*n1), pv=new Float32Array(n1*n1);
+  const axis=(n,cuts,size)=>{ const at=new Int32Array(n1), w=new Float64Array(4*n1), place=new Float64Array(n1), b=[0,0,0,0];
+    for(let i=0;i<=NS;i++){ const s=-MG+i*(1+2*MG)/NS; let q=Math.floor(s*n); if(q<0) q=0; else if(q>n-1) q=n-1; bez(s*n-q,b); at[i]=3*q; w.set(b,4*i); place[i]=cutAt(cuts,s,n)*size*f; }
+    return { at, w, place }; };
+  const S=axis(GC,sx,uw), R=axis(GR,sy,vh), nc=3*GC+1, MX=Float64Array.from(M.X), MY=Float64Array.from(M.Y);
+  for(let j=0,q=0;j<=NS;j++) for(let i=0;i<=NS;i++,q++){ let X=0, Y=0;
+    for(let a=0;a<4;a++){ const wr=R.w[4*j+a], o=(R.at[j]+a)*nc+S.at[i]; for(let b=0;b<4;b++){ const w=wr*S.w[4*i+b]; X+=w*MX[o+b]; Y+=w*MY[o+b]; } }
+    px[q]=(X-x0)/step; py[q]=(Y-y0)/step; pu[q]=S.place[i]; pv[q]=R.place[j]; }
+  const tri=(a,b,c)=>{ const ax=px[a], ay=py[a], bx=px[b], by=py[b], cx=px[c], cy=py[c];
+    const i0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))), i1=Math.min(nx-1,Math.floor(Math.max(ax,bx,cx))), j0=Math.max(0,Math.ceil(Math.min(ay,by,cy))), j1=Math.min(ny-1,Math.floor(Math.max(ay,by,cy)));
+    if(i0>i1||j0>j1) return; const d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay); if(Math.abs(d)<1e-12) return;
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const w1=((i-ax)*(cy-ay)-(cx-ax)*(j-ay))/d, w2=((bx-ax)*(j-ay)-(i-ax)*(by-ay))/d, w0=1-w1-w2;
+      if(w0<-1e-4||w1<-1e-4||w2<-1e-4) continue; const q=j*nx+i; U[q]=w0*pu[a]+w1*pu[b]+w2*pu[c]; Vv[q]=w0*pv[a]+w1*pv[b]+w2*pv[c]; done[q]=1; } };
+  const lo=MG/(1+2*MG)*NS, hi=(1+MG)/(1+2*MG)*NS;
+  for(let pass=0;pass<2;pass++) for(let j=0;j<NS;j++) for(let i=0;i<NS;i++){
+    const inside=i+0.5>lo&&i+0.5<hi&&j+0.5>lo&&j+0.5<hi; if(inside!==(pass===1)) continue;
+    const a=j*n1+i; tri(a,a+1,a+n1); tri(a+1,a+n1+1,a+n1); }
+  const Q=new Int32Array(nx*ny); let qh=0, qt=0; for(let q=0;q<nx*ny;q++) if(done[q]) Q[qt++]=q;
+  const fill=(q,p)=>{ U[p]=U[q]; Vv[p]=Vv[q]; done[p]=1; Q[qt++]=p; };
+  while(qh<qt){ const q=Q[qh++], i=q%nx, j=(q-i)/nx;
+    if(i<nx-1&&!done[q+1]) fill(q,q+1); if(i>0&&!done[q-1]) fill(q,q-1); if(j<ny-1&&!done[q+nx]) fill(q,q+nx); if(j>0&&!done[q-nx]) fill(q,q-nx); }
+  return { gx:x0, gy:y0, nx, ny, is:1/step, U, V:Vv };
+}
+// pixel (x,y) at the engine's working size W -> LX, LY: bilinear between the four grid nodes around it
+function uvXY(T,W,x,y){
+  let fx=(x/W-T.gx)*T.is, fy=(y/W-T.gy)*T.is; const nx=T.nx;
+  if(fx<0) fx=0; else if(fx>nx-1) fx=nx-1; if(fy<0) fy=0; else if(fy>T.ny-1) fy=T.ny-1;
+  const i=Math.min(nx-2,fx|0), j=Math.min(T.ny-2,fy|0), ax=fx-i, ay=fy-j, q=j*nx+i, U=T.U, Vv=T.V;
+  LX=((U[q]*(1-ax)+U[q+1]*ax)*(1-ay)+(U[q+nx]*(1-ax)+U[q+nx+1]*ax)*ay)*W;
+  LY=((Vv[q]*(1-ax)+Vv[q+1]*ax)*(1-ay)+(Vv[q+nx]*(1-ax)+Vv[q+nx+1]*ax)*ay)*W;
+}
+// localXY of a panel with a table (G.uv)
+function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
+  const b=G.bodyH;   // Body + rest: the body panel in the frame of the placed layer's box (printJob)
+  if(b&&k===MAIN_PANEL){ const h=b.h, fx=LX*b.q, fy=LY*b.q, d=h[6]*fx+h[7]*fy+1; LX=(h[0]*fx+h[1]*fy+h[2])/d*b.S; LY=(h[3]*fx+h[4]*fy+h[5])/d*b.S; } }
+// The garment of a view: the map analysed, plus the tables of its set. The tables hang on the analysed garment, so they
+// leave the memory with it.
+const printGarments=new WeakMap();
+// spec.json = the address of the set (a view of its own: spec.files = what lies on each print file, PRINT_SIZES of the product);
+// spec.print = the set given directly, layers included.
+const printSets=new Map();
+// A layer of the set with `layers:[{ SoLd:{ Trnf } }]` = the product's print file lies as a smart object inside this photo's own
+// file: Trnf = its four corners there (moved, scaled, turned; print-area-tuner.html). The repeat takes the scale only.
+function nested(layers, L){ const T=L.layers[0].SoLd.Trnf, w=L.Sz.Wdth, v=L.Sz.Hght, h=homography([[0,0],[w,0],[w,v],[0,v]],[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]);
+  const on=(x,y)=>{ const d=h[6]*x+h[7]*y+1; return [(h[0]*x+h[1]*y+h[2])/d,(h[3]*x+h[4]*y+h[5])/d]; }, z=Math.hypot(T[2]-T[0],T[3]-T[1])/w;
+  return layers.map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:l.PtFl.Scl*z } }:{ ...l, SoLd:{ ...l.SoLd, Trnf:[0,2,4,6].flatMap(i=>on(l.SoLd.Trnf[i],l.SoLd.Trnf[i+1])) } }); }
+function withLayers(set, files){ const P={ ...set, panels:{} };
+  const on=L=>{ const layers=files&&files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" for this product (PRINT_SIZES)'); return { ...L, layers:L.layers?nested(layers,L):layers }; };
+  for(const k in set.panels) P.panels[k]=on(set.panels[k]);
+  if(set.body) P.body=on(set.body);
+  return P; }
+function loadSet(url, files){ const c=printSets.get(url); if(c&&c.files===files) return c.p;
+  const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(s=>withLayers(s,files));
+  printSets.set(url,{ files, p }); p.catch(()=>printSets.delete(url)); return p; }
+// set.start 'map' = a set worked out from an older map (map-to-json-*): the repeat starts as on every map view (compose: the body
+// panel centred, the others a fixed offset from the middle of the file) instead of autoPhase, and G.r is the size the file has on
+// the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
+async function analyzeGarment(spec,model){
+  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json,spec.files):spec.print]); if(!P) return G0;
+  let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
+  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=patWdth(M), map=P.start==='map', r=map?ref*fileScale(M,cw)/cw:ref/cw, fm=r*cw/ref;
+    // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile
+    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/patWdth(L), T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
+      if(map&&+k!==MAIN_PANEL){ const du=L.Sz.Wdth/2/cw*f, dv=L.Sz.Hght/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
+    const B=P.body, bfm=B&&map?fm*fileScale(B,cw)/fileScale(M,cw):fm, buv=B?patchTable(B, cw, G0.w, G0.h, bfm):uv[MAIN_PANEL];   // the body print: its table and its size on the photo
+    const G={ ...G0, uv, buv, bfm, print:P, r, fm, mapQuads:null, fans:null, axes:[] }; G.ext=panelExtents(G); m.set(P,G); }
+  return m.get(P);
+}
+// photo px (of the set's canvas) per file px, down the middle of a panel's mesh
+function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
+  for(let i=1;i<40;i++){ const t=i/40, [ax,ay]=ev(.5,t-.005).slice(), [bx,by]=ev(.5,t+.005); s.push(Math.hypot(bx-ax,by-ay)*cw/(Math.abs(cutAt(M.sy,t+.005,M.GR)-cutAt(M.sy,t-.005,M.GR))*L.Sz.Hght)); }
+  return s.sort((a,b)=>a-b)[s.length>>1]; }
 // ===== END SHARED BLOCK =====
 
     /* ---------------- form ---------------- */

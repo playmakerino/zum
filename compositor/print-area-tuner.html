@@ -114,6 +114,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 .file input{ display:none; }
 .kind{ display:flex; gap:16px; font-size:13px; }
 .kind label{ display:flex; gap:6px; align-items:center; cursor:pointer; }
+.v.own::before{ content:''; position:absolute; top:6px; left:6px; width:8px; height:8px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px var(--acc); z-index:1; }
 .kind input{ accent-color:var(--acc); margin:0; }
 
 /* right pane */
@@ -158,6 +159,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
       <div class="h">Add a photo</div>
       <label class="file"><b>Mock</b><span id="upMockName">Choose image</span><input type="file" id="upMock" accept="image/*"></label>
       <label class="file"><b>Map</b><span id="upMapName">Choose PNG</span><input type="file" id="upMap" accept="image/png"></label>
+      <label class="file"><b>JSON</b><span id="upSetName">Choose JSON</span><input type="file" id="upSet" accept=".json,application/json"></label>
       <div class="kind" id="upKind"><label><input type="radio" name="upKind" value="model" checked> On-model</label><label><input type="radio" name="upKind" value="flat"> Flatlay</label></div>
     </section>
     <section class="sec grow">
@@ -183,30 +185,29 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
       <select id="position"></select>
     </section>
     <section class="sec" id="rGrp">
-      <div class="h">Ratio (r) <span class="sub" id="r0"></span></div>
-      <div class="row"><input type="range" id="rRange" min="0" max="1" step="0.001"><input type="number" id="r" step="0.01" class="num"></div>
+      <div class="h">Pattern size <span class="sub" id="r0"></span></div>
+      <div class="row"><input type="range" id="rRange" min="0" max="1" step="0.001"><input type="number" id="r" step="1" class="num"></div>
     </section>
     <section class="sec" id="bcGrp">
-      <div class="h">Body center (bc) <span class="sub" id="bc0"></span></div>
+      <div class="h">Body print position <span class="sub" id="bc0"></span></div>
       <div class="bcrow">
         <div class="pad">
           <span></span><button id="bcU" aria-label="Up">↑</button><span></span>
           <button id="bcL" aria-label="Left">←</button><span></span><button id="bcR" aria-label="Right">→</button>
           <span></span><button id="bcD" aria-label="Down">↓</button><span></span>
         </div>
-        <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.005"></label><label><span>y</span><input type="number" id="by" step="0.005"></label></div>
+        <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01"></label><label><span>y</span><input type="number" id="by" step="0.01"></label></div>
       </div>
-      <div class="row" id="bcBtns"><button id="bcAuto">Auto centre</button><button id="bcNone">No body print</button></div>
-    </section>
-    <section class="sec" id="brGrp">
-      <div class="h">Body ratio (br) <span class="sub" id="br0"></span></div>
-      <input type="number" id="br" step="0.01">
-      <div class="sub" id="brWhy"></div>
+      <div class="h">Body print size <span class="sub" id="br0"></span></div>
+      <input type="number" id="br" step="1" min="1">
+      <div class="h">Rotation, degrees <span class="sub" id="rot0"></span></div>
+      <input type="number" id="rot" step="0.5">
     </section>
     </div>
+    <button id="own0">Match the product</button>
     <div class="acts">
-      <button class="pri" id="copy">Copy</button><button id="reset" title="Put r, bc and br of this photo back">Undo</button>
-      <button class="pri" id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back">Undo all</button>
+      <button class="pri" id="copy">Copy</button><button id="reset" title="Put this photo back to its json">Undo</button>
+      <button class="pri" id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back to its json">Undo all</button>
     </div>
     <div class="cap">Preview patterns</div>
     <div class="box">
@@ -219,7 +220,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
           <div class="drop" id="patDrop-placement" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
           <input type="file" id="patFile-placement" accept="image/*" hidden></div>
       </div>
-      <div class="h" style="margin-top:4px">Body print size <span class="val" id="fracV">1</span></div>
+      <div class="h" style="margin-top:4px">Preview print size <span class="val" id="fracV">1</span></div>
       <div id="fracRow"><input type="range" id="frac" min="0.3" max="1" step="0.05" value="1"></div>
     </section>
     </div>
@@ -258,52 +259,48 @@ function main(){
   const GOF=new Map(); for(const g of Object.keys(GARMENTS)) for(const v of [...GARMENTS[g].flats, ...GARMENTS[g].models]) GOF.set(v,g);
   const hasBody=()=>!window.__NO_PLACEMENT.includes(garment);
   const modes=()=>!allMode&&hasBody()?['allover','placement']:['allover'];   // canvas rows, top to bottom
-  // edits = current values that differ from the ones in pattern-mockup.html. Kept in this browser (localStorage) so a reload
-  // or a closed tab loses nothing; never written to the file (results leave through Copy). On load an edit is dropped when
-  // its photo is gone or the file already holds the same values (it was pasted in).
-  const ED_LS='printAreaTuner.edits';
-  let edits={};
-  { let saved={}; try{ saved=JSON.parse(localStorage.getItem(ED_LS)||'{}')||{}; }catch(e){}
-    const byKey=new Map(); for(const [v,g] of GOF) byKey.set(g+'/'+flatName(v),v);
-    for(const [k,e] of Object.entries(saved)){ const v=byKey.get(k); if(!v||!e||!(e.r>0)) continue;
-      if(e.r===v.r&&JSON.stringify(e.bc||null)===JSON.stringify(v.bc||null)&&(e.br||null)===(v.br||null)) continue;
-      edits[k]={ r:e.r, bc:e.bc||null, br:e.br||null }; } }
-  const saveEdits=()=>{ try{ localStorage.setItem(ED_LS,JSON.stringify(edits)); }catch(e){} };
+  // The sizes of a product (one repeat, the box of the body print) are set in PRINT_SIZES in pattern-mockup.html, for all of its
+  // photos. Here one photo at a time is moved away from them.
+  let pos='default';
+  const sizeOf=g=>{ const p=PRINT_SIZES[g]; return { Scl:p.Scl, box:p.box||1, at:{ ...AT, ...p.at } }; };
+  // own = { z: pattern size, x, y: body print moved (share of BODY_BOX),
+  // s: its size, a: turned, degrees }, how far one photo departs from its product. It is kept in the photo's json as Photoshop would have it: the
+  // product's print file nested in the photo's file (engine: nested), the body print as a layer of its own (body). The warp is untouched.
+  // photoEd = not in the json yet (localStorage). Copy gives the line that apply-photo-numbers.js writes into the json; an edit is dropped once the json holds it.
+  const PH_LS='printAreaTuner.photos', OWN0={ z:1, x:0, y:0, s:1, a:0 };
+  let photoEd={}; try{ photoEd=JSON.parse(localStorage.getItem(PH_LS)||'{}')||{}; }catch(e){}
+  const savePhotos=()=>{ try{ localStorage.setItem(PH_LS,JSON.stringify(photoEd)); }catch(e){} };
+  const sameOwn=(p,q)=>Object.keys(OWN0).every(k=>Math.abs(p[k]-q[k])<1e-4);
+  const RAW=new Map(), rawKey=v=>v.json||v.vid;   // the json as it is in the file
+  async function rawOf(v){ const k=rawKey(v); if(!RAW.has(k)) RAW.set(k,v.set||await fetch(v.json,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+v.json); return r.json(); }));
+    if(photoEd[k]&&sameOwn(photoEd[k],savedOwn(v))){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
+  const cornersOf=(o,c,L)=>{ const r=o.a*Math.PI/180, C=Math.cos(r)*o.s, D=Math.sin(r)*o.s, w=L.Sz.Wdth, h=L.Sz.Hght;   // scaled and turned about c, then moved
+    return [[0,0],[w,0],[w,h],[0,h]].flatMap(([x,y])=>[c[0]+C*(x-c[0])-D*(y-c[1])+o.x*BODY_BOX, c[1]+D*(x-c[0])+C*(y-c[1])+o.y*BODY_BOX].map(n=>fmt(n,3))); };
+  function ownOf(set){ const P=set&&Object.values(set.panels)[0], n=l=>l&&l.layers&&l.layers[0].SoLd.Trnf, A=n(P), T=set&&n(set.body), o={ ...OWN0 };
+    if(A) o.z=fmt(Math.hypot(A[2]-A[0],A[3]-A[1])/P.Sz.Wdth,5);
+    if(T){ const w=set.body.Sz.Wdth, h=set.body.Sz.Hght, ux=(T[2]-T[0])/w, uy=(T[3]-T[1])/w, vx=(T[6]-T[0])/h, vy=(T[7]-T[1])/h;
+      o.s=fmt(Math.hypot(ux,uy),5); o.a=fmt(Math.atan2(uy,ux)*180/Math.PI,2);
+      o.x=fmt((T[0]+ux*CHEST[0]+vx*CHEST[1]-CHEST[0])/BODY_BOX,3); o.y=fmt((T[1]+uy*CHEST[0]+vy*CHEST[1]-CHEST[1])/BODY_BOX,3); }
+    return o; }
+  const savedOwn=v=>ownOf(RAW.get(rawKey(v))), own=v=>photoEd[rawKey(v)]||savedOwn(v);
+  function applyOwn(set,o){ const bare=L=>{ const { layers, ...r }=L; return r; }, R={ ...set, panels:{} }, M=set.panels[MAIN_PANEL], moved=!sameOwn({ ...o, z:1 },OWN0);
+    for(const k in set.panels){ const L=bare(set.panels[k]); R.panels[k]=o.z===1?L:{ ...L, layers:[{ SoLd:{ Trnf:cornersOf({ ...OWN0, s:o.z },[L.Sz.Wdth/2,L.Sz.Hght/2],L) } }] }; }
+    if(M&&/^Front\b/.test(M.file)){ const L=bare(set.body||M), extra=set.body&&JSON.stringify(L)!==JSON.stringify(bare(M));   // extra: a body layer that lies on its own mesh stays
+      delete R.body; if(extra||moved||o.z!==1) R.body=moved?{ ...L, layers:[{ SoLd:{ Trnf:cornersOf(o,CHEST,L) } }] }:L; }
+    return R; }
   const uploaded={};             // garment -> [{v,flat}] added in this tab
   const vid=v=>v.vid||flatName(v);
-  const keyOf=v=>(GOF.get(v)||garment)+'/'+vid(v);
+  const gOf=v=>GOF.get(v)||v.garment;
   const allViews=g=>[...GARMENTS[g].flats.map(v=>({v,flat:true})), ...GARMENTS[g].models.map(v=>({v,flat:false})), ...(uploaded[g]||[])];
-  const base=v=>{ const e=edits[keyOf(v)]; return e?{ ...e }:{ r:v.r, bc:v.bc||null, br:v.br||null }; };   // the photo's own numbers (the Default position)
-  // Print position (POSITIONS in pattern-mockup.html): a named set of per-photo bc / br for the body print. Under a position
-  // other than default, bc / br shown and edited here belong to that position (posEdits, kept in this browser like edits);
-  // r stays the photo's one r. A photo the position has no numbers for shows its own.
-  const POS_LS='printAreaTuner.posEdits';
-  let pos='default', posEdits={};
-  const posOn=v=>pos!=='default'&&!v.vid;
-  // what position p gives a photo before any edit made here: the file's entry over the photo's own numbers
-  const posFileOf=(p,v)=>{ const b=base(v), o=POSITIONS[p].views&&POSITIONS[p].views[flatName(v)]; return { bc:o&&'bc' in o?o.bc:b.bc, br:o&&o.br?o.br:b.br }; };
-  const sameNum=(a,b)=>JSON.stringify(a.bc||null)===JSON.stringify(b.bc||null)&&(a.br||null)===(b.br||null);
-  const posEd=v=>posOn(v)&&posEdits[pos]&&posEdits[pos][keyOf(v)]||null;
-  const cur=v=>{ const b=base(v); return posOn(v)?{ r:b.r, ...(posEd(v)||posFileOf(pos,v)) }:b; };
-  { let saved={}; try{ saved=JSON.parse(localStorage.getItem(POS_LS)||'{}')||{}; }catch(e){}
-    const byKey=new Map(); for(const [v,g] of GOF) byKey.set(g+'/'+flatName(v),v);
-    for(const [p,m] of Object.entries(saved)){ if(p==='default'||!POSITIONS[p]||!m) continue;
-      for(const [k,e] of Object.entries(m)){ const v=byKey.get(k); if(!v||!e) continue;
-        const n={ bc:e.bc||null, br:e.br||null }; if(sameNum(n,posFileOf(p,v))) continue;   // already pasted into the file
-        (posEdits[p]=posEdits[p]||{})[k]=n; } } }
-  const savePos=()=>{ try{ localStorage.setItem(POS_LS,JSON.stringify(posEdits)); }catch(e){} };
-  const posCount=()=>Object.values(posEdits).reduce((s,m)=>s+Object.keys(m).length,0);
   const isFlat=v=>v.vid?!!v.isFlat:allViews(GOF.get(v)||garment).some(o=>o.v===v&&o.flat);
-  const refFlat=()=>{ const g=GARMENTS[garment]; return g.flats[g.bodyRef||0]; };   // left column: the garment's reference flatlay (bodyRef, the one br comes from)
-  const refView=()=>{ const g=GARMENTS[garment]; return g.flats[g.bodyRef||0]; };   // br reference (Body + rest)
+  const refFlat=()=>{ const g=GARMENTS[garment]; return g.flats[g.bodyRef||0]; };   // left column: the garment's reference flatlay
   const refOf=g=>GARMENTS[g].flats[GARMENTS[g].bodyRef||0];
-  const allRefs=()=>Object.keys(GARMENTS).map(refOf);
+  const allRefs=()=>Object.keys(GARMENTS).map(refOf).filter(Boolean);   // a product without a flatlay (compression socks) has none
   const allItems=()=>[...allRefs(), ...(uploaded.__all||[]).map(o=>o.v)];   // the All overview: references + photos added there
 
   const userPat={ allover:null, placement:null };   // patterns the user dropped, one per row (replace the defaults)
-  let BR=0;
-  // per view: { a: assets, G: analysed garment, img:{mode:render}, key:{mode:state key}, pv:{mode:preview canvas} }
-  const S=new Map(); const st=v=>{ if(!S.has(v)) S.set(v,{ img:{}, key:{}, pv:{} }); return S.get(v); };
+  // per view: { a: assets, G: analysed garment (+ gk: the sizes it was made with), img:{mode:render}, key:{mode:state key} }
+  const S=new Map(); const st=v=>{ if(!S.has(v)) S.set(v,{ img:{}, key:{} }); return S.get(v); };
   const assetCache=new Map();
 
   // default patterns: all-over = 16 x 16 checks per repeat, so the checks across the chest can be counted on both photos;
@@ -328,19 +325,18 @@ function main(){
   { const o=document.createElement('option'); o.value='__all'; o.textContent='All (reference flatlays)'; $('garment').appendChild(o); }
   for(const g of Object.keys(GARMENTS)){ const o=document.createElement('option'); o.value=g; o.textContent=g+(TYPE_CODE[g]?' ('+TYPE_CODE[g]+')':''); $('garment').appendChild(o); }
   $('garment').value=allMode?'__all':garment;
-  $('garment').onchange=()=>{ const g=$('garment').value; BR=0; allMode=g==='__all';
-    if(allMode) selectView(refOf(garment)); else { garment=g; selectView(allViews(garment)[0].v); } };
+  $('garment').onchange=()=>{ const g=$('garment').value; allMode=g==='__all';
+    if(allMode) selectView(refOf(garment)||allRefs()[0]); else { garment=g; selectView(allViews(garment)[0].v); } };
 
   function paintViews(){
     const box=$('views'); box.innerHTML='';
     for(const {v,flat} of allMode?allItems().map(v=>({v,flat:isFlat(v)})):allViews(garment)){
-      const d=document.createElement('div'); d.className='v'+(v===view?' on':'')+(edits[keyOf(v)]||posEd(v)?' edited':'');
+      const d=document.createElement('div'); d.className='v'+(v===view?' on':'')+(photoEd[rawKey(v)]?' edited':'')+(sameOwn(own(v),OWN0)?'':' own');
       const im=document.createElement('img'); im.loading='lazy'; im.src=v.thumb||(v.mock+(v.mock.includes('?')?'&':'?')+'width=200'); d.appendChild(im);
       const t=document.createElement('div'); t.className='tag'; t.textContent=(allMode?(GOF.get(v)||'new · '+vid(v).replace(/^new-/,'')):(flat?'F · ':'')+(MOC[vid(v)]||vid(v))).replace(/([a-z])([A-Z])/g,'$1\u200b$2'); d.appendChild(t);   // zero-width space: a long camelCase name wraps at its word joint (men|Pajama)
       d.title=vid(v); d.onclick=()=>selectView(v); box.appendChild(d);
     }
-    // Copy all carries the number of changed photos (every product + uploads)
-    const n=Object.keys(edits).length+posCount()+Object.values(uploaded).reduce((s,l)=>s+l.length,0);
+    const n=Object.keys(photoEd).length;
     $('copyAll').textContent='Copy all ('+n+')'; $('copyAll').title=n+' edited photo'+(n!==1?'s':'');
   }
 
@@ -348,7 +344,8 @@ function main(){
   async function prep(v){
     const s=st(v);
     if(!s.a) s.a=await loadAssets(v);
-    if(!s.G) s.G=await analyzeGarment(v, !isFlat(v));
+    const set=await rawOf(v), g=gOf(v), gk=JSON.stringify([sizeOf(g),own(v)]);
+    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(applyOwn(set,own(v)),printFiles(sizeOf(g))) }, !isFlat(v)); s.gk=gk; }
     keep(v);
     return s;
   }
@@ -357,7 +354,7 @@ function main(){
   const LIVE=[];
   function keep(v){
     const i=LIVE.indexOf(v); if(i>=0) LIVE.splice(i,1); LIVE.push(v);
-    const max=Math.max(10, (allMode?allItems().length:0)+3), keepers=new Set([view, refFlat(), refView()]);
+    const max=Math.max(10, (allMode?allItems().length:0)+3), keepers=new Set([view, refFlat()]);
     for(let j=0; LIVE.length>max && j<LIVE.length; ){ const o=LIVE[j];
       if(keepers.has(o)){ j++; continue; }
       LIVE.splice(j,1); const s=st(o); s.G=null; s.img={}; s.key={}; }
@@ -372,81 +369,39 @@ function main(){
       if(view!==v) return; draw(); busy('Rendering…');
       await Promise.all([prep(v), ref?prep(ref):null]);
       if(view!==v) return;
-      await updateBr(); syncInputs();
+      syncInputs();
+      if(!allMode) await Promise.all(allViews(garment).map(o=>rawOf(o.v).catch(()=>{}))); if(view!==v) return; paintViews();   // which photos have their own placing
     }catch(e){ console.error(e); busy('Error: '+e.message); return; }
     busy(''); draw(); renderAll();
   }
 
-  // mock + two alpha masks at display size (fabric = ids 1..8, body = id 1) + the body centroid
+  // mock at display size
   async function loadAssets(v){
     if(assetCache.has(v.map)) return assetCache.get(v.map);
     // display copies resized by the CDN (the engine loads the full files itself); a resized map blurs ids only on the edges
     const small=u=>u.startsWith(CDN)?u+(u.includes('?')?'&':'?')+'width=1200':u;
-    const [mock,map]=await Promise.all([loadImg(small(v.mock)), loadPng(small(v.map))]);
-    const sc=Math.min(1, 1200/mock.width), w=Math.round(mock.width*sc), h=Math.round(mock.height*sc);
-    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true});
-    x.imageSmoothingEnabled=false; x.drawImage(map,0,0,w,h);
-    const d=x.getImageData(0,0,w,h).data;
-    const mk=()=>{ const m=document.createElement('canvas'); m.width=w; m.height=h; const mx=m.getContext('2d'); return { m, mx, id:mx.createImageData(w,h) }; };
-    const F=mk(), B=mk(); let sx=0, sy=0, n=0;
-    for(let i=0,p=0;i<w*h;i++,p+=4){ const k=((d[p]+10)/20)|0;
-      if(k>=1&&k<=8) F.id.data[p+3]=255;
-      if(k===1){ B.id.data[p+3]=255; sx+=i%w; sy+=(i/w)|0; n++; } }
-    F.mx.putImageData(F.id,0,0); B.mx.putImageData(B.id,0,0);
-    const a={ mock, w, h, fab:F.m, body:B.m, cent:n?[(sx/n+0.5)/w,(sy/n+0.5)/h]:[0.5,0.5] };
+    const mock=await loadImg(small(v.mock)), a={ mock };
     assetCache.set(v.map,a); return a;
   }
 
-  // br = body width / pattern width of the garment's bodyRef flat at its CURRENT r (an edit to that r moves every other view)
-  async function updateBr(){
-    const ref=refView(); if(!ref){ BR=0; return; }
-    BR=bodyBr((await prep(ref)).G, cur(ref).r);
-  }
-  const brOf=v=>cur(v).br||BR;
-  // Body + rest on the br reference view without its own br: body width is the measured one, r does not change it
-  const bodyFixed=v=>v===refView()&&!cur(v).br;
+  // ---- geometry: the body print's box, from the print file to the photo and back ----
+  // corners of the printed file inside the box (width = Body print size; a file taller than the box starts at its top edge)
+  function printed(v,P){ const g=gOf(v), o=own(v), Z={ Sz:{ Wdth:4000, Hght:4800 } }, ls=printFiles(sizeOf(g)).Front, T=nested(ls,{ ...Z, layers:[{ SoLd:{ Trnf:cornersOf(o,CHEST,Z) } }] }).find(l=>l.name===pos).SoLd.Trnf;
+    const w=+$('frac').value/2, hh=w*P.height/P.width, cy=Math.max(.5,hh), on=(x,y)=>[T[0]+(T[2]-T[0])*x+(T[6]-T[0])*y, T[1]+(T[3]-T[1])*x+(T[7]-T[1])*y];
+    return [on(.5-w,cy-hh),on(.5+w,cy-hh),on(.5+w,cy+hh),on(.5-w,cy+hh)]; }
+  const front=G=>{ const L=G&&G.print&&bodyLayer(G.print); return L&&printLayer(G.print,pos)?L:null; };   // null: no body print on this photo
+  function filePoint(M,L,x,y){ const u=x/L.Sz.Wdth, w=y/L.Sz.Hght, f=(c,z)=>{ const n=c.length-1; let q=0; while(q<n-1&&c[q+1]<=z) q++; return (q+(z-c[q])/(c[q+1]-c[q]))/n; }; return [f(M.sx,u),f(M.sy,w)]; }
+  // outline of the printed file (its own proportions) on the photo: points in units of the photo width
+  function outline(v){ const G=st(v).G, L=front(G); if(!L) return null;
+    const M=psLayer(L,G.print.canvas[0]), ev=meshEval(M), c=printed(v,patOf('placement')), o=[];
+    for(let e=0;e<4;e++) for(let i=0;i<12;i++){ const A=c[e], B=c[(e+1)%4], k=i/12, E=ev(...filePoint(M,L,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k)); o.push([E[0],E[1]]); }
+    return o; }
+  // a place on the photo (0..1 of its width / height) -> px on the file
+  const toFile=(G,nx,ny)=>{ const T=G.buv, q=G.print.canvas[0]/G.w/G.bfm; uvXY(T,G.w,nx*G.w,ny*G.h); let x=LX*q, y=LY*q; return [x,y]; };
 
-  // ---- geometry: the print box of a view in one mode, mock-normalised ----
-  // all-over: one repeat tile, width r, centred on the body centroid (the engine's center:true).
-  // placement: the file printed once, width frac x br x r, centre bc | centroid.
-  function box(v,m){
-    const s=st(v); if(!s.a) return null;
-    const {r,bc}=cur(v), A=s.a, G=s.G, P=patOf(m), ar=P.height/P.width;
-    let wN, c, kind;
-    if(m==='placement'){
-      const br=brOf(v), frac=+$('frac').value; if(!br) return null;
-      const md=G?bodyMode(G,{r,bc}):(bc?'bc':'auto');
-      if(md==='none') return { none:true };
-      if(bodyFixed(v)&&G){ const e=G.ext; wN=frac*(e.x1[1]-e.x0[1])/G.w; } else wN=frac*br*r;
-      c=bc||A.cent; kind=md;
-    } else { wN=r; c=A.cent; kind='tile'; }
-    const th=G&&G.cs?Math.atan2(G.sn[1],G.cs[1]):0;
-    // placement: a file taller than the square at BODY_REF_FRAC moves down along the body (engine compose); c0 = bc as set
-    const sh=m==='placement' ? wN*A.mock.width/2*Math.max(0,ar-BODY_REF_FRAC/+$('frac').value) : 0;
-    return { cx:c[0]-Math.sin(th)*sh/A.mock.width, cy:c[1]+Math.cos(th)*sh/A.mock.height, c0:c, w:wN, h:wN*A.mock.width*ar/A.mock.height, th, kind };
-  }
-
-  // quick preview of the print at display size (multiplied onto the mock): pattern tiled / placed, clipped to the map
-  function preview(v,m){
-    const s=st(v), A=s.a, b=box(v,m), P=patOf(m); if(!A) return null;
-    const c=s.pv[m]||(s.pv[m]=document.createElement('canvas')); c.width=A.w; c.height=A.h; const x=c.getContext('2d');
-    if(m==='allover'){
-      if(!b) return null;
-      const tw=b.w*A.w, th=tw*P.height/P.width, F=x.createPattern(P,'repeat');
-      F.setTransform(new DOMMatrix().translate(b.cx*A.w,b.cy*A.h).rotate(b.th*180/Math.PI).translate(-tw/2,-th/2).scale(tw/P.width,th/P.height));
-      x.fillStyle=F; x.fillRect(0,0,A.w,A.h);
-      x.globalCompositeOperation='destination-in'; x.drawImage(A.fab,0,0); x.globalCompositeOperation='source-over';
-    } else {
-      x.fillStyle='rgb('+REST+')'; x.fillRect(0,0,A.w,A.h);
-      x.globalCompositeOperation='destination-in'; x.drawImage(A.fab,0,0); x.globalCompositeOperation='source-over';
-      const t=s.pb||(s.pb=document.createElement('canvas')); t.width=A.w; t.height=A.h; const y=t.getContext('2d');
-      y.fillStyle='#fff'; y.fillRect(0,0,A.w,A.h);
-      if(b&&!b.none){ y.save(); y.translate(b.cx*A.w,b.cy*A.h); y.rotate(b.th); const w=b.w*A.w, h=b.h*A.h; y.drawImage(P,-w/2,-h/2,w,h); y.restore(); }
-      y.globalCompositeOperation='destination-in'; y.drawImage(A.body,0,0); y.globalCompositeOperation='source-over';
-      x.drawImage(t,0,0);
-    }
-    return c;
-  }
+  // the two sizes as shown: width of one repeat and of the body print, both in the unit of PRINT_SIZES (Scl: 10 px of the print file)
+  function baseSizes(v){ const s=sizeOf(gOf(v)), R=RAW.get(rawKey(v)), M=R&&R.panels[MAIN_PANEL], c=R&&R.canvas[0];
+    return { z:s.Scl, s:BODY_BOX*s.box/10*(R&&R.body&&M?fileScale(R.body,c)/fileScale(M,c):1) }; }   // a body print on a mesh of its own: as large as it lies there
 
   // ---- layout: one row per mode (all-over on top, Body + rest below); left column = the first flatlay, right = the
   // photo being edited. The first flatlay itself edits in place on the left, the right column then stays empty.
@@ -454,7 +409,7 @@ function main(){
   // cells take the photos' aspect (the wider of the two), so the photos sit edge to edge with the same GAP across and down;
   // the whole grid is as large as fits and centred in the canvas
   function allCells(){
-    const W=cv.width, H=cv.height, refs=allItems(), cols=3, rows=Math.ceil(refs.length/cols), g=GAP*(window.devicePixelRatio||1);
+    const W=cv.width, H=cv.height, refs=allItems(), cols=4, rows=Math.ceil(refs.length/cols), g=GAP*(window.devicePixelRatio||1);
     const asp=Math.max(...refs.filter(v=>st(v).a).map(v=>st(v).a.mock.width/st(v).a.mock.height), 0.1)||0.75;
     const cw=Math.max(1,Math.min((W-g*(cols+1))/cols, (H-g*(rows+1))/rows*asp)), ch=cw/asp;
     const x0=(W-(cols*cw+(cols-1)*g))/2, y0=(H-(rows*ch+(rows-1)*g))/2;
@@ -480,20 +435,12 @@ function main(){
   function draw(){ if(!raf) raf=requestAnimationFrame(()=>{ raf=0; paint(); }); }
   function drawView(v, m, T, editable){
     const s=st(v), A=s.a; if(!A) return;
-    const fresh=s.img[m]&&s.key[m]===stateKey(v,m);
     ctx.fillStyle='#fff'; ctx.fillRect(T.ox,T.oy,T.W,T.H);
-    if(fresh) ctx.drawImage(s.img[m],T.ox,T.oy,T.W,T.H);   // still valid (e.g. all-over while bc moves): keep the real render
-    else { ctx.drawImage(A.mock,T.ox,T.oy,T.W,T.H); const p=preview(v,m);
-      if(p){ ctx.globalCompositeOperation='multiply'; ctx.drawImage(p,T.ox,T.oy,T.W,T.H); ctx.globalCompositeOperation='source-over'; } }
+    ctx.drawImage(s.img[m]||A.mock,T.ox,T.oy,T.W,T.H);   // the last render stays until the new one is in
     ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1; ctx.strokeRect(T.ox+.5,T.oy+.5,T.W-1,T.H-1);
-    if(!editable) return;
-    const b=box(v,m), dpr=window.devicePixelRatio||1; if(!b||b.none) return;
-    const cx=T.ox+b.cx*T.W, cy=T.oy+b.cy*T.H, w=b.w*T.W, h=b.h*T.H;
-    ctx.save(); ctx.translate(cx,cy); ctx.rotate(b.th);
-    ctx.lineWidth=2*dpr; ctx.strokeStyle='#1f6feb'; ctx.strokeRect(-w/2,-h/2,w,h);
-    ctx.restore();
-    ctx.fillStyle='#fff'; ctx.strokeStyle='#e5484d'; ctx.lineWidth=2*dpr;
-    ctx.beginPath(); ctx.arc(cx,cy,4*dpr,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    if(!editable||m!=='placement') return;
+    const o=outline(v), dpr=window.devicePixelRatio||1; if(!o) return;
+    ctx.lineWidth=2*dpr; ctx.strokeStyle='#1f6feb'; ctx.beginPath(); o.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](T.ox+x*T.W,T.oy+y*T.W)); ctx.closePath(); ctx.stroke();
   }
   function paint(){
     const dpr=window.devicePixelRatio||1, rc=cv.getBoundingClientRect();
@@ -510,128 +457,74 @@ function main(){
   function busy(t){ const b=$('busy'); b.hidden=!t; b.textContent=t; b.classList.toggle('spin',/…$/.test(t)); }
   new ResizeObserver(draw).observe($('stage'));
 
-  // ---- interaction: bc is dragged on the edited photo of the Body + rest row ----
+  // ---- interaction: the box is dragged on the edited photo of the Body + rest row ----
   const bodyCell=()=>cells().find(c=>c.m==='placement');
   const at=e=>{ const rc=cv.getBoundingClientRect(), dpr=cv.width/rc.width, C=bodyCell(), T=fit(st(view).a,C.E);
     const px=(e.clientX-rc.left)*dpr, py=(e.clientY-rc.top)*dpr; return { px, py, nx:(px-T.ox)/T.W, ny:(py-T.oy)/T.H, T, C }; };
   const inCell=p=>{ const R=p.C.E; return p.px>=R.x&&p.px<=R.x+R.w&&p.py>=R.y&&p.py<=R.y+R.h; };
-  function hit(p){
-    const b=box(view,'placement'); if(!b||b.none) return null;
-    const cx=p.T.ox+b.cx*p.T.W, cy=p.T.oy+b.cy*p.T.H, w=b.w*p.T.W, h=b.h*p.T.H;
-    const dx=p.px-cx, dy=p.py-cy, c=Math.cos(-b.th), s=Math.sin(-b.th), lx=dx*c-dy*s, ly=dx*s+dy*c;
-    return Math.abs(lx)<=w/2&&Math.abs(ly)<=h/2 ? { b } : null;
-  }
-  const ready=()=>view&&st(view).a;
+  const ready=()=>!!(view&&front(st(view).G));   // this photo shows the body print
   cv.addEventListener('pointerdown',e=>{
     if(allMode){ const rc=cv.getBoundingClientRect(), d=cv.width/rc.width, x=(e.clientX-rc.left)*d, y=(e.clientY-rc.top)*d;
       const c=allCells().find(c=>x>=c.P.x&&x<=c.P.x+c.P.w&&y>=c.P.y&&y<=c.P.y+c.P.h); if(c&&c.v!==view) selectView(c.v); return; }
     if(!ready()||!bodyCell()) return; const p=at(e); if(!inCell(p)) return;
-    const h=hit(p); cv.focus();
-    if(h) drag={ type:'move', p0:p, bc0:[h.b.c0[0],h.b.c0[1]] };
-    else { const bc=[fmt(p.nx,3),fmt(p.ny,3)]; setVal({ bc }); drag={ type:'move', p0:p, bc0:bc }; }
+    cv.focus(); drag={ f0:toFile(st(view).G,p.nx,p.ny), at0:[own(view).x,own(view).y] };
     cv.setPointerCapture(e.pointerId); draw();
   });
   cv.addEventListener('pointermove',e=>{
     if(allMode){ cv.style.cursor='pointer'; return; }
     if(!ready()||!bodyCell()){ cv.style.cursor='default'; return; } const p=at(e);
-    if(!drag){ cv.style.cursor=inCell(p)?(hit(p)?'move':'crosshair'):'default'; return; }
-    if(drag.type==='move') setVal({ bc:[fmt(drag.bc0[0]+(p.nx-drag.p0.nx),3), fmt(drag.bc0[1]+(p.ny-drag.p0.ny),3)] });
+    if(!drag){ cv.style.cursor=inCell(p)?'move':'default'; return; }
+    const f=toFile(st(view).G,p.nx,p.ny); const dx=(f[0]-drag.f0[0])/BODY_BOX, dy=(f[1]-drag.f0[1])/BODY_BOX;
+    setAt([drag.at0[0]+dx, drag.at0[1]+dy]);
   });
-  const end=()=>{ if(!drag||drag.type!=='move') return; drag=null; afterEdit(); };
+  const end=()=>{ if(!drag) return; drag=null; afterEdit(); };
   cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
   let idleT=0;
   cv.tabIndex=0;
   cv.addEventListener('keydown',e=>{
     if(!ready()||!bodyCell()) return;
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!d) return;
-    e.preventDefault(); const b=box(view,'placement'); if(!b||b.none) return;
-    const T=fit(st(view).a,bodyCell().E), px=(e.shiftKey?10:1)*(window.devicePixelRatio||1);
-    setVal({ bc:[fmt(b.c0[0]+d[0]*px/T.W,3), fmt(b.c0[1]+d[1]*px/T.H,3)] });
-    clearTimeout(idleT); idleT=setTimeout(afterEdit,600);
+    e.preventDefault(); nudge(...d)(e);
   });
 
-  // write r / bc / k for the current view (an edit equal to the loaded value is dropped)
-  function setVal(p){
-    if(posOn(view)){   // bc / br go to the position's set, r to the photo itself
-      if('bc' in p||'br' in p){
-        const c=cur(view), n={ bc:'bc' in p?p.bc:c.bc, br:'br' in p?p.br:c.br }, m=posEdits[pos]=posEdits[pos]||{};
-        if(sameNum(n,posFileOf(pos,view))) delete m[keyOf(view)]; else m[keyOf(view)]=n;
-        if(!Object.keys(m).length) delete posEdits[pos];
-        savePos(); }
-      if(!('r' in p)){ syncInputs(); draw(); return; }
-      p={ r:p.r };
-    }
-    const key=keyOf(view), n={ ...base(view), ...p };
-    const same=n.r===view.r && JSON.stringify(n.bc)===JSON.stringify(view.bc||null) && (n.br||null)===(view.br||null);
-    if(view.vid){ view.r=n.r; view.bc=n.bc; view.br=n.br; }   // uploaded views carry their own values
-    else if(same) delete edits[key]; else edits[key]=n;
-    saveEdits();
-    syncInputs(); draw();
-  }
-  async function afterEdit(){
-    paintViews();
-    if(view===refView()) await updateBr();
-    syncInputs(); draw(); renderAll();
-  }
-  const RMIN=0.4, RMAX=2.5;   // r slider: 0.4x .. 2.5x the original r, log scale
+  // write the numbers of the current photo (equal to its json: the edit is dropped)
+  function setOwn(p){ const k=rawKey(view), n={ ...own(view), ...p }; if(sameOwn(n,savedOwn(view))) delete photoEd[k]; else photoEd[k]=n; savePhotos(); syncInputs(); draw(); }
+  const setAt=a=>setOwn({ x:fmt(a[0],3), y:fmt(a[1],3) });
+  function afterEdit(){ paintViews(); syncInputs(); draw(); renderAll(); }
+  const RMIN=0.4, RMAX=2.5;   // size slider: 0.4x .. 2.5x the product's, log scale
   function syncInputs(){
-    if(!view) return; const {r,bc,br}=cur(view), r0=view.origR!==undefined?view.origR:view.r, pf=posOn(view)?posFileOf(pos,view):null;
-    const b0=view.vid?null:pf?pf.bc:(view.bc||null), br0=view.vid?null:pf?pf.br:(view.br||null);
-    { const o=POSITIONS[pos].views&&POSITIONS[pos].views[flatName(view)];   // whose numbers bc / br below are
-      $('posSub').textContent=pos==='default'?'':view.vid?'new upload: its own numbers':posEd(view)?'edited here':o?'set in the file':'not set: shows Default'; }
-    $('r').value=r; $('bx').value=bc?bc[0]:''; $('by').value=bc?bc[1]:'';
-    $('br').value=br||''; $('br').placeholder=BR?String(fmt(BR,3)):'';
-    $('rRange').value=Math.log(r/(r0*RMIN))/Math.log(RMAX/RMIN);
-    $('r0').textContent=!view.vid&&r!==r0?'was '+r0:'';   // a new photo has no file value to compare with
-    $('bc0').textContent=!view.vid&&JSON.stringify(bc)!==JSON.stringify(b0)?'was '+(b0?b0.join(', '):'auto'):'';
+    if(!view) return; const w=own(view), w0=savedOwn(view), B=baseSizes(view), was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
+    $('r').value=fmt(w.z*B.z,1); $('rRange').value=Math.log(w.z/RMIN)/Math.log(RMAX/RMIN); $('bx').value=w.x; $('by').value=w.y; $('br').value=fmt(w.s*B.s,1); $('rot').value=w.a; $('own0').disabled=sameOwn(w,OWN0);
+    was('r0',fmt(w.z*B.z,1),fmt(w0.z*B.z,1)); was('bc0',[w.x,w.y],[w0.x,w0.y]); was('br0',fmt(w.s*B.s,1),fmt(w0.s*B.s,1)); was('rot0',w.a,w0.a);
     // All compares reference flatlays: a photo added there is a flatlay, On-model is greyed out
     { const mr=document.querySelector('input[name=upKind][value=model]'), fr=document.querySelector('input[name=upKind][value=flat]');
       mr.disabled=allMode; mr.parentElement.classList.toggle('off',allMode); if(allMode) fr.checked=true; }
-    // header: which photo is being edited
-    $('who').textContent=MOC[vid(view)]||vid(view);
-    $('whoSub').textContent=(GOF.get(view)||garment)+' · '+(isFlat(view)?'flatlay':'on-model')+(view===refView()?' · reference':'')+(view.vid?' · new upload':'');
-    for(const id of ['bcGrp','brGrp']){ const g=$(id), off=allMode||!hasBody();   // no Body + rest here (or the All overview): bc / br unused   // no Body + rest on this product (or the All overview): bc / br unused
-      g.classList.toggle('off',off); for(const el of g.querySelectorAll('input,button')) el.disabled=off; }
-    { const ref=refView(), id=ref?(MOC[vid(ref)]||vid(ref)):'';   // where the product's br comes from, in one line
-      const r1=ref?cur(ref).r:0, moved=!!ref&&r1!==ref.r, pct=moved?Math.round((ref.r/r1-1)*100):0;   // reference r edited: say so here
-      $('brWhy').textContent=!hasBody()||allMode||!ref ? '' : br ? 'Own value. Empty it to follow '+id+' again.'
-        : moved ? 'Auto '+(BR?fmt(BR,3):'…')+' from '+id+' at r '+fmt(r1,4)+' (was '+ref.r+'): body print '+Math.abs(pct)+'% '+(pct<0?'smaller':'larger')+' on every photo without its own br.'
-        : 'Auto '+(BR?fmt(BR,3):'…')+' from '+id+' at r '+fmt(r1,4)+'. Changing that r changes it here too.';
-      $('brWhy').classList.toggle('warn',moved&&!br&&hasBody()&&!allMode); }
-    $('br0').textContent=!view.vid&&(br||null)!==br0?'was '+(br0||'auto'):'';
+    $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
+    { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
+    $('posSub').textContent=!allMode&&hasBody()&&st(view).G&&!ready()?'no body print on this photo':'';
   }
-  const rFromRange=()=>{ const r0=view.origR!==undefined?view.origR:view.r; return fmt(r0*RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),4); };
-  $('rRange').oninput=()=>{ if(!ready()) return; drag={ type:'slider' }; setVal({ r:rFromRange() }); };
-  $('rRange').onchange=()=>{ drag=null; afterEdit(); };
-  $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0){ setVal({r:v}); afterEdit(); } };
-  const bcIn=()=>{ const x=parseFloat($('bx').value), y=parseFloat($('by').value); if(isFinite(x)&&isFinite(y)){ setVal({bc:[x,y]}); afterEdit(); } };
-  $('bx').onchange=bcIn; $('by').onchange=bcIn;
-  const nudge=(dx,dy)=>e=>{ if(!ready()) return; const b=box(view,'placement'); if(!b||b.none) return;
-    const s=e.shiftKey?0.02:0.005; setVal({ bc:[fmt(b.c0[0]+dx*s,3), fmt(b.c0[1]+dy*s,3)] }); clearTimeout(idleT); idleT=setTimeout(afterEdit,500); };
+  $('rRange').oninput=()=>setOwn({ z:fmt(RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),3) });
+  $('rRange').onchange=afterEdit;
+  $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0) setOwn({ z:fmt(v/baseSizes(view).z,5) }); afterEdit(); };
+  $('br').onchange=()=>{ const v=parseFloat($('br').value); if(v>0) setOwn({ s:fmt(v/baseSizes(view).s,5) }); afterEdit(); };
+  $('rot').onchange=()=>{ const v=parseFloat($('rot').value); if(isFinite(v)) setOwn({ a:v }); afterEdit(); };
+  $('own0').onclick=()=>{ setOwn(OWN0); afterEdit(); };
+  // position and rotation are counted from the product's: 0, 0, 0
+  $('bx').onchange=$('by').onchange=()=>{ const x=parseFloat($('bx').value), y=parseFloat($('by').value); if(isFinite(x)&&isFinite(y)) setAt([x,y]); afterEdit(); };
+  const nudge=(dx,dy)=>e=>{ const s=e.shiftKey?0.05:0.01, o=own(view); setAt([o.x+dx*s,o.y+dy*s]); clearTimeout(idleT); idleT=setTimeout(afterEdit,500); };
   $('bcU').onclick=nudge(0,-1); $('bcD').onclick=nudge(0,1); $('bcL').onclick=nudge(-1,0); $('bcR').onclick=nudge(1,0);
-  $('bcAuto').onclick=()=>{ setVal({bc:null}); afterEdit(); };
-  $('bcNone').onclick=()=>{ setVal({bc:[10,10]}); afterEdit(); };
-  $('br').onchange=()=>{ const v=parseFloat($('br').value); setVal({ br:v>0?v:null }); afterEdit(); };   // empty = the garment's br
-  $('reset').onclick=()=>{ if(posOn(view)){ if(posEdits[pos]){ delete posEdits[pos][keyOf(view)]; if(!Object.keys(posEdits[pos]).length) delete posEdits[pos]; } savePos(); syncInputs(); afterEdit(); return; }
-    if(view.vid){ view.r=view.origR; view.bc=null; view.br=null; } delete edits[keyOf(view)]; saveEdits(); syncInputs(); afterEdit(); };
-  // "<mockup id> r= bc=" (+ br= only when the view has its own)
-  const lineOf=v=>{ const {r,bc,br}=cur(v); return (MOC[vid(v)]||vid(v))+' r='+fmt(r,4)+' bc='+(bc?bc.map(x=>fmt(x,3)).join(','):'auto')+(br?' br='+fmt(br,4):''); };
-  const copyText=async(s,note)=>{ try{ await navigator.clipboard.writeText(s); busy(note); setTimeout(()=>busy(''),1500); }catch(e){ prompt('Copy:',s); } };
-  // a position's line: "<view id> bc= (br=)", the view id being the key of POSITIONS[...].views
-  const posNums=e=>' bc='+(e.bc?e.bc.map(x=>fmt(x,3)).join(','):'auto')+(e.br?' br='+fmt(e.br,4):'');
-  $('copy').onclick=()=>{ if(view){ const s=posOn(view)?'position='+pos+' '+flatName(view)+posNums(cur(view)):lineOf(view); copyText(s,'Copied: '+s); } };
-  // every photo changed on this page (all products), one line each, grouped by product
-  $('copyAll').onclick=()=>{
-    const L=[];
-    for(const g of Object.keys(GARMENTS)){
-      const vs=[...GARMENTS[g].flats, ...GARMENTS[g].models].filter(v=>edits[g+'/'+flatName(v)]).concat((uploaded[g]||[]).map(o=>o.v));
-      if(vs.length) L.push('# '+g, ...vs.map(lineOf));
-    }
-    if(uploaded.__all&&uploaded.__all.length) L.push('# new (added on All)', ...uploaded.__all.map(o=>lineOf(o.v)));
-    for(const [p,m] of Object.entries(posEdits)) if(Object.keys(m).length) L.push('# position '+p, ...Object.entries(m).map(([k,e])=>k.split('/')[1]+posNums(e)));
-    if(!L.length){ busy('Nothing changed yet'); setTimeout(()=>busy(''),1500); return; }
-    copyText(L.join(String.fromCharCode(10)),'Copied '+L.filter(l=>l[0]!=='#').length+' photos');
-  };
+  $('reset').onclick=()=>{ delete photoEd[rawKey(view)]; savePhotos(); afterEdit(); };
+  // ---- Copy: one line per photo, in the numbers of the fields; apply-photo-numbers.js writes such lines into the json files ----
+  async function lineOf(v){ await rawOf(v); const o=own(v), B=baseSizes(v);
+    return vid(v)+' pattern='+fmt(o.z*B.z,2)+' x='+o.x+' y='+o.y+' size='+fmt(o.s*B.s,2)+' rotation='+o.a; }
+  async function copyLines(vs){
+    try{ const L=[]; for(const v of vs) L.push(await lineOf(v));
+      if(L.length) await navigator.clipboard.writeText(L.join('\n'));
+      busy(L.length?'Copied '+L.length+' photo'+(L.length>1?'s':''):'Nothing changed yet');
+    }catch(e){ console.warn(e); busy('Not copied: '+e.message); }
+    setTimeout(()=>busy(''),1500); }
+  $('copy').onclick=()=>{ if(view) copyLines([view]); };
+  $('copyAll').onclick=()=>copyLines([...new Set(Object.keys(GARMENTS).flatMap(g=>allViews(g).map(o=>o.v)).concat((uploaded.__all||[]).map(o=>o.v)))].filter(v=>photoEd[rawKey(v)]));
   for(const [k,p] of Object.entries(POSITIONS)){ const o=document.createElement('option'); o.value=k; o.textContent=p.label+(p.size?' · size '+p.size:''); $('position').appendChild(o); }
   $('position').value=pos;
   // choosing a position puts Body print size on the position's own size (when it has one); the slider still moves after that
@@ -640,7 +533,7 @@ function main(){
   $('position').onchange=()=>{ if(!POSITIONS[pos].size) fracFree=+$('frac').value;
     pos=$('position').value; $('frac').value=POSITIONS[pos].size||fracFree; $('fracV').textContent=$('frac').value;
     if(!userPat.placement) paintPat('placement');   // the default Body file follows the position
-    paintViews(); syncInputs(); draw(); if(ready()) renderAll(); };
+    paintViews(); syncInputs(); draw(); if(view&&st(view).a) renderAll(); };
   $('frac').oninput=()=>{ $('fracV').textContent=$('frac').value; draw(); };
   $('frac').onchange=()=>renderAll();
 
@@ -661,22 +554,20 @@ function main(){
     drop.querySelector('.x').onclick=e=>{ e.stopPropagation(); userPat[m]=null; patId++; paintPat(m);
       try{ localStorage.removeItem(PAT_LS+'.'+m); localStorage.removeItem(PAT_LS+'.'+m+'.name'); }catch(err){} draw(); renderAll(); };
     paintPat(m);
-    savedPattern(m).then(s=>{ if(s){ userPat[m]=s.img; patId++; paintPat(m,s.name); draw(); if(ready()) renderAll(); } });
+    savedPattern(m).then(s=>{ if(s){ userPat[m]=s.img; patId++; paintPat(m,s.name); draw(); if(view&&st(view).a) renderAll(); } });
   }
   async function setPat(m,f){ userPat[m]=await decodeFile(f); patId++; paintPat(m,f.name); draw(); renderAll();
     try{ const u=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(f); });   // remembered for the next visit
       localStorage.setItem(PAT_LS+'.'+m,u); localStorage.setItem(PAT_LS+'.'+m+'.name',f.name); }catch(e){} }
 
-  // ---- real render through the engine (the preview is only an approximation) ----
-  const stateKey=(v,m)=>{ const {r,bc}=cur(v); return [vid(v),m,m==='placement'?$('frac').value+(userPat[m]?'':pos):'',r,m==='placement'?JSON.stringify(bc)+brOf(v):'',patId].join('|'); };
+  // ---- real render through the engine ----
+  const stateKey=(v,m)=>{ const n=sizeOf(gOf(v)), o=own(v); return [vid(v),m,...(m==='placement'?[$('frac').value,userPat[m]?'':pos,n.box,n.at[pos],o.x,o.y,o.s,o.a]:[n.Scl,o.z]),patId].join('|'); };
   let jobs=0;
   async function render(v,m){
-    const s=st(v), key=stateKey(v,m); if(s.img[m]&&s.key[m]===key) return;
-    const {G}=await prep(v), {r,bc}=cur(v);
-    const opt=m==='placement'
-      ? bodyOpt({ center:true, body:{ frac:+$('frac').value, bg:[255,255,255] }, rest:{ solid:REST } }, G, { ...v, r, bc }, brOf(v))
-      : { center:true };
-    const c=compose(G, patOf(m), r, null, opt), o=document.createElement('canvas');   // compose reuses one canvas: copy it out
+    await rawOf(v); const s=st(v), key=stateKey(v,m); if(s.img[m]&&s.key[m]===key) return;   // the key needs the photo's own numbers
+    const {G}=await prep(v);
+    const base=m==='placement' ? { center:true, body:{ frac:+$('frac').value, bg:[255,255,255] }, rest:{ solid:REST } } : { center:true };
+    const J=printJob(G, {}, patOf(m), base, pos), c=compose(J.G, patOf(m), J.r, null, J.o), o=document.createElement('canvas');   // compose reuses one canvas: copy it out
     o.width=c.width; o.height=c.height; o.getContext('2d').drawImage(c,0,0);
     if(stateKey(v,m)===key){ s.img[m]=o; s.key[m]=key; }
   }
@@ -703,18 +594,17 @@ function main(){
     }
   }
 
-  // ---- upload new mock + map ----
-  // added to the current product as soon as both files are picked. Kind: on-model maps wrap the print round a bent limb
-  // axis (tube wrap), flatlay maps do not; it only shows on a map with a curved axis line drawn on it
+  // ---- upload a new photo: mock + map + json (psd-pack.py), added to the current product once all three are picked ----
+  // Kind: flatlay or on-model, as in GARMENTS
   let upEntry=null;
   const kindFlat=()=>document.querySelector('input[name=upKind]:checked').value==='flat';
-  const addUpload=()=>{
-    const fm=$('upMock').files[0], fp=$('upMap').files[0]; if(!fm||!fp) return;
-    const m=/-r(\d+(?:\.\d+)?)(?=\.[a-z]+$)/i.exec(fp.name), r0=m?parseFloat(m[1]):1;
-    const v={ mock:URL.createObjectURL(fm), map:URL.createObjectURL(fp), r:r0, origR:r0, bc:null,
-      vid:'new-'+fm.name.replace(/\.[^.]+$/,'') };
+  const addUpload=async()=>{
+    const fm=$('upMock').files[0], fp=$('upMap').files[0], fs=$('upSet').files[0]; if(!fm||!fp||!fs) return;
+    const g=allMode?gOf(view):garment; let set; try{ set=JSON.parse(await fs.text()); withLayers(set,printFiles(sizeOf(g))); }catch(e){ busy('Cannot use '+fs.name+': '+e.message); return; }
+    const v={ mock:URL.createObjectURL(fm), map:URL.createObjectURL(fp), set, garment:g, vid:'new-'+fm.name.replace(/\.[^.]+$/,'') };
     v.thumb=v.mock;
-    upEntry={ v, flat:kindFlat() }; v.isFlat=upEntry.flat;
+    if(upEntry&&upEntry.fm===fm&&upEntry.fp===fp) for(const l of Object.values(uploaded)){ const i=l.indexOf(upEntry); if(i>=0) l.splice(i,1); }
+    upEntry={ v, flat:kindFlat(), fm, fp }; v.isFlat=upEntry.flat;
     const bucket=allMode?'__all':garment;   // on All the photo joins the overview, next to the references
     (uploaded[bucket]=uploaded[bucket]||[]).push(upEntry);
     selectView(v);
@@ -722,11 +612,11 @@ function main(){
   const fname=(id,label)=>{ const f=$(id).files[0]; $(id+'Name').textContent=f?f.name:label; };
   $('upMock').onchange=()=>{ fname('upMock','Choose image'); addUpload(); };
   $('upMap').onchange=()=>{ fname('upMap','Choose PNG'); addUpload(); };
+  $('upSet').onchange=()=>{ fname('upSet','Choose JSON'); addUpload(); };
   for(const el of document.querySelectorAll('input[name=upKind]')) el.onchange=()=>{ if(!upEntry) return; upEntry.flat=upEntry.v.isFlat=kindFlat();
     const s=st(upEntry.v); s.G=null; s.img={}; s.key={}; if(view===upEntry.v) selectView(view); };
 
-  $('clearAll').onclick=()=>{ if(!confirm('Put every photo back to its r / bc / br from pattern-mockup.html, in every print position?')) return;
-    edits={}; saveEdits(); posEdits={}; savePos(); syncInputs(); paintViews(); updateBr().then(()=>{ syncInputs(); draw(); renderAll(); }); };
+  $('clearAll').onclick=()=>{ if(!confirm('Drop the unsaved changes of every photo?')) return; photoEd={}; savePhotos(); afterEdit(); };
 
   // ---- start ----
   selectView(allMode?refOf(garment):allViews(garment)[0].v);

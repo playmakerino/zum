@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // regress-engine.js - prove an edit to the compositor SHARED BLOCK did not change a single output byte.
 //
-//   node regress-engine.js run <page.html> <out.json>     run the block of that page over all garments
+//   node regress-engine.js run <page.html> <out.json> [key,key..]   run the block of that page over all garments (or those: split a run
+//                                                       over a few processes)
 //   node regress-engine.js compare <a.json> <b.json>      diff two runs (exit 1 when any hash differs)
 //   node regress-engine.js render <page.html> <outdir> [garmentKey] [r-overrides.json]
 //                                                       write a gingham composite of every view as JPEG (eyeball
@@ -52,6 +53,7 @@ global.window = {};
 const ASSETS = path.join(os.tmpdir(), 'zum-regress-assets'); fs.mkdirSync(ASSETS, { recursive: true });
 // CDN -> local cache -> data URI. loadImg sets Image.src, loadPng does fetch(url).blob(): node's fetch takes data: URIs.
 async function cached(url) {
+  if (!/^https?:/.test(url)) return 'data:' + (/\.png/.test(url) ? 'image/png' : 'image/jpeg') + ';base64,' + fs.readFileSync(path.join(path.dirname(path.resolve(arg1)), url)).toString('base64');   // a PSD package next to the page
   const name = url.split('/').pop().replace(/\?v=/, '_v'), p = path.join(ASSETS, name);
   if (!fs.existsSync(p)) {
     // maps: format=png, as loadPng does (the Accept header alone can get a lossy JPEG from the CDN)
@@ -62,8 +64,8 @@ async function cached(url) {
   return 'data:' + (/\.png/.test(name) ? 'image/png' : 'image/jpeg') + ';base64,' + fs.readFileSync(p).toString('base64');
 }
 const eng = new Function('document', 'Image', 'ImageData', 'createImageBitmap', 'fetch', 'window',
-  shared + '\nreturn {GARMENTS,FLAT_KEYS,modelName,analyzeGarment,compose,dominantColor,trimHexFrom,genderFromHex,parseHex,hexToRgb,rgbToHsv,hsvToRgb};')
-  (document, Image, ImageData, createImageBitmap, (u, o) => fetch(u, o), global.window);
+  shared + '\nreturn {GARMENTS,FLAT_KEYS,modelName,analyzeGarment,compose,dominantColor,trimHexFrom,genderFromHex,parseHex,hexToRgb,rgbToHsv,hsvToRgb,printJob:typeof printJob==="function"?printJob:null};')
+  (document, Image, ImageData, createImageBitmap, (u, o) => /^(https?|data|blob):/.test(u) ? fetch(u, o) : Promise.resolve(new Response(fs.readFileSync(path.join(path.dirname(path.resolve(arg1)), u)))), global.window);   // relative = a json next to the page
 
 // grid + directional glyph pattern: shows grain, phase and seam behaviour; a symmetric print would hide them
 function makePattern() {
@@ -107,15 +109,16 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
       const g = eng.GARMENTS[key], flats = g.flats || [g.flat];
       const specs = [...flats.map((f, i) => ['flat' + (i + 1), f, false]), ...g.models.map(m => [eng.modelName(m), m, true])];
       for (const [name, spec, model] of specs) {
-        const s = { mock: await cached(spec.mock), map: await cached(spec.map) };
+        const s = { ...spec, mock: await cached(spec.mock), map: await cached(spec.map) };
         const G = await eng.analyzeGarment(s, model);
         const r = ov[name] !== undefined ? ov[name] : spec.r;
-        const disp = eng.compose(G, patImg, r, ctrim, copt);
+        const J = eng.printJob ? eng.printJob(G, { ...spec, r }, patImg, copt, null) : { G, o: copt, r };   // a view with a json (PSD): its own placing
+        const disp = eng.compose(J.G, patImg, J.r || r, ctrim, J.o);
         const outW = +process.env.OUTW || 900, small = createCanvas(outW, Math.round(disp.height * outW / disp.width));   // OUTW=0/unset = 900 px wide contact size; OUTW=1900 = full
         small.getContext('2d').drawImage(disp, 0, 0, small.width, small.height);
         const f = path.join(arg2, key + '-' + name + '.jpg');
         fs.writeFileSync(f, small.toBuffer('image/jpeg', { quality: 0.85 }));
-        console.log(f, 'r=' + r.toFixed(3));
+        console.log(f, 'r=' + (J.r || r).toFixed(3));
       }
     }
     return;
@@ -127,12 +130,13 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
   out.hsv = hj([eng.rgbToHsv(255, 250, 240), eng.hsvToRgb(0.3, 0.5, 0.7), eng.parseHex(' #AbCdEf '), eng.hexToRgb('ABCDEF')]);
   const trim = eng.hexToRgb('4678C8');
   for (const key of eng.FLAT_KEYS) {
+    if (arg3 && !arg3.split(',').includes(key)) continue;
     const g = eng.GARMENTS[key];
     const flats = g.flats || [g.flat];   // dev tool: flats:[...]; form: flat (single)
     const specs = [...flats.map((f, i) => [flats.length > 1 ? 'flat' + (i + 1) : 'flat', f, false]),
                    ...g.models.map(m => [eng.modelName(m), m, true])];
     for (const [name, spec, model] of specs) {
-      const s = { mock: await cached(spec.mock), map: await cached(spec.map) };
+      const s = { ...spec, mock: await cached(spec.mock), map: await cached(spec.map) };
       const t0 = Date.now();
       const G = await eng.analyzeGarment(s, model);
       const analyzeMs = Date.now() - t0;
@@ -147,7 +151,8 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
       };
       for (const [sc, tr] of [[1.0, trim], [0.7, null]]) {
         const t1 = Date.now();
-        const disp = eng.compose(G, patImg, sc * spec.r, tr);   // sc = the Motif-size slider
+        const J = eng.printJob ? eng.printJob(G, { ...spec, r: spec.r && sc * spec.r, scale: sc }, patImg, undefined, null) : { G, o: undefined, r: sc * spec.r };
+        const disp = eng.compose(J.G, patImg, J.r || sc * spec.r, tr, J.o);   // sc = the Motif-size slider
         const d = disp.getContext('2d').getImageData(0, 0, disp.width, disp.height).data;
         rec.runs.push({ sc, trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
       }

@@ -471,172 +471,199 @@ const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // Each garment has a flatlay view and on-model views: mock photo + panel map on the Shopify CDN. The model
 // maps were traced on the photo pixels themselves (SAM + colour threshold, zum-prd/prompt-test/model-map),
 // so they align to the photo exactly; the mock is the original photo.
-// bc (optional) = [nx,ny] the chest point of the body (panel 1, map R 20) as a fraction of the mock, may lie outside it: for
-// Body + rest on a view whose frame crops the body. Set it with a square file at Body size BODY_REF_FRAC (1): a taller
-// file moves down from there (compose). A cropped body without bc gets only the background colour (bodyMode).
-// br (optional) = this view's own body ratio (body width / pattern width: larger br, larger body print) for Body + rest, for
-// a twisted pose where the garment's br does not hold; empty = the garment's br, measured on its bodyRef flat. Pass null for bc to set br alone.
-const V=(mock,map,r,bc,br)=>({ mock:CDN+mock, map:CDN+map, r, bc, br });
-// A garment carries flats:[...] (one or more flatlay views) + models:[...] (on-model photos); the production
-// form ships only the first flatlay of a type. Every view carries r: the pattern raster width as a fraction of the mock width
-// (pattern px = r x mock W), multiplied by the Motif-size slider. Each mock is tuned by eye on its own,
-// because the photos are cropped very differently (a body spanning 40% of the frame vs 99%). Within a
-// garment the values keep checks-per-chest equal: r scales with the top's torso width on the map
-// (forms/motif-r.py derives them from one anchor view; romper keeps its 2026-09-10 seed values).
+// Every view is three files: mock + map + json (since 2026-12-22; r, bc, br and the lines and dots on the map are not used any more).
+//   map   which panel each pixel belongs to: R = panel id x 20 (1 = the body), 9 = trim
+//   json  how the print file lies on each panel of the photo, in Photoshop's own fields (engine: "views with a json")
+// V = the older photos: mock-json/<view id>.json, worked out from their map, r, bc and br by map-to-json-dump.js + map-to-json-fit.py.
+// PSD = mockups made from a .psd: psd-pack.py writes psd-packs/<name>/ (mock.jpg, map.png, set.json).
+const V=(mock,map)=>({ mock:CDN+mock, map:CDN+map });
+const PSD=dir=>{ const at='psd-packs/'+dir+'/'; return { name:dir, mock:at+'mock.jpg', thumb:at+'mock.jpg', map:at+'map.png', json:at+'set.json' }; };
+// PRINT_SIZES = what lies on the print files (4000 x 4800 px) for the pattern someone uploads, once per product, the same for all
+// of its photos. print-area-tuner.html moves a single photo away from them (saved in its json).
+//   Scl  one repeat = Scl x 10 px of the file (a larger Scl = larger motifs)
+//   box  width of the body print's box at Body print size 1, as a share of BODY_BOX (default 1)
+//   at   per print position (POSITIONS): the box's centre [right, down] from the chest point, as a share of BODY_BOX (default AT)
+// A body panel whose json says Pattern instead of Front has no body print (legs, a cropped body, products without one).
+const BODY_BOX=1527, CHEST=[2000,1890.5];   // px on the file, measured on mk-tshirt women.psd
+const AT={ default:[0,0], collar:[0,-0.12], heart:[0.2,-0.25] };
+const PRINT_SIZES={
+  blanket:{ Scl:380 },
+  sleepbag:{ Scl:330.8 },
+  sweatshirt:{ Scl:319.2 },
+  blanketHoodie:{ Scl:246.3 },
+  menTshirt:{ Scl:251.8 },
+  womenSweatshirt:{ Scl:270.4 },
+  zipHoodie:{ Scl:380 },
+  compressionSocks:{ Scl:340 },
+  kidTshirt:{ Scl:323.6 },
+  womenTshirt:{ Scl:341.4 },
+  menPajama:{ Scl:185.2 },
+  pajama:{ Scl:378.5 },
+  romper:{ Scl:490 },
+  womenPajama:{ Scl:306.7 },
+};
+function printFiles({ Scl, box=1, at }){ const pattern={ name:'pattern', PtFl:{ Scl } }, h=BODY_BOX*box/2;
+  const boxes=Object.entries({ ...AT, ...at }).map(([name,[dx,dy]])=>{ const x=CHEST[0]+dx*BODY_BOX, y=CHEST[1]+dy*BODY_BOX; return { name, SoLd:{ Trnf:[x-h,y-h,x+h,y-h,x+h,y+h,x-h,y+h] } }; });
+  return { Front:[pattern,...boxes], Pattern:[pattern], front:[pattern] }; }   // front = the one file of a romper
 const GARMENTS={
-  romper:{ flats:[ V('zum-flatlay-mock-romper.jpg?v=1789642309','zum-flatlay-map-romper.png?v=1788601403',0.95,[0.416,0.488]) ],
-           models:[ V('zum-model-romper-1.jpg?v=1789642313','zum-flatlay-model-map-romper-1.png?v=1788949187',1.8),
-                    V('zum-model-romper-2.jpg?v=1789642315','zum-flatlay-model-map-romper-2.png?v=1788949193',1.857),
-                    V('zum-model-romper-3.jpg?v=1789642318','zum-flatlay-model-map-romper-3.png?v=1788949407',2.1),
-                    V('zum-model-romper-4.jpg?v=1789642321','zum-flatlay-model-map-romper-4.png?v=1788949243',1.087),
-                    V('zum-model-romper-5.jpg?v=1789723315','zum-flatlay-model-map-romper-5.png?v=1789723315',1.6),
-                    V('zum-model-romper-6.jpg?v=1789723315','zum-flatlay-model-map-romper-6.png?v=1789723315',1.1),
-                    V('zum-model-romper-7.jpg?v=1790151900','zum-flatlay-model-map-romper-7.png?v=1790156528',1.7289),
-                    V('zum-model-romper-8.jpg?v=1790152438','zum-flatlay-model-map-romper-8.png?v=1790151891',1.0305),
-                    V('zum-model-romper-9.jpg?v=1790151911','zum-flatlay-model-map-romper-9.png?v=1790151867',2.45),
-                    V('zum-model-romper-10.jpg?v=1790588943','zum-flatlay-model-map-romper-10.png?v=1790588949',1.25),
-                    V('zum-model-romper-11.jpg?v=1790656956','zum-flatlay-model-map-romper-11.png?v=1790656948',1.8553) ] },
-  pajama:{ flats:[ V('zum-flatlay-mock-pajama.jpg?v=1789641881','zum-flatlay-map-pajama.png?v=1791282238',0.75,[0.442,0.311]),
-                   V('zum-flatlay-mock-pajama-long.png?v=1789641883','zum-flatlay-map-pajama-long.png?v=1789030256',0.75,[0.316,0.311]) ],
-           models:[ V('zum-model-pajama-boy-1.jpg?v=1789641886','zum-flatlay-model-map-pajama-boy-1.png?v=1788949141',1.3807,[0.44,0.333]),
-                    V('zum-model-pajama-boy-2.jpg?v=1789641888','zum-flatlay-model-map-pajama-boy-2.png?v=1788949249',1.2,[0.452,0.303],0.45),
-                    V('zum-model-pajama-boy-3.jpg?v=1789639780','zum-flatlay-model-map-pajama-boy-3.png?v=1789718017',1.3956,[0.575,0.369]),
-                    V('zum-model-pajama-girl-1.jpg?v=1789641890','zum-flatlay-model-map-pajama-girl-1.png?v=1788949276',1.63,[0.443,0.442]),
-                    V('zum-model-pajama-girl-2.jpg?v=1789641892','zum-flatlay-model-map-pajama-girl-2.png?v=1788949282',1.2541,[0.476,0.301]),
-                    V('zum-model-pajama-girl-3.jpg?v=1789641896','zum-flatlay-model-map-pajama-girl-3.png?v=1791455853',1.3,[0.535,0.387]),
-                    V('zum-model-pajama-girl-4.jpg?v=1790152469','zum-flatlay-model-map-pajama-girl-4.png?v=1790243226',1.3819,[10,10]),
-                    V('zum-model-pajama-girl-5.jpg?v=1790588888','zum-flatlay-model-map-pajama-girl-5.png?v=1790588894',1.21,[0.507,0.5],0.49),
-                    V('zum-model-pajama-girl-6.jpg?v=1790588916','zum-flatlay-model-map-pajama-girl-6.png?v=1790588923',1.2984,[0.48,0.416],0.45),
-                    V('zum-model-pajama-girl-7.jpg?v=1790588929','zum-flatlay-model-map-pajama-girl-7.png?v=1790588935',1.2647,[10,10]) ] },
+  romper:{ flats:[ V('zum-flatlay-mock-romper.jpg?v=1789642309','zum-flatlay-map-romper.png?v=1788601403') ],
+           models:[ V('zum-model-romper-1.jpg?v=1789642313','zum-flatlay-model-map-romper-1.png?v=1788949187'),
+                    V('zum-model-romper-2.jpg?v=1789642315','zum-flatlay-model-map-romper-2.png?v=1788949193'),
+                    V('zum-model-romper-3.jpg?v=1789642318','zum-flatlay-model-map-romper-3.png?v=1788949407'),
+                    V('zum-model-romper-4.jpg?v=1789642321','zum-flatlay-model-map-romper-4.png?v=1788949243'),
+                    V('zum-model-romper-5.jpg?v=1789723315','zum-flatlay-model-map-romper-5.png?v=1789723315'),
+                    V('zum-model-romper-6.jpg?v=1789723315','zum-flatlay-model-map-romper-6.png?v=1789723315'),
+                    V('zum-model-romper-7.jpg?v=1790151900','zum-flatlay-model-map-romper-7.png?v=1790156528'),
+                    V('zum-model-romper-8.jpg?v=1790152438','zum-flatlay-model-map-romper-8.png?v=1790151891'),
+                    V('zum-model-romper-9.jpg?v=1790151911','zum-flatlay-model-map-romper-9.png?v=1790151867'),
+                    V('zum-model-romper-10.jpg?v=1790588943','zum-flatlay-model-map-romper-10.png?v=1790588949'),
+                    V('zum-model-romper-11.jpg?v=1790656956','zum-flatlay-model-map-romper-11.png?v=1790656948'),
+                    PSD('mk-zippy') ] },
+  pajama:{ flats:[ V('zum-flatlay-mock-pajama.jpg?v=1789641881','zum-flatlay-map-pajama.png?v=1791282238'),
+                   V('zum-flatlay-mock-pajama-long.png?v=1789641883','zum-flatlay-map-pajama-long.png?v=1789030256') ],
+           models:[ V('zum-model-pajama-boy-1.jpg?v=1789641886','zum-flatlay-model-map-pajama-boy-1.png?v=1788949141'),
+                    V('zum-model-pajama-boy-2.jpg?v=1789641888','zum-flatlay-model-map-pajama-boy-2.png?v=1788949249'),
+                    V('zum-model-pajama-boy-3.jpg?v=1789639780','zum-flatlay-model-map-pajama-boy-3.png?v=1789718017'),
+                    V('zum-model-pajama-girl-1.jpg?v=1789641890','zum-flatlay-model-map-pajama-girl-1.png?v=1788949276'),
+                    V('zum-model-pajama-girl-2.jpg?v=1789641892','zum-flatlay-model-map-pajama-girl-2.png?v=1788949282'),
+                    V('zum-model-pajama-girl-3.jpg?v=1789641896','zum-flatlay-model-map-pajama-girl-3.png?v=1791455853'),
+                    V('zum-model-pajama-girl-4.jpg?v=1790152469','zum-flatlay-model-map-pajama-girl-4.png?v=1790243226'),
+                    V('zum-model-pajama-girl-5.jpg?v=1790588888','zum-flatlay-model-map-pajama-girl-5.png?v=1790588894'),
+                    V('zum-model-pajama-girl-6.jpg?v=1790588916','zum-flatlay-model-map-pajama-girl-6.png?v=1790588923'),
+                    V('zum-model-pajama-girl-7.jpg?v=1790588929','zum-flatlay-model-map-pajama-girl-7.png?v=1790588935') ] },
   // men's & women's pajama: four flatlays (the flat-laid -1 photo with folded pants + the white mockup with top and pants apart + a top-only and a
   // pants-only product shot), then on-model photos (-2..-11, women -12).
-  menPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-men-1.jpg?v=1789642232','zum-flatlay-model-map-pajama-men-1.png?v=1789461023',0.612,[0.474,0.373]),
-                      V('zum-flatlay-mock-men-pajama.png?v=1789642229','zum-flatlay-map-men-pajama.png?v=1789460957',0.3989,[0.319,0.264]),
-                      V('zum-flatlay-mock-men-pajama-top.png?v=1789642235','zum-flatlay-map-men-pajama-top.png?v=1789461011',0.612,[0.498,0.418]),
-                      V('zum-flatlay-mock-men-pajama-pants.png?v=1789642238','zum-flatlay-map-men-pajama-pants.png?v=1789461017',0.4711,[10,10]) ],
-              models:[ V('zum-model-pajama-men-2.jpg?v=1789642241','zum-flatlay-model-map-pajama-men-2.png?v=1789461029',0.3565,[0.509,0.307]),
-                       V('zum-model-pajama-men-3.jpg?v=1789642243','zum-flatlay-model-map-pajama-men-3.png?v=1789461035',0.52,[0.581,0.53]),
-                       V('zum-model-pajama-men-4.jpg?v=1789642246','zum-flatlay-model-map-pajama-men-4.png?v=1791455858',0.7836,[0.552,0.641]),
-                       V('zum-model-pajama-men-5.jpg?v=1789642249','zum-flatlay-model-map-pajama-men-5.png?v=1789461047',0.6388,[0.544,0.552]),
-                       V('zum-model-pajama-men-6.jpg?v=1789642252','zum-flatlay-model-map-pajama-men-6.png?v=1789461053',0.6512,[0.507,0.615]),
-                       V('zum-model-pajama-men-7.jpg?v=1789642255','zum-flatlay-model-map-pajama-men-7.png?v=1789461059',0.67,[0.53,0.601]),
-                       V('zum-model-pajama-men-8.jpg?v=1789642258','zum-flatlay-model-map-pajama-men-8.png?v=1789461614',0.4708,[10,10]),
-                       V('zum-model-pajama-men-9.jpg?v=1789642260','zum-flatlay-model-map-pajama-men-9.png?v=1789461620',0.848),
-                       V('zum-model-pajama-men-10.jpg?v=1789642263','zum-flatlay-model-map-pajama-men-10.png?v=1789461065',2.176),
-                       V('zum-model-pajama-men-11.jpg?v=1789642267','zum-flatlay-model-map-pajama-men-11.png?v=1789380839',1.84) ] },
-  // bodyRef = the flat whose body is whole: it gives br = body width / pattern width for every view (default flats[0]).
+  menPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-men-1.jpg?v=1789642232','zum-flatlay-model-map-pajama-men-1.png?v=1789461023'),
+                      V('zum-flatlay-mock-men-pajama.png?v=1789642229','zum-flatlay-map-men-pajama.png?v=1789460957'),
+                      V('zum-flatlay-mock-men-pajama-top.png?v=1789642235','zum-flatlay-map-men-pajama-top.png?v=1789461011'),
+                      V('zum-flatlay-mock-men-pajama-pants.png?v=1789642238','zum-flatlay-map-men-pajama-pants.png?v=1789461017') ],
+              models:[ V('zum-model-pajama-men-2.jpg?v=1789642241','zum-flatlay-model-map-pajama-men-2.png?v=1789461029'),
+                       V('zum-model-pajama-men-3.jpg?v=1789642243','zum-flatlay-model-map-pajama-men-3.png?v=1789461035'),
+                       V('zum-model-pajama-men-4.jpg?v=1789642246','zum-flatlay-model-map-pajama-men-4.png?v=1791455858'),
+                       V('zum-model-pajama-men-5.jpg?v=1789642249','zum-flatlay-model-map-pajama-men-5.png?v=1789461047'),
+                       V('zum-model-pajama-men-6.jpg?v=1789642252','zum-flatlay-model-map-pajama-men-6.png?v=1789461053'),
+                       V('zum-model-pajama-men-7.jpg?v=1789642255','zum-flatlay-model-map-pajama-men-7.png?v=1789461059'),
+                       V('zum-model-pajama-men-8.jpg?v=1789642258','zum-flatlay-model-map-pajama-men-8.png?v=1789461614'),
+                       V('zum-model-pajama-men-9.jpg?v=1789642260','zum-flatlay-model-map-pajama-men-9.png?v=1789461620'),
+                       V('zum-model-pajama-men-10.jpg?v=1789642263','zum-flatlay-model-map-pajama-men-10.png?v=1789461065'),
+                       V('zum-model-pajama-men-11.jpg?v=1789642267','zum-flatlay-model-map-pajama-men-11.png?v=1789380839') ] },
+  // bodyRef = the flat print-area-tuner.html shows as the reference (default flats[0]).
   // bc = Photoshop px on the mock / mock size (2026-10-08 list from the user; 11 kept from 2026-10-07: a pants shot,
   // only the hem of the top in frame, so the body centre sits above it). bc [10,10] = far outside the frame: no print on the body.
-  womenPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-women-1.jpg?v=1791539391','zum-flatlay-model-map-pajama-women-1.png?v=1791539402',0.82,[0.385,0.38]),
-                        V('zum-flatlay-mock-women-pajama.png?v=1789642270','zum-flatlay-map-women-pajama.png?v=1789030368',0.6257,[0.304,0.286]),
-                        V('zum-flatlay-mock-women-pajama-top.png?v=1789642276','zum-flatlay-map-women-pajama-top.png?v=1789380947',1.02,[0.512,0.487]),
-                        V('zum-flatlay-mock-women-pajama-pants.png?v=1789642279','zum-flatlay-map-women-pajama-pants.png?v=1789380953',0.776) ],
-                models:[ V('zum-model-pajama-women-2.jpg?v=1789642282','zum-flatlay-model-map-pajama-women-2.png?v=1791455863',0.4746,[0.484,0.339]),
-                         V('zum-model-pajama-women-3.jpg?v=1789642284','zum-flatlay-model-map-pajama-women-3.png?v=1789030387',0.7907,[0.554,0.45]),
-                         V('zum-model-pajama-women-4.jpg?v=1789642287','zum-flatlay-model-map-pajama-women-4.png?v=1791455868',1.3696,[0.506,0.661]),
-                         V('zum-model-pajama-women-5.jpg?v=1789642290','zum-flatlay-model-map-pajama-women-5.png?v=1789030390',0.7907,[0.456,0.504]),
-                         V('zum-model-pajama-women-6.jpg?v=1789642293','zum-flatlay-model-map-pajama-women-6.png?v=1789030392',0.805,[0.502,0.605]),
-                         V('zum-model-pajama-women-7.jpg?v=1789642296','zum-flatlay-model-map-pajama-women-7.png?v=1791455820',1.0181,[0.343,0.49]),
-                         V('zum-model-pajama-women-8.jpg?v=1790588312','zum-flatlay-model-map-pajama-women-8.png?v=1791371243',1.1222,[0.822,0.309]),
-                         V('zum-model-pajama-women-9.jpg?v=1789642301','zum-flatlay-model-map-pajama-women-9.png?v=1789380882',0.776),
-                         V('zum-model-pajama-women-10.jpg?v=1789642304','zum-flatlay-model-map-pajama-women-10.png?v=1789380888',1.505),
-                         V('zum-model-pajama-women-11.jpg?v=1789642307','zum-flatlay-model-map-pajama-women-11.png?v=1789380894',1.529,[0.527,-0.2]),
-                         V('zum-model-pajama-women-12.jpg?v=1790656952','zum-flatlay-model-map-pajama-women-12.png?v=1790656944',2.25,[0.083,0.844]) ] },
+  womenPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-women-1.jpg?v=1791539391','zum-flatlay-model-map-pajama-women-1.png?v=1791539402'),
+                        V('zum-flatlay-mock-women-pajama.png?v=1789642270','zum-flatlay-map-women-pajama.png?v=1789030368'),
+                        V('zum-flatlay-mock-women-pajama-top.png?v=1789642276','zum-flatlay-map-women-pajama-top.png?v=1789380947'),
+                        V('zum-flatlay-mock-women-pajama-pants.png?v=1789642279','zum-flatlay-map-women-pajama-pants.png?v=1789380953') ],
+                models:[ V('zum-model-pajama-women-2.jpg?v=1789642282','zum-flatlay-model-map-pajama-women-2.png?v=1791455863'),
+                         V('zum-model-pajama-women-3.jpg?v=1789642284','zum-flatlay-model-map-pajama-women-3.png?v=1789030387'),
+                         V('zum-model-pajama-women-4.jpg?v=1789642287','zum-flatlay-model-map-pajama-women-4.png?v=1791455868'),
+                         V('zum-model-pajama-women-5.jpg?v=1789642290','zum-flatlay-model-map-pajama-women-5.png?v=1789030390'),
+                         V('zum-model-pajama-women-6.jpg?v=1789642293','zum-flatlay-model-map-pajama-women-6.png?v=1789030392'),
+                         V('zum-model-pajama-women-7.jpg?v=1789642296','zum-flatlay-model-map-pajama-women-7.png?v=1791455820'),
+                         V('zum-model-pajama-women-8.jpg?v=1790588312','zum-flatlay-model-map-pajama-women-8.png?v=1791371243'),
+                         V('zum-model-pajama-women-9.jpg?v=1789642301','zum-flatlay-model-map-pajama-women-9.png?v=1789380882'),
+                         V('zum-model-pajama-women-10.jpg?v=1789642304','zum-flatlay-model-map-pajama-women-10.png?v=1789380888'),
+                         V('zum-model-pajama-women-11.jpg?v=1789642307','zum-flatlay-model-map-pajama-women-11.png?v=1789380894'),
+                         V('zum-model-pajama-women-12.jpg?v=1790656952','zum-flatlay-model-map-pajama-women-12.png?v=1790656944') ] },
   // blanket: two flatlay product shots, then lifestyle photos numbered on from 3 (view ids stay unique vs the flats).
-  blanket:{ flats:[ V('zum-flatlay-mock-blanket-1.jpg?v=1789654139','zum-flatlay-map-blanket-1.png?v=1791539920',1),
-                    V('zum-flatlay-mock-blanket-2.jpg?v=1789654142','zum-flatlay-map-blanket-2.png?v=1789468080',0.75) ],
-            models:[ V('zum-model-blanket-3.jpg?v=1790764478','zum-flatlay-model-map-blanket-3.png?v=1790764481',0.9),
-                     V('zum-model-blanket-4.jpg?v=1790764485','zum-flatlay-model-map-blanket-4.png?v=1790764489',1),
-                     V('zum-model-blanket-5.jpg?v=1790764493','zum-flatlay-model-map-blanket-5.png?v=1790764496',0.65),
-                     V('zum-model-blanket-6.jpg?v=1790764500','zum-flatlay-model-map-blanket-6.png?v=1790764503',1),
-                     V('zum-model-blanket-7.jpg?v=1790834495','zum-flatlay-model-map-blanket-7.png?v=1790764511',0.6347) ] },
-  sleepbag:{ flats:[ V('zum-flatlay-mock-sleepbag.jpg?v=1789654145','zum-flatlay-map-sleepbag.png?v=1791258021',1.1,[0.489,0.567]) ],
-             models:[ V('zum-model-sleepbag-1.jpg?v=1790764431','zum-flatlay-model-map-sleepbag-1.png?v=1791257980',1.05,[0.518,0.738]),
-                      V('zum-model-sleepbag-2.jpg?v=1790764450','zum-flatlay-model-map-sleepbag-2.png?v=1791257998',1.4487,[0.505,0.96]),
-                      V('zum-model-sleepbag-3.jpg?v=1790764458','zum-flatlay-model-map-sleepbag-3.png?v=1791258005',1.4,[0.0,0.797]),
-                      V('zum-model-sleepbag-4.jpg?v=1790764465','zum-flatlay-model-map-sleepbag-4.png?v=1791258013',1) ] },
+  blanket:{ flats:[ V('zum-flatlay-mock-blanket-1.jpg?v=1789654139','zum-flatlay-map-blanket-1.png?v=1791539920'),
+                    V('zum-flatlay-mock-blanket-2.jpg?v=1789654142','zum-flatlay-map-blanket-2.png?v=1789468080') ],
+            models:[ V('zum-model-blanket-3.jpg?v=1790764478','zum-flatlay-model-map-blanket-3.png?v=1790764481'),
+                     V('zum-model-blanket-4.jpg?v=1790764485','zum-flatlay-model-map-blanket-4.png?v=1790764489'),
+                     V('zum-model-blanket-5.jpg?v=1790764493','zum-flatlay-model-map-blanket-5.png?v=1790764496'),
+                     V('zum-model-blanket-6.jpg?v=1790764500','zum-flatlay-model-map-blanket-6.png?v=1790764503'),
+                     V('zum-model-blanket-7.jpg?v=1790834495','zum-flatlay-model-map-blanket-7.png?v=1790764511') ] },
+  sleepbag:{ flats:[ V('zum-flatlay-mock-sleepbag.jpg?v=1789654145','zum-flatlay-map-sleepbag.png?v=1791258021') ],
+             models:[ V('zum-model-sleepbag-1.jpg?v=1790764431','zum-flatlay-model-map-sleepbag-1.png?v=1791257980'),
+                      V('zum-model-sleepbag-2.jpg?v=1790764450','zum-flatlay-model-map-sleepbag-2.png?v=1791257998'),
+                      V('zum-model-sleepbag-3.jpg?v=1790764458','zum-flatlay-model-map-sleepbag-3.png?v=1791258005'),
+                      V('zum-model-sleepbag-4.jpg?v=1790764465','zum-flatlay-model-map-sleepbag-4.png?v=1791258013') ] },
   // blanket hoodie: one flatlay product shot, then on-model photos.
-  blanketHoodie:{ flats:[ V('zum-flatlay-mock-blanket-hoodie-flat.jpg?v=1790848909','zum-flatlay-map-blanket-hoodie.png?v=1790848916',0.9,[0.5,0.653]) ],
-                  models:[ V('zum-model-blanket-hoodie-1.jpg?v=1790764522','zum-flatlay-model-map-blanket-hoodie-1.png?v=1790834479',0.9),
-                           V('zum-model-blanket-hoodie-2.jpg?v=1790764530','zum-flatlay-model-map-blanket-hoodie-2.png?v=1790834489',1.35),
-                           V('zum-model-blanket-hoodie-3.jpg?v=1790834289','zum-flatlay-model-map-blanket-hoodie-3.png?v=1790834293',1.08),
-                           V('zum-model-blanket-hoodie-4.jpg?v=1791452944','zum-flatlay-model-map-blanket-hoodie-4.png?v=1791452923',1.55,[0.451,0.991]) ] },
+  blanketHoodie:{ flats:[ V('zum-flatlay-mock-blanket-hoodie-flat.jpg?v=1790848909','zum-flatlay-map-blanket-hoodie.png?v=1790848916') ],
+                  models:[ V('zum-model-blanket-hoodie-1.jpg?v=1790764522','zum-flatlay-model-map-blanket-hoodie-1.png?v=1790834479'),
+                           V('zum-model-blanket-hoodie-2.jpg?v=1790764530','zum-flatlay-model-map-blanket-hoodie-2.png?v=1790834489'),
+                           V('zum-model-blanket-hoodie-3.jpg?v=1790834289','zum-flatlay-model-map-blanket-hoodie-3.png?v=1790834293'),
+                           V('zum-model-blanket-hoodie-4.jpg?v=1791452944','zum-flatlay-model-map-blanket-hoodie-4.png?v=1791452923') ] },
   // crewneck sweatshirt (kids): one flatlay product shot, then on-model photos. Mock file carries -flat because the plain
   // name is held by an older unrelated upload.
-  sweatshirt:{ flats:[ V('zum-flatlay-mock-sweatshirt-flat.jpg?v=1791364746','zum-flatlay-map-sweatshirt.png?v=1791364750',1.08,[0.497,0.479]) ],
-               models:[ V('zum-model-sweatshirt-1.jpg?v=1791364754','zum-flatlay-model-map-sweatshirt-1.png?v=1791364758',1.082,[0.488,0.719]),
-                        V('zum-model-sweatshirt-2.jpg?v=1791364768','zum-flatlay-model-map-sweatshirt-2.png?v=1791364772',1.04,[0.519,0.659]),
-                        V('zum-model-sweatshirt-3.jpg?v=1791364776','zum-flatlay-model-map-sweatshirt-3.png?v=1791364781',1.318,[0.402,0.508]),
-                        V('zum-model-sweatshirt-4.jpg?v=1794907200','zum-flatlay-model-map-sweatshirt-4.png?v=1794907214',0.7182,[0.581,0.557]),
-                        V('zum-model-sweatshirt-5.jpg?v=1794907221','zum-flatlay-model-map-sweatshirt-5.png?v=1794907227',0.9692,[0.511,0.66]) ] },
+  sweatshirt:{ flats:[ V('zum-flatlay-mock-sweatshirt-flat.jpg?v=1791364746','zum-flatlay-map-sweatshirt.png?v=1791364750') ],
+               models:[ V('zum-model-sweatshirt-1.jpg?v=1791364754','zum-flatlay-model-map-sweatshirt-1.png?v=1791364758'),
+                        V('zum-model-sweatshirt-2.jpg?v=1791364768','zum-flatlay-model-map-sweatshirt-2.png?v=1791364772'),
+                        V('zum-model-sweatshirt-3.jpg?v=1791364776','zum-flatlay-model-map-sweatshirt-3.png?v=1791364781'),
+                        V('zum-model-sweatshirt-4.jpg?v=1794907200','zum-flatlay-model-map-sweatshirt-4.png?v=1794907214'),
+                        V('zum-model-sweatshirt-5.jpg?v=1794907221','zum-flatlay-model-map-sweatshirt-5.png?v=1794907227') ] },
   // zip hoodie (kids): one flatlay product shot, then on-model photos; all-over only (NO_PLACEMENT). Mock file carries -flat
   // because the plain name is held by an older unrelated upload.
-  zipHoodie:{ flats:[ V('zum-flatlay-mock-zip-hoodie-flat.jpg?v=1791452918','zum-flatlay-map-zip-hoodie.png?v=1791456122',1.08,[0.593,0.7]) ],
-              models:[ V('zum-model-zip-hoodie-1.jpg?v=1791452949','zum-flatlay-model-map-zip-hoodie-1.png?v=1791452929',1.42),
-                       V('zum-model-zip-hoodie-2.jpg?v=1791452954','zum-flatlay-model-map-zip-hoodie-2.png?v=1791452934',0.63),
-                       V('zum-model-zip-hoodie-3.jpg?v=1791452959','zum-flatlay-model-map-zip-hoodie-3.png?v=1791452939',1.2) ] },
+  zipHoodie:{ flats:[ V('zum-flatlay-mock-zip-hoodie-flat.jpg?v=1791452918','zum-flatlay-map-zip-hoodie.png?v=1791456122') ],
+              models:[ V('zum-model-zip-hoodie-1.jpg?v=1791452949','zum-flatlay-model-map-zip-hoodie-1.png?v=1791452929'),
+                       V('zum-model-zip-hoodie-2.jpg?v=1791452954','zum-flatlay-model-map-zip-hoodie-2.png?v=1791452934'),
+                       V('zum-model-zip-hoodie-3.jpg?v=1791452959','zum-flatlay-model-map-zip-hoodie-3.png?v=1791452939') ] },
   // men's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
-  menTshirt:{ flats:[ V('zum-flatlay-mock-men-tshirt.jpg?v=1796270419','zum-flatlay-map-men-tshirt.png?v=1796270430',1,[0.497,0.377]) ],
-             models:[ V('zum-model-men-tshirt-1.jpg?v=1796270493','zum-flatlay-model-map-men-tshirt-1.png?v=1796270448',1.14,[0.492,0.533]),
-                      V('zum-model-men-tshirt-2.jpg?v=1796270499','zum-flatlay-model-map-men-tshirt-2.png?v=1796270453',1.06,[0.503,0.463]),
-                      V('zum-model-men-tshirt-3.jpg?v=1796270505','zum-flatlay-model-map-men-tshirt-3.png?v=1796270459',0.94,[0.498,0.453]),
-                      V('zum-model-men-tshirt-4.jpg?v=1796270512','zum-flatlay-model-map-men-tshirt-4.png?v=1796270465',1.11,[0.505,0.52]),
-                      V('zum-model-men-tshirt-5.jpg?v=1797578340','zum-flatlay-model-map-men-tshirt-5.png?v=1797566584',1.02,[0.5,0.5]),
-                      V('zum-model-men-tshirt-6.jpg?v=1797566603','zum-flatlay-model-map-men-tshirt-6.png?v=1797566586',1.59,[0.073,0.67]),
-                      V('zum-model-men-tshirt-7.jpg?v=1797566632','zum-flatlay-model-map-men-tshirt-7.png?v=1797566615',1,[0.48,0.55]),
-                      V('zum-model-men-tshirt-8.jpg?v=1797566635','zum-flatlay-model-map-men-tshirt-8.png?v=1797566617',0.74,[0.5,0.5]),
-                      V('zum-model-men-tshirt-9.jpg?v=1797566638','zum-flatlay-model-map-men-tshirt-9.png?v=1797566619',1.5,[0.56,0.5]) ] },
+  menTshirt:{ flats:[ V('zum-flatlay-mock-men-tshirt.jpg?v=1796270419','zum-flatlay-map-men-tshirt.png?v=1796270430') ],
+             models:[ V('zum-model-men-tshirt-1.jpg?v=1796270493','zum-flatlay-model-map-men-tshirt-1.png?v=1796270448'),
+                      V('zum-model-men-tshirt-2.jpg?v=1796270499','zum-flatlay-model-map-men-tshirt-2.png?v=1796270453'),
+                      V('zum-model-men-tshirt-3.jpg?v=1796270505','zum-flatlay-model-map-men-tshirt-3.png?v=1796270459'),
+                      V('zum-model-men-tshirt-4.jpg?v=1796270512','zum-flatlay-model-map-men-tshirt-4.png?v=1796270465'),
+                      V('zum-model-men-tshirt-5.jpg?v=1797578340','zum-flatlay-model-map-men-tshirt-5.png?v=1797566584'),
+                      V('zum-model-men-tshirt-6.jpg?v=1797566603','zum-flatlay-model-map-men-tshirt-6.png?v=1797566586'),
+                      V('zum-model-men-tshirt-7.jpg?v=1797566632','zum-flatlay-model-map-men-tshirt-7.png?v=1797566615'),
+                      V('zum-model-men-tshirt-8.jpg?v=1797566635','zum-flatlay-model-map-men-tshirt-8.png?v=1797566617'),
+                      V('zum-model-men-tshirt-9.jpg?v=1797566638','zum-flatlay-model-map-men-tshirt-9.png?v=1797566619') ] },
   // women's crewneck sweatshirt (2026-12-03): one flatlay product shot, then on-model photos; bc not tuned yet
-  womenSweatshirt:{ flats:[ V('zum-flatlay-mock-women-sweatshirt.jpg?v=1796270442','zum-flatlay-map-women-sweatshirt.png?v=1796270436',1.09,[0.495,0.421]) ],
-                   models:[ V('zum-model-women-sweatshirt-1.jpg?v=1796270518','zum-flatlay-model-map-women-sweatshirt-1.png?v=1796270471',0.9,[0.462,0.475]),
-                            V('zum-model-women-sweatshirt-2.jpg?v=1796270524','zum-flatlay-model-map-women-sweatshirt-2.png?v=1796270477',1.1,[0.503,0.535]),
-                            V('zum-model-women-sweatshirt-3.jpg?v=1796270530','zum-flatlay-model-map-women-sweatshirt-3.png?v=1796270482',1.14,[0.483,0.332]),
-                            V('zum-model-women-sweatshirt-4.jpg?v=1796270536','zum-flatlay-model-map-women-sweatshirt-4.png?v=1796270488',0.94,[0.483,0.526]) ] },
+  womenSweatshirt:{ flats:[ V('zum-flatlay-mock-women-sweatshirt.jpg?v=1796270442','zum-flatlay-map-women-sweatshirt.png?v=1796270436') ],
+                   models:[ V('zum-model-women-sweatshirt-1.jpg?v=1796270518','zum-flatlay-model-map-women-sweatshirt-1.png?v=1796270471'),
+                            V('zum-model-women-sweatshirt-2.jpg?v=1796270524','zum-flatlay-model-map-women-sweatshirt-2.png?v=1796270477'),
+                            V('zum-model-women-sweatshirt-3.jpg?v=1796270530','zum-flatlay-model-map-women-sweatshirt-3.png?v=1796270482'),
+                            V('zum-model-women-sweatshirt-4.jpg?v=1796270536','zum-flatlay-model-map-women-sweatshirt-4.png?v=1796270488') ] },
   // crewneck t-shirt (kids, 2026-12-03): one flatlay product shot, then on-model photos
-  kidTshirt:{ flats:[ V('zum-flatlay-mock-kid-tshirt.jpg?v=1796271317','zum-flatlay-map-kid-tshirt.png?v=1796271326',1.15,[0.506,0.422]) ],
-             models:[ V('zum-model-kid-tshirt-1.jpg?v=1796271354','zum-flatlay-model-map-kid-tshirt-1.png?v=1796271332',0.99,[0.56,0.53]),
-                      V('zum-model-kid-tshirt-2.jpg?v=1796271361','zum-flatlay-model-map-kid-tshirt-2.png?v=1796271337',1.43,[0.5,0.39]),
-                      V('zum-model-kid-tshirt-3.jpg?v=1796271367','zum-flatlay-model-map-kid-tshirt-3.png?v=1796271343',0.90,[0.506,0.633]),
-                      V('zum-model-kid-tshirt-4.jpg?v=1796271373','zum-flatlay-model-map-kid-tshirt-4.png?v=1796271348',1.32,[0.53,0.447]),
-                      V('zum-model-kid-tshirt-5.jpg?v=1797566551','zum-flatlay-model-map-kid-tshirt-5.png?v=1797566554',1.28,[0.46,0.453]),
-                      V('zum-model-kid-tshirt-6.jpg?v=1797566589','zum-flatlay-model-map-kid-tshirt-6.png?v=1797566575',1.8,[0.138,0.591]),
-                      V('zum-model-kid-tshirt-7.jpg?v=1797566592','zum-flatlay-model-map-kid-tshirt-7.png?v=1797566578',1.9,[0.508,0.552]),
-                      V('zum-model-kid-tshirt-8.jpg?v=1797578346','zum-flatlay-model-map-kid-tshirt-8.png?v=1797566580',1.41,[0.461,0.543]),
-                      V('zum-model-kid-tshirt-9.jpg?v=1797566598','zum-flatlay-model-map-kid-tshirt-9.png?v=1797566582',1.18,[0.487,0.459]) ] },
+  kidTshirt:{ flats:[ V('zum-flatlay-mock-kid-tshirt.jpg?v=1796271317','zum-flatlay-map-kid-tshirt.png?v=1796271326') ],
+             models:[ V('zum-model-kid-tshirt-1.jpg?v=1796271354','zum-flatlay-model-map-kid-tshirt-1.png?v=1796271332'),
+                      V('zum-model-kid-tshirt-2.jpg?v=1796271361','zum-flatlay-model-map-kid-tshirt-2.png?v=1796271337'),
+                      V('zum-model-kid-tshirt-3.jpg?v=1796271367','zum-flatlay-model-map-kid-tshirt-3.png?v=1796271343'),
+                      V('zum-model-kid-tshirt-4.jpg?v=1796271373','zum-flatlay-model-map-kid-tshirt-4.png?v=1796271348'),
+                      V('zum-model-kid-tshirt-5.jpg?v=1797566551','zum-flatlay-model-map-kid-tshirt-5.png?v=1797566554'),
+                      V('zum-model-kid-tshirt-6.jpg?v=1797566589','zum-flatlay-model-map-kid-tshirt-6.png?v=1797566575'),
+                      V('zum-model-kid-tshirt-7.jpg?v=1797566592','zum-flatlay-model-map-kid-tshirt-7.png?v=1797566578'),
+                      V('zum-model-kid-tshirt-8.jpg?v=1797578346','zum-flatlay-model-map-kid-tshirt-8.png?v=1797566580'),
+                      V('zum-model-kid-tshirt-9.jpg?v=1797566598','zum-flatlay-model-map-kid-tshirt-9.png?v=1797566582') ] },
   // women's crewneck t-shirt (2026-12-03): one flatlay product shot, then on-model photos
-  womenTshirt:{ flats:[ V('zum-flatlay-mock-women-tshirt.jpg?v=1796284084','zum-flatlay-map-women-tshirt.png?v=1796284090',1.20,[0.5,0.5]) ],
-               models:[ V('zum-model-women-tshirt-1.jpg?v=1796284131','zum-flatlay-model-map-women-tshirt-1.png?v=1796284108',1.57,[0.5,0.6]),
-                        V('zum-model-women-tshirt-2.jpg?v=1796284138','zum-flatlay-model-map-women-tshirt-2.png?v=1796284114',1.37,[0.536,0.518]),
-                        V('zum-model-women-tshirt-3.jpg?v=1796284144','zum-flatlay-model-map-women-tshirt-3.png?v=1796284120',0.9,[0.507,0.506]),
-                        V('zum-model-women-tshirt-4.jpg?v=1796284150','zum-flatlay-model-map-women-tshirt-4.png?v=1796284125',0.86,[0.524,0.528]),
-                        V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797566621',1.68,[0.64,0.59]),
-                        V('zum-model-women-tshirt-6.jpg?v=1797578319','zum-flatlay-model-map-women-tshirt-6.png?v=1797566623',1.29,[0.51,0.49]),
-                        V('zum-model-women-tshirt-7.jpg?v=1797566646','zum-flatlay-model-map-women-tshirt-7.png?v=1797566625',1.21,[0.5,0.5]),
-                        V('zum-model-women-tshirt-8.jpg?v=1797566648','zum-flatlay-model-map-women-tshirt-8.png?v=1797566627',1,[0.5,0.5]),
-                        V('zum-model-women-tshirt-9.jpg?v=1797566651','zum-flatlay-model-map-women-tshirt-9.png?v=1797566630',2.26,[0.11,0.48]) ] },
+  womenTshirt:{ flats:[ V('zum-flatlay-mock-women-tshirt.jpg?v=1796284084','zum-flatlay-map-women-tshirt.png?v=1796284090') ],
+               models:[ V('zum-model-women-tshirt-1.jpg?v=1796284131','zum-flatlay-model-map-women-tshirt-1.png?v=1796284108'),
+                        V('zum-model-women-tshirt-2.jpg?v=1796284138','zum-flatlay-model-map-women-tshirt-2.png?v=1796284114'),
+                        V('zum-model-women-tshirt-3.jpg?v=1796284144','zum-flatlay-model-map-women-tshirt-3.png?v=1796284120'),
+                        V('zum-model-women-tshirt-4.jpg?v=1796284150','zum-flatlay-model-map-women-tshirt-4.png?v=1796284125'),
+                        V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797566621'),
+                        V('zum-model-women-tshirt-6.jpg?v=1797578319','zum-flatlay-model-map-women-tshirt-6.png?v=1797566623'),
+                        V('zum-model-women-tshirt-7.jpg?v=1797566646','zum-flatlay-model-map-women-tshirt-7.png?v=1797566625'),
+                        V('zum-model-women-tshirt-8.jpg?v=1797566648','zum-flatlay-model-map-women-tshirt-8.png?v=1797566627'),
+                        V('zum-model-women-tshirt-9.jpg?v=1797566651','zum-flatlay-model-map-women-tshirt-9.png?v=1797566630'),
+                        PSD('mk-tshirt-women') ] },
   // compression socks (2026-12-14): on-model photos only, no flatlay; all-over only (NO_PLACEMENT)
   compressionSocks:{ flats:[],
-                     models:[ V('zum-model-compression-socks-1.jpg?v=1797231887','zum-flatlay-model-map-compression-socks-1.png?v=1797326305',1.09,[0.514,0.534]),
-                              V('zum-model-compression-socks-2.jpg?v=1797231894','zum-flatlay-model-map-compression-socks-2.png?v=1797326315',1,[0.67,0.59]),
-                              V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797326322',1.01,[0.5,0.57]),
-                              V('zum-model-compression-socks-4.jpg?v=1797388878','zum-flatlay-model-map-compression-socks-4.png?v=1797388856',1.16,[0.5,0.5]),
-                              V('zum-model-compression-socks-5.jpg?v=1797388885','zum-flatlay-model-map-compression-socks-5.png?v=1797388865',0.9,[0.5,0.524]),
-                              V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871',1.03,[0.5,0.62]),
-                              V('zum-model-compression-socks-7.jpg?v=1797755684','zum-flatlay-model-map-compression-socks-7.png?v=1797755703',1,[0.5,0.5]),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees
-                              V('zum-model-compression-socks-8.jpg?v=1797755716','zum-flatlay-model-map-compression-socks-8.png?v=1797755729',1.17,[0.52,0.5]),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees, bc mirrored with them
-                              V('zum-model-compression-socks-9.jpg?v=1797696578','zum-flatlay-model-map-compression-socks-9.png?v=1797696585',1.06,[0.5,0.5]),
-                              V('zum-model-compression-socks-10.jpg?v=1797696594','zum-flatlay-model-map-compression-socks-10.png?v=1797696601',1.18,[0.5,0.5]),
-                              V('zum-model-compression-socks-11.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-11.png?v=1797696567',1,[0.62,0.54]),
-                              V('zum-model-compression-socks-12.jpg?v=1797696584','zum-flatlay-model-map-compression-socks-12.png?v=1797696589',1,[0.48,0.5]),
-                              V('zum-model-compression-socks-13.jpg?v=1797696600','zum-flatlay-model-map-compression-socks-13.png?v=1797696607',1.12,[0.5,0.48]),
-                              V('zum-model-compression-socks-14.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-14.png?v=1797696568',0.94,[0.447,0.54]),
-                              V('zum-model-compression-socks-15.jpg?v=1797696581','zum-flatlay-model-map-compression-socks-15.png?v=1797696587',0.98,[0.59,0.5]),
-                              V('zum-model-compression-socks-16.jpg?v=1797696598','zum-flatlay-model-map-compression-socks-16.png?v=1797696604',0.98,[0.5,0.66]) ] },
+                     models:[ V('zum-model-compression-socks-1.jpg?v=1797231887','zum-flatlay-model-map-compression-socks-1.png?v=1797326305'),
+                              V('zum-model-compression-socks-2.jpg?v=1797231894','zum-flatlay-model-map-compression-socks-2.png?v=1797326315'),
+                              V('zum-model-compression-socks-3.jpg?v=1797231901','zum-flatlay-model-map-compression-socks-3.png?v=1797326322'),
+                              V('zum-model-compression-socks-4.jpg?v=1797388878','zum-flatlay-model-map-compression-socks-4.png?v=1797388856'),
+                              V('zum-model-compression-socks-5.jpg?v=1797388885','zum-flatlay-model-map-compression-socks-5.png?v=1797388865'),
+                              V('zum-model-compression-socks-6.jpg?v=1797388892','zum-flatlay-model-map-compression-socks-6.png?v=1797388871'),
+                              V('zum-model-compression-socks-7.jpg?v=1797755684','zum-flatlay-model-map-compression-socks-7.png?v=1797755703'),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees
+                              V('zum-model-compression-socks-8.jpg?v=1797755716','zum-flatlay-model-map-compression-socks-8.png?v=1797755729'),   // TEMPORARY (2026-12-20): mock + map turned 180 degrees, bc mirrored with them
+                              V('zum-model-compression-socks-9.jpg?v=1797696578','zum-flatlay-model-map-compression-socks-9.png?v=1797696585'),
+                              V('zum-model-compression-socks-10.jpg?v=1797696594','zum-flatlay-model-map-compression-socks-10.png?v=1797696601'),
+                              V('zum-model-compression-socks-11.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-11.png?v=1797696567'),
+                              V('zum-model-compression-socks-12.jpg?v=1797696584','zum-flatlay-model-map-compression-socks-12.png?v=1797696589'),
+                              V('zum-model-compression-socks-13.jpg?v=1797696600','zum-flatlay-model-map-compression-socks-13.png?v=1797696607'),
+                              V('zum-model-compression-socks-14.jpg?v=1797696561','zum-flatlay-model-map-compression-socks-14.png?v=1797696568'),
+                              V('zum-model-compression-socks-15.jpg?v=1797696581','zum-flatlay-model-map-compression-socks-15.png?v=1797696587'),
+                              V('zum-model-compression-socks-16.jpg?v=1797696598','zum-flatlay-model-map-compression-socks-16.png?v=1797696604'),
+                              PSD('mk-socks') ] },
 };
+for(const g in GARMENTS) { const files=printFiles(PRINT_SIZES[g]); for(const v of [...GARMENTS[g].flats, ...GARMENTS[g].models]) v.files=files; }
 const FLAT_KEYS=Object.keys(GARMENTS);
-const flatName=f=>f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
+const flatName=f=>f.name||f.mock.split('/').pop().replace(/^zum-(flatlay-mock|model)-/,'').replace(/\.(jpg|png).*$/,'');
 // view id for download names + the tick cache: mock filename minus zum-flatlay-mock- / zum-model- and the extension
 const viewId=flatName;
+for(const g in GARMENTS) for(const v of [...GARMENTS[g].flats, ...GARMENTS[g].models]) if(!v.json) v.json='mock-json/'+viewId(v)+'.json';
 // type code per garment, same codes as the TC forms (img_mockup_device.html)
 const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS', blanket:'BLK', sleepbag:'SLB', blanketHoodie:'BHD', sweatshirt:'CSS', zipHoodie:'ZHD', menTshirt:'MCT', womenSweatshirt:'WCS', kidTshirt:'CTS', womenTshirt:'WCT', compressionSocks:'CPS' };
 // ssshub mockup code per view (GET /api/v1/mockup-garments/{id}, 2026-09-29), keyed by viewId; used in download names.
@@ -692,59 +719,18 @@ const tierOf=v=>TIER[mocId(v).toUpperCase()];
 // whole words only (cowgirl stays), with the separator before them: pajama_girl_7 -> pajama_7, B_i20815-Girl2 -> B_i20815-2
 const noGender=n=>n.replace(/([-_ ]?)(?<![a-z])(?:boy|girl)s?(?![a-z])/gi,
   (m,sep,o,s)=>sep && /[a-z0-9]/i.test(s[o+m.length]||'') ? sep : '').replace(/^[-_ ]+/,'')||n;
-const modelName=m=>m.mock.split('/').pop().replace(/^zum-model-/,'').replace(/\.jpg.*$/,'');
+const modelName=m=>m.name||m.mock.split('/').pop().replace(/^zum-model-/,'').replace(/\.jpg.*$/,'');
 // model gender from the filename: boy / girl, or null when the photo is unisex (every garment but the kids pajama).
 const modelGender=m=>{ const n=modelName(m); return /(^|-)boy(-|$)/.test(n)?'boy':/(^|-)girl(-|$)/.test(n)?'girl':null; };
 // which models to show for the chosen gender: neutral -> all; boy/girl -> that gender + any unisex photo.
 const modelsFor=(g,sel)=>g.models.filter(m=>{ const mg=modelGender(m); return sel==='neutral'||mg===null||mg===sel; });
-// Print positions (Body + rest): a named set of per-photo numbers that replace a photo's own bc (and br, when given) for
-// the body print; a photo with no entry in a set keeps its own (the Default position). size = the Body print size the
+// Print positions (Body + rest): where on the Front file the body print's box lies (AT above). size = the Body print size the
 // slider takes when the position is chosen (the slider still moves after that); a position without size leaves the slider.
-// views: { '<view id>': { bc:[nx,ny], br? } }, view id = viewId(v) (mock file name minus zum-flatlay-mock- / zum-model-).
-// Set them in print-area-tuner.html (pick the position there, move the print, Copy) and paste the lines here.
 const POSITIONS={
   default:{ label:'Default' },
-  // Seeded 2026-11-13 by formula from each photo's own bc, moved in the body frame by a share of the body width
-  // (collar: up 0.12; heart: 0.20 to the image right = the wearer's left, up 0.25): a starting point, tune by eye in the tuner.
-  // a landscape file, a little closer to the collar than Default
-  collar:{ label:'Upper chest', views:{
-    'pajama':{bc:[0.442,0.282]}, 'pajama-long':{bc:[0.316,0.282]}, 'pajama-boy-1':{bc:[0.442,0.279]}, 'pajama-boy-2':{bc:[0.448,0.251]},
-    'pajama-boy-3':{bc:[0.602,0.319]}, 'pajama-girl-1':{bc:[0.437,0.379]}, 'pajama-girl-2':{bc:[0.474,0.253]}, 'pajama-girl-3':{bc:[0.542,0.337]},
-    'pajama-girl-5':{bc:[0.506,0.443]}, 'pajama-girl-6':{bc:[0.476,0.36]}, 'pajama-men-1':{bc:[0.473,0.325]}, 'men-pajama':{bc:[0.319,0.232]},
-    'men-pajama-top':{bc:[0.498,0.369]}, 'pajama-men-2':{bc:[0.51,0.279]}, 'pajama-men-3':{bc:[0.582,0.489]}, 'pajama-men-4':{bc:[0.544,0.579]},
-    'pajama-men-5':{bc:[0.551,0.502]}, 'pajama-men-6':{bc:[0.517,0.564]}, 'pajama-men-7':{bc:[0.544,0.549]}, 'pajama-women-1':{bc:[0.385,0.341]},
-    'women-pajama':{bc:[0.304,0.256]}, 'women-pajama-top':{bc:[0.512,0.438]}, 'pajama-women-2':{bc:[0.484,0.316]}, 'pajama-women-3':{bc:[0.445,0.51]},
-    'pajama-women-4':{bc:[0.498,0.596]}, 'pajama-women-5':{bc:[0.457,0.466]}, 'pajama-women-6':{bc:[0.507,0.546]}, 'pajama-women-7':{bc:[0.334,0.432]},
-    'pajama-women-8':{bc:[0.851,0.234]}, 'pajama-women-11':{bc:[0.548,-0.271]}, 'pajama-women-12':{bc:[0.096,0.734]}, 'sleepbag':{bc:[0.489,0.518]},
-    'sleepbag-1':{bc:[0.518,0.691]}, 'sleepbag-2':{bc:[0.502,0.895]}, 'sleepbag-3':{bc:[0.057,0.754]}, 'sleepbag-4':{bc:[0.522,0.607]},
-    'blanket-hoodie-flat':{bc:[0.5,0.599]}, 'blanket-hoodie-1':{bc:[0.512,0.552]}, 'blanket-hoodie-2':{bc:[0.508,0.567]}, 'blanket-hoodie-3':{bc:[0.491,0.414]},
-    'blanket-hoodie-4':{bc:[0.469,0.899]}, 'sweatshirt-flat':{bc:[0.497,0.429]}, 'sweatshirt-1':{bc:[0.498,0.67]}, 'sweatshirt-2':{bc:[0.52,0.611]},
-    'sweatshirt-3':{bc:[0.406,0.448]}, 'sweatshirt-4':{bc:[0.581,0.527]}, 'sweatshirt-5':{bc:[0.511,0.62]},
-    'women-sweatshirt':{bc:[0.495,0.421]}, 'women-sweatshirt-1':{bc:[0.462,0.475]}, 'women-sweatshirt-2':{bc:[0.503,0.535]}, 'women-sweatshirt-3':{bc:[0.483,0.332]},
-    'women-sweatshirt-4':{bc:[0.483,0.526]}, 'kid-tshirt':{bc:[0.506,0.422]}, 'kid-tshirt-1':{bc:[0.56,0.53]}, 'kid-tshirt-2':{bc:[0.5,0.39]},
-    'kid-tshirt-3':{bc:[0.506,0.583]}, 'kid-tshirt-4':{bc:[0.53,0.447]}, 'men-tshirt':{bc:[0.497,0.377]}, 'men-tshirt-1':{bc:[0.492,0.533]},
-    'men-tshirt-2':{bc:[0.503,0.463]}, 'men-tshirt-3':{bc:[0.498,0.453]}, 'men-tshirt-4':{bc:[0.505,0.52]} } },
-  // a small print over the wearer's heart
-  heart:{ label:'Over heart', size:0.4, views:{
-    'pajama':{bc:[0.503,0.25]}, 'pajama-long':{bc:[0.376,0.25]}, 'pajama-boy-1':{bc:[0.556,0.224]}, 'pajama-boy-2':{bc:[0.551,0.189]},
-    'pajama-boy-3':{bc:[0.734,0.301]}, 'pajama-girl-1':{bc:[0.562,0.302]}, 'pajama-girl-2':{bc:[0.573,0.199]}, 'pajama-girl-3':{bc:[0.653,0.291]},
-    'pajama-girl-5':{bc:[0.623,0.379]}, 'pajama-girl-6':{bc:[0.588,0.294]}, 'pajama-men-1':{bc:[0.574,0.271]}, 'men-pajama':{bc:[0.385,0.198]},
-    'men-pajama-top':{bc:[0.599,0.316]}, 'pajama-men-2':{bc:[0.57,0.25]}, 'pajama-men-3':{bc:[0.67,0.446]}, 'pajama-men-4':{bc:[0.664,0.502]},
-    'pajama-men-5':{bc:[0.663,0.456]}, 'pajama-men-6':{bc:[0.634,0.522]}, 'pajama-men-7':{bc:[0.666,0.511]}, 'pajama-women-1':{bc:[0.469,0.285]},
-    'women-pajama':{bc:[0.366,0.218]}, 'women-pajama-top':{bc:[0.617,0.368]}, 'pajama-women-2':{bc:[0.537,0.277]}, 'pajama-women-3':{bc:[0.554,0.45]},
-    'pajama-women-4':{bc:[0.623,0.491]}, 'pajama-women-5':{bc:[0.561,0.412]}, 'pajama-women-6':{bc:[0.595,0.505]}, 'pajama-women-7':{bc:[0.45,0.359]},
-    'pajama-women-8':{bc:[0.948,0.207]}, 'pajama-women-11':{bc:[0.719,-0.32]}, 'pajama-women-12':{bc:[0.336,0.595]}, 'sleepbag':{bc:[0.591,0.465]},
-    'sleepbag-1':{bc:[0.615,0.64]}, 'sleepbag-2':{bc:[0.633,0.822]}, 'sleepbag-3':{bc:[0.206,0.784]}, 'sleepbag-4':{bc:[0.607,0.551]},
-    'blanket-hoodie-flat':{bc:[0.612,0.541]}, 'blanket-hoodie-1':{bc:[0.633,0.522]}, 'blanket-hoodie-2':{bc:[0.676,0.479]}, 'blanket-hoodie-3':{bc:[0.648,0.399]},
-    'blanket-hoodie-4':{bc:[0.679,0.825]}, 'sweatshirt-flat':{bc:[0.6,0.376]}, 'sweatshirt-1':{bc:[0.612,0.63]}, 'sweatshirt-2':{bc:[0.621,0.56]},
-    'sweatshirt-3':{bc:[0.537,0.388]}, 'sweatshirt-4':{bc:[0.649,0.48]}, 'sweatshirt-5':{bc:[0.634,0.583]},
-    'women-sweatshirt':{bc:[0.596,0.361]}, 'women-sweatshirt-1':{bc:[0.541,0.428]}, 'women-sweatshirt-2':{bc:[0.645,0.482]}, 'women-sweatshirt-3':{bc:[0.599,0.267]},
-    'women-sweatshirt-4':{bc:[0.578,0.46]}, 'kid-tshirt':{bc:[0.622,0.366]}, 'kid-tshirt-1':{bc:[0.641,0.483]}, 'kid-tshirt-2':{bc:[0.649,0.31]},
-    'kid-tshirt-3':{bc:[0.625,0.526]}, 'kid-tshirt-4':{bc:[0.637,0.374]}, 'men-tshirt':{bc:[0.628,0.311]}, 'men-tshirt-1':{bc:[0.613,0.482]},
-    'men-tshirt-2':{bc:[0.61,0.385]}, 'men-tshirt-3':{bc:[0.578,0.396]}, 'men-tshirt-4':{bc:[0.609,0.454]} } },
+  collar:{ label:'Upper chest' },   // a landscape file, a little closer to the collar than Default
+  heart:{ label:'Over heart', size:0.4 },   // a small print over the wearer's heart
 };
-// the view as the body print reads it under a position: its own numbers, replaced by the position's where it has them
-const posView=(v,pos)=>{ const o=POSITIONS[pos]&&POSITIONS[pos].views&&POSITIONS[pos].views[viewId(v)]; return o?{ ...v, ...o }:v; };
 // ===== END GARMENT DATA =====
 
 // ===== SHARED BLOCK: compositor engine - byte-identical in pattern-mockup.html, zum_prd_form.html and pattern-mockup-v2.html =====
@@ -786,7 +772,7 @@ function hsvToRgb(h,s,v){ const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),
 // --- image helpers ---
 // rAF never fires in a hidden tab, so a timer fallback keeps a build moving when the user switches away
 const nextPaint=()=>new Promise(r=>{ let done=false; const go=()=>{ if(!done){ done=true; setTimeout(r,0); } }; requestAnimationFrame(go); setTimeout(go,120); });
-const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>res(i); i.onerror=()=>rej(new Error('image load failed: '+src)); i.src=src; });
+const loadImg=src=>new Promise((res,rej)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>i.decode?i.decode().then(()=>res(i),()=>res(i)):res(i); i.onerror=()=>rej(new Error('image load failed: '+src)); i.src=src; });
 // The panel map is an exact id image - it must NOT be chroma-subsampled. An <img> lets Shopify's CDN serve
 // WebP, whose 4:2:0 subsampling bleeds sharp colour edges (e.g. a drawn G axis line) into the R channel and
 // corrupts the id, printing thin stray-panel lines. Fetch it as PNG so every pixel's id stays exact.
@@ -881,12 +867,17 @@ function mapQuadsFrom(pxRaw,ids,W,H){
     out[k]=[top[0],top[1],bot[1],bot[0]].map(o=>[o.x/W,o.y/H]); out[k].fan=fan; any=true; }
   return any?out:null;
 }
-function analyzeGarment(spec,model){
-  const key=spec.map+(model?'|model':'');
+// The files of a photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
+const ahead=new Map(), mapKey=(spec,model)=>spec.map+(spec.json||spec.print?'|print':model?'|model':'');
+const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
+function preload(spec,model){ const key=mapKey(spec,model); if(garmentCache.has(key)||ahead.has(key)) return;
+  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json,spec.files).catch(()=>{}); }
+function analyzeMap(spec,model){
+  const key=mapKey(spec,model), own=!!(spec.json||spec.print);   // own: placed by its json, so none of the map's own placing is worked out
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
   const p=(async()=>{
     const CA=OUT_AREA*SS*SS;
-    const [mockImg,mapImg]=await Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
+    const files=ahead.get(key)||loadPair(spec); ahead.delete(key); const [mockImg,mapImg]=await files;
     const M=rasterArea(mockImg,CA,true), W=M.w, H=M.h, md=M.data, N=W*H;
     // Fabric coverage for the soft edge: the map rastered once more WITH smoothing. Its R channel is then id x 20 x the
     // share of source pixels carrying that id, so at an edge against id 0 it reads how much of the pixel is fabric
@@ -917,7 +908,7 @@ function analyzeGarment(spec,model){
     } }
     // v2: corner dots -> quads. Dots are 4-connected blobs; each blob's panel = the id under it. A panel with exactly
     // 4 blobs gets a quad ordered TL,TR,BR,BL (map convention: R = id, G = axis, B = corner; blue = fan, cyan = perspective).
-    const mapQuads=mapQuadsFrom(cornerPx,ids,W,H);
+    const mapQuads=own?null:mapQuadsFrom(cornerPx,ids,W,H);
     const cx=new Float64Array(10), cy=new Float64Array(10), cs=new Float64Array(10).fill(1), sn=new Float64Array(10);
     // One uniform rule for every fabric panel: the grain runs along the panel's own PCA major axis. An
     // upright torso resolves to vertical, a sleeve/leg to the limb direction - no panel is singled out.
@@ -941,7 +932,7 @@ function analyzeGarment(spec,model){
     // in any view (a straight one already set the grain angle above); the tube wrap applies in the model
     // view only. No automatic axis: every guess (PCA elongation, axis length / width, end-cap endpoints)
     // misread some torso (neck hole, raised shoulder) and printed it 20-30 deg off. A human draws the bends.
-    if(linePx.length) for(const d of traceDrawn(W,H,ids,linePx)){ if(d.curve>=AX_CURVE) G.axes[d.k]=buildAxis(d.k,d.px,d.py,G,!!model); }
+    if(!own&&linePx.length) for(const d of traceDrawn(W,H,ids,linePx)){ if(d.curve>=AX_CURVE) G.axes[d.k]=buildAxis(d.k,d.px,d.py,G,!!model); }
     // v2: a panel whose four dots are blue (B only) is a fan, not a perspective quad: centre = where the two
     // side edges TL-BL / TR-BR meet, tile x = arc length at the waist radius, tile y = radius. See fanFromQuad().
     G.fans=null;
@@ -963,9 +954,11 @@ function analyzeGarment(spec,model){
     const eI=[], eK=[], eC=[];
     for(let y=ey0,j=0;y<=ey1;y++) for(let x=ex0,i=y*W+ex0;x<=ex1;x++,i++,j++){ const k=ids[i];
       if(k>=1&&k<=9){ let z=false;
-        for(let dy=-1;dy<=1&&!z;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx++){ const xx=x+dx; if(xx<0||xx>=W) continue; if(ids[yy*W+xx]===0){ z=true; break; } } }
+        if(x>0&&y>0&&x<W-1&&y<H-1) z=!(ids[i-1]&&ids[i+1]&&ids[i-W]&&ids[i+W]&&ids[i-W-1]&&ids[i-W+1]&&ids[i+W-1]&&ids[i+W+1]);
+        else for(let dy=-1;dy<=1&&!z;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx++){ const xx=x+dx; if(xx<0||xx>=W) continue; if(ids[yy*W+xx]===0){ z=true; break; } } }
         if(z){ eI.push(j); eK.push(k); eC.push(Math.round(255*Math.min(1,rs[i]/(20*k)))); } }
       else if(k===0){ let kk=0;
+        if(x>0&&y>0&&x<W-1&&y<H-1&&!(ids[i-1]|ids[i+1]|ids[i-W]|ids[i+W]|ids[i-W-1]|ids[i-W+1]|ids[i+W-1]|ids[i+W+1])) continue;   // nothing around it
         if(x>0&&ids[i-1]>=1&&ids[i-1]<=8) kk=ids[i-1]; else if(x<W-1&&ids[i+1]>=1&&ids[i+1]<=8) kk=ids[i+1]; else if(y>0&&ids[i-W]>=1&&ids[i-W]<=8) kk=ids[i-W]; else if(y<H-1&&ids[i+W]>=1&&ids[i+W]<=8) kk=ids[i+W];
         else for(let dy=-1;dy<=1&&!kk;dy++){ const yy=y+dy; if(yy<0||yy>=H) continue; for(let dx=-1;dx<=1;dx+=2){ const xx=x+dx; if(xx<0||xx>=W) continue; const q=ids[yy*W+xx]; if(q>=1&&q<=8){ kk=q; break; } } }
         // a fabric neighbour wins (the print reaches the edge); only an edge pixel touching trim alone takes the trim colour
@@ -974,7 +967,8 @@ function analyzeGarment(spec,model){
     G.edge={ j:Int32Array.from(eI), k:Uint8Array.from(eK), c:Uint8Array.from(eC) }; G.ebox=[ex0,ey0,ex1,ey1];
     // From here on ids covers the ebox only (EW x EH, index (y - ey0) x EW + x - ex0): nothing outside it is ever read again.
     { const c=new Uint8Array(EW*EH); for(let y=ey0;y<=ey1;y++) c.set(ids.subarray(y*W+ex0,y*W+ex1+1),(y-ey0)*EW); G.ids=c; }
-    G.ext=panelExtents(G);
+    if(!own) G.ext=panelExtents(G);
+    keepMock(G,md);
     return G;
   })();
   garmentCache.set(key,p); p.catch(()=>garmentCache.delete(key));
@@ -1136,6 +1130,7 @@ function axisUV(A,x,y){
 // Pixel (x,y) of panel k -> its tiling frame: curved (across / along the limb axis) when the panel has
 // an axis, otherwise rotated about the centroid by -theta so tile x runs across the grain, tile y along it.
 function localXY(G,k,x,y){
+  if(G.uv&&G.uv[k]){ printXY(G,k,x,y); return; }        // a view with a json: its own placing (printXY)
   const F=G.fans&&G.fans[k], Q=G.H&&G.H[k];   // v2: fan (two strokes) and/or quad (four dots) replace axis / rotation
   if(F){ fanXY(F,x,y); if(!Q) return; x=LX; y=LY; }     // a quad on a fan panel is perspective applied to the fan frame
   if(Q){ const h=Q.h, d=h[6]*x+h[7]*y+1; LX=(h[0]*x+h[1]*y+h[2])/d-Q.w/2; LY=(h[3]*x+h[4]*y+h[5])/d-Q.hh/2; return; }
@@ -1152,7 +1147,8 @@ function panelExtents(G){
         y0=new Float64Array(10).fill(Infinity), y1=new Float64Array(10).fill(-Infinity),
         sx=new Float64Array(10), sy=new Float64Array(10), n=new Float64Array(10);
   for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++){ const k=ids[i]; if(k<1||k>8) continue;
-    localXY(G,k,x,y); sx[k]+=LX; sy[k]+=LY; n[k]++;
+    if(G.uv&&G.uv[k]) uvXY(G.uv[k],G.w,x,y); else localXY(G,k,x,y);
+    sx[k]+=LX; sy[k]+=LY; n[k]++;
     if(LX<x0[k])x0[k]=LX; if(LX>x1[k])x1[k]=LX; if(LY<y0[k])y0[k]=LY; if(LY>y1[k])y1[k]=LY; }
   return { x0, x1, y0, y1, sx, sy, n };
 }
@@ -1202,17 +1198,11 @@ function foldLum(out,W,ids,box,ebox,r){
   for(let j=0;j<BW*BH;j++) v[j]=m[j]>0?v[j]/m[j]:0;
   return v;
 }
-// 4-point homography src->dst (each [[x,y]x4]); returns h[0..8] with h[8]=1. Direct 8x8 Gaussian elimination.
-function homography(src,dst){
-  const A=[], B=[];
-  for(let i=0;i<4;i++){ const [x,y]=src[i], [u,v]=dst[i];
-    A.push([x,y,1,0,0,0,-u*x,-u*y]); B.push(u);
-    A.push([0,0,0,x,y,1,-v*x,-v*y]); B.push(v); }
-  for(let c=0;c<8;c++){ let p=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
-    [A[c],A[p]]=[A[p],A[c]]; [B[c],B[p]]=[B[p],B[c]]; const d=A[c][c]||1e-12;
-    for(let r=0;r<8;r++){ if(r===c) continue; const f=A[r][c]/d; if(!f) continue; for(let k=c;k<8;k++) A[r][k]-=f*A[c][k]; B[r]-=f*B[c]; } }
-  const h=B.map((b,i)=>b/(A[i][i]||1e-12)); h.push(1); return h;
-}
+// The mock's pixels at the working size and its fold field, of the last photo only (about 60 MB): the same photo is often drawn
+// several times in a row (all-over, then body print; another size), and its first draw follows its analysis.
+const last={ img:null, px:null, dl:null };
+function keepMock(G,px){ last.img=G.mockImg; last.px=px; last.dl=null; }
+function mockOf(G){ if(last.img!==G.mockImg){ last.px=last.dl=null; keepMock(G,raster(G.mockImg,G.w,G.h,true).data); } return last.px; }
 // quads {k:[[nx,ny]x4]} (normalised to the mock, TL TR BR BL) -> {k:{h,w,hh}}: the quad maps onto a w x hh
 // rectangle, w = the longer of the top/bottom edges, hh = the longer side, so the wide end keeps the flat motif size.
 function buildQuads(q,W,H,G){
@@ -1227,7 +1217,7 @@ function buildQuads(q,W,H,G){
 
 // ratio: pattern raster width as a fraction of the mock width (the view's r x the Motif-size slider).
 // trim: [r,g,b] or null (keep the mock's own trim). opt (optional): { quads:false } = ignore the map's cyan perspective dots,
-// { quads:{<map url>:{k:[[nx,ny]x4]}} } overrides them, { showQuad:true } draws them (demo aid). Returns a canvas (W/SS x H/SS).
+// { quads:{<map url>:{k:[[nx,ny]x4]}} } overrides them. Returns a canvas (W/SS x H/SS).
 const MAIN_PANEL=1;   // placement print (compose opt.rest): the panel that takes the main pattern, map R = 20
 const BODY_REF_FRAC=1;    // body print: the square file at this Body size sets the top edge limit, see compose
 const BODY_CUT_FRAC=0.05; // panel-1 pixels on the map border, as a share of the panel's width, that make a cropped body:
@@ -1289,18 +1279,18 @@ function compose(G, pat, ratio, trim, opt){
       by+=Math.max(0,(PB.h-BODY_REF_FRAC*bW)/2);   // top edge limit: a file taller than the reference square moves down
       pbx=PB.w/2-bx; pby=PB.h/2-by; } }
 
-  big.width=W; big.height=H;
-  bctx.imageSmoothingEnabled=true; bctx.imageSmoothingQuality='high'; bctx.drawImage(G.mockImg,0,0,W,H);
-  const img=bctx.getImageData(0,0,W,H), out=img.data;
+  const mock=mockOf(G), out=new Uint8ClampedArray(mock), img=new ImageData(out,W,H);
   const [tr,tg,tb]=trim||[0,0,0];
 
   // Fold displacement field: low-pass of the mock luminance over the box (fabric + trim only), built per compose.
   // Edge pixels (panel sampled + coverage) come from analyzeGarment as a list in raster order over the box grown by 1 px;
   // every other pixel samples its own id (1..9) at full coverage.
   const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS;
-  const dl=foldLum(out,W,ids,G.box,G.ebox,dpx);
+  const dl=last.dl||(last.dl=foldLum(mock,W,ids,G.box,G.ebox,dpx));
   const {ebox:[ex0,ey0,ex1,ey1]}=G, {j:eJ,k:eK,c:eC}=G.edge, nE=eJ.length;
   let e=0, ej=nE?eJ[0]:-1;
+  const powKey=new Int32Array(4096).fill(-1), powVal=new Float64Array(4096);   // Math.pow of the dark lift, kept per mock colour: a photo has few of them
+  const UV=G.uv||[], turned=G.bodyH?MAIN_PANEL:0;   // turned: the panel whose place still goes through the body print's box (printXY)
 
   for(let y=ey0, j=0; y<=ey1; y++) for(let x=ex0, i=y*W+ex0; x<=ex1; x++, i++, j++){
     let k, a=255;
@@ -1327,10 +1317,12 @@ function compose(G, pat, ratio, trim, opt){
       let gx=(dl[j+1]-dl[j-1])*(0.5/DISP_GREF), gy=(dl[j+BW]-dl[j-BW])*(0.5/DISP_GREF);
       if(gx>1) gx=1; else if(gx<-1) gx=-1; if(gy>1) gy=1; else if(gy<-1) gy=-1;
       xs=x+gx*amp; ys=y+gy*amp; }
-    localXY(G,k,xs,ys);
+    let lx, ly; const T=UV[k];
+    if(T&&k!==turned) uvXY(T,W,xs,ys); else localXY(G,k,xs,ys);
+    lx=LX; ly=LY;
     // src: 1 = main pattern (tiled), 2 = rest, 3 = body file (opt.body, inside the file's rectangle)
     let src=k===MAIN_PANEL?1:2, bu=0, bv=0;
-    if(PB&&k===MAIN_PANEL){ bu=LX+pbx; bv=LY+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
+    if(PB&&k===MAIN_PANEL){ bu=lx+pbx; bv=ly+pby; src=bu>=0&&bv>=0&&bu<=PB.w-1&&bv<=PB.h-1?3:2; }
     // body file with alpha (transparent PNG): its premultiplied colour over what the panel takes outside the file
     let bA=1, bR=0, bG=0, bB=0;
     if(src===3){
@@ -1354,7 +1346,7 @@ function compose(G, pat, ratio, trim, opt){
     if(fill){ R=fill[0]*Pr; Gc=fill[1]*Pg; Bc=fill[2]*Pb; }
     else if(src!==3){
     const two=!!P2&&src===2, qd=two?pd2:pd, QW=two?PW2:PW, QH=two?PH2:PH, qx=two?ox2:ox, qy=two?oy2:oy;
-    let fx=LX+qx[k]; fx-=Math.floor(fx/QW)*QW; if(fx>=QW) fx=0; let fy=LY+qy[k]; fy-=Math.floor(fy/QH)*QH; if(fy>=QH) fy=0;
+    let fx=lx+qx[k]; fx-=Math.floor(fx/QW)*QW; if(fx>=QW) fx=0; let fy=ly+qy[k]; fy-=Math.floor(fy/QH)*QH; if(fy>=QH) fy=0;
     if(k===COLLAR_ID){ fx=QW-fx; if(fx>=QW) fx=0; }
     const x0=fx|0, y0=fy|0, ax=fx-x0, ay=fy-y0, x1=x0+1===QW?0:x0+1, y1=y0+1===QH?0:y0+1;
     const p00=(y0*QW+x0)*4, p10=(y0*QW+x1)*4, p01=(y1*QW+x0)*4, p11=(y1*QW+x1)*4;
@@ -1375,8 +1367,10 @@ function compose(G, pat, ratio, trim, opt){
         if(w>2){   // brightness above 0.8: untouched (the gain would still move strong edges a few levels)
           let Pm=Pl;   // local mean of the shading, from the fold field (box only)
           if(x>=bx0&&x<=bx1&&y>=by0&&y<=by1){ Pm=dl[(y-by0)*BW+(x-bx0)]*iFl; if(Pm>1) Pm=1; }
-          let Pu=(r*0.299+g*0.587+b*0.114)*iFl; if(Pu>1) Pu=1;   // mock / fabric white for the volume term
-          const L=w*(DARK_LIFT*Math.pow(Pu,DARK_POW)+DARK_BASE*Pm+DARK_GAIN*(Pl-Pm));
+          const key=r<<16|g<<8|b, q=(r*31+g*997+b*61)&4095;
+          if(powKey[q]!==key){ let Pu=(r*0.299+g*0.587+b*0.114)*iFl; if(Pu>1) Pu=1;   // mock / fabric white for the volume term
+            powKey[q]=key; powVal[q]=Math.pow(Pu,DARK_POW); }
+          const L=w*(DARK_LIFT*powVal[q]+DARK_BASE*Pm+DARK_GAIN*(Pl-Pm));
           R+=L; Gc+=L; Bc+=L;
           if(R<0) R=0; else if(R>255) R=255; if(Gc<0) Gc=0; else if(Gc>255) Gc=255; if(Bc<0) Bc=0; else if(Bc>255) Bc=255; } } }
     // soft edge: a partially covered edge pixel keeps the mock for its non-fabric share
@@ -1384,19 +1378,198 @@ function compose(G, pat, ratio, trim, opt){
     out[o]=R|0; out[o+1]=Gc|0; out[o+2]=Bc|0;
   }
 
-  bctx.putImageData(img,0,0);
+  big.width=W; big.height=H; bctx.putImageData(img,0,0);
   disp.width=Math.round(W/SS); disp.height=Math.round(H/SS);
   dctx.imageSmoothingQuality='high';
   dctx.drawImage(big,0,0,disp.width,disp.height);
-  // Picked quads drawn on top (demo aid; off = the plain composite)
-  const qs=opt.showQuad&&opt.quads&&opt.quads[G.key];
-  if(qs){ dctx.save(); dctx.lineWidth=3; dctx.strokeStyle='#ff2d8a'; dctx.fillStyle='#ff2d8a'; dctx.font='bold 28px sans-serif';
-    for(const k in qs){ const Pq=qs[k]; dctx.beginPath();
-      Pq.forEach(([nx,ny],j)=>{ const X=nx*disp.width, Y=ny*disp.height; j?dctx.lineTo(X,Y):dctx.moveTo(X,Y); }); dctx.closePath(); dctx.stroke();
-      Pq.forEach(([nx,ny],j)=>dctx.fillText(String(j+1)+(j?'':' · panel '+k), nx*disp.width+6, ny*disp.height-6)); }
-    dctx.restore(); }
   return disp;
 }
+// --- views with a json (view.print): mock + map + set, the placing written with Photoshop's own fields ---
+// Such a view takes the place of every pixel on the flat fabric from its set: per panel the smart object's Sz, corners
+// (nonAffineTransform) and warp / quiltWarp, plus `layers` = what lies on that file (PtFl = the repeating pattern, SoLd = the
+// body print's box). The engine's own reading of the map (grain angle, limb axis, fan, perspective), r, bc and br are not used
+// for it; the map only says which pixels belong to which panel and where the trim is. Colour, shading and folds are the same
+// as for every other view. psd-pack.py makes the three files from a .psd. compose() needs printJob() first for these views.
+// A patch runs file -> photo; compose needs photo -> file, so each mesh is drawn once onto a coarse grid (patchTable) and
+// looked up from it.
+// One repeat on a panel's file, px: Scl is Photoshop's percent of the pattern's own px, every pattern taken as 1000 px wide.
+function patWdth(L){ return L.layers.find(l=>l.PtFl).PtFl.Scl/100*1000; }
+// Photoshop layer -> what the table needs: the mesh after Free Transform, in units of the canvas width, and the patch cuts
+// as fractions of the file. As Photoshop does it (checked 2026-12-20 on the layers of Mockup master Twirl Dress.psd, MK3:
+// outline 99.7% the same): the box around the mesh points -> the four nonAffineTransform corners, a perspective map applied
+// to the control points, and the Bezier patches are worked out after it. A Split Warp sits in quiltWarp (warp is then warpNone).
+function psLayer(L, cw){
+  const q=L.quiltWarp, w=q&&q.warpStyle!=='warpNone' ? q : L.warp, B=w.bounds, nc=w.deformNumCols||4, nr=w.deformNumRows||4, GC=(nc-1)/3, GR=(nr-1)/3;
+  const flat=n=>Array.from({length:16},(_,i)=>n ? B.Top+(B.Btom-B.Top)*(i>>2)/3 : B.Left+(B.Rght-B.Left)*(i&3)/3);   // warpNone: 4 x 4 points spread evenly
+  const e=w.customEnvelopeWarp||{ meshPoints:{ Hrzn:flat(0), Vrtc:flat(1) } }, mx=e.meshPoints.Hrzn, my=e.meshPoints.Vrtc;
+  const l=Math.min(...mx), r=Math.max(...mx), t=Math.min(...my), b=Math.max(...my), T=L.nonAffineTransform||L.Trnf, src=[[l,t],[r,t],[r,b],[l,b]];
+  const h=homography(src,[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]), X=[], Y=[];
+  for(let i=0;i<mx.length;i++){ const d=h[6]*mx[i]+h[7]*my[i]+1; X.push((h[0]*mx[i]+h[1]*my[i]+h[2])/d/cw); Y.push((h[3]*mx[i]+h[4]*my[i]+h[5])/d/cw); }
+  const even=n=>Array.from({length:n+1},(_,i)=>i/n);
+  const sx=e.quiltSliceX ? e.quiltSliceX.quiltSliceX.map(v=>(v-B.Left)/(B.Rght-B.Left)) : even(GC), sy=e.quiltSliceY ? e.quiltSliceY.quiltSliceY.map(v=>(v-B.Top)/(B.Btom-B.Top)) : even(GR);
+  return { GC, GR, X, Y, sx, sy, uw:L.Sz.Wdth/cw, vh:L.Sz.Hght/cw };
+}
+// Bezier weights + the cut of s (0..1 over the patches) into a place on the file (0..1 of its width)
+const bez=(t,o)=>{ const a=1-t; o[0]=a*a*a; o[1]=3*t*a*a; o[2]=3*t*t*a; o[3]=t*t*t; };
+const cutAt=(c,s,n)=>{ let q=Math.floor(s*n); if(q<0) q=0; else if(q>n-1) q=n-1; return c[q]+(s*n-q)*(c[q+1]-c[q]); };
+// position on the photo, in units of the photo width, of s, t (0..1 over the whole mesh; outside 0..1 the edge patch runs on)
+function meshEval(M){ const { GC, GR, X, Y }=M, nc=3*GC+1, bs=new Float64Array(4), bt=new Float64Array(4), E=[0,0];
+  return (s,t)=>{ let qs=Math.floor(s*GC), qt=Math.floor(t*GR); if(qs<0) qs=0; else if(qs>GC-1) qs=GC-1; if(qt<0) qt=0; else if(qt>GR-1) qt=GR-1;
+    bez(s*GC-qs,bs); bez(t*GR-qt,bt); let x=0, y=0;
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){ const q=(3*qt+i)*nc+3*qs+j, w=bt[i]*bs[j]; x+=w*X[q]; y+=w*Y[q]; }
+    E[0]=x; E[1]=y; return E; }; }
+// the perspective map that takes four points to four points: [a,b,c,d,e,f,g,h] with x' = (a x + b y + c) / (g x + h y + 1)
+function homography(src, dst){ const A=[];
+  for(let i=0;i<4;i++){ const [x,y]=src[i], [X,Y]=dst[i]; A.push([x,y,1,0,0,0,-X*x,-X*y,X],[0,0,0,x,y,1,-Y*x,-Y*y,Y]); }
+  for(let c=0;c<8;c++){ let p=c; for(let i=c+1;i<8;i++) if(Math.abs(A[i][c])>Math.abs(A[p][c])) p=i; [A[c],A[p]]=[A[p],A[c]];
+    for(let i=0;i<8;i++) if(i!==c){ const f=A[i][c]/A[c][c]; for(let j=c;j<9;j++) A[i][j]-=f*A[c][j]; } }
+  return A.map((q,i)=>q[8]/q[i]); }
+// the placed layer of a print position on the body panel's file (else the one named `default`)
+// set.body (optional) = the body print's own smart object, when it does not lie on the photo as the body's pattern does
+const bodyLayer=P=>P.body||P.panels[MAIN_PANEL];
+const printLayer=(P,pos)=>{ const L=bodyLayer(P), ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
+// What compose gets for a view with a number set: { G, o } = the garment and the options, set so that the engine draws
+// what the layers say and applies no placing rule of its own. pos = the print position for Body + rest (o.body), else unused.
+// spec.scale = the Motif-size slider (spec.r = the width of one repeat over the photo width, given outright). Returns r for compose. o.rest.pat = the second pattern.
+// - Pattern Fill phase (not for a set with start 'map'): the engine adds its own tile offset per panel, worked out from the panel's extents (G.ext). The
+//   extents handed over here are made up so that this offset comes out as the phase written in the set (a panel of
+//   zero size at phase + OFFX x tile), and the engine's centring on the body is switched off.
+// - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (localXY below: the four
+//   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn, and the made-up
+//   centroid is the centre of that square. No layer for the body: no body print (body.none).
+// Where the repeat starts on each panel, for panels whose Pattern Fill has no phase (mockups made from a PSD: every panel lies
+// on the same print file, so the two sides of a seam could show the same motif). seamPairs reads, along every seam of the map,
+// the place on the file on both sides; autoPhase then moves the repeat panel by panel (the first one stays) to where the two
+// sides are furthest apart on the repeat, at the closest point of its seams. Size, direction and curve are not touched.
+function seamPairs(G){
+  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), S={};
+  const at=(x,y)=>{ const k=ids[(y-y0)*EW+x-x0]; return k>8?0:k; };
+  for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5) for(const [dx,dy] of [[D,0],[0,D]]){
+    const p=at(x,y), q=at(x+dx,y+dy); if(!p||!q||p===q||!G.uv[p]||!G.uv[q]) continue;
+    const a=Math.min(p,q), b=Math.max(p,q), mx=x+dx/2, my=y+dy/2; localXY(G,a,mx,my); const ax=LX, ay=LY; localXY(G,b,mx,my);
+    (S[a+'-'+b]||(S[a+'-'+b]=[])).push([ax-LX, ay-LY]); }
+  return Object.entries(S).map(([k,l])=>{ const [a,b]=k.split('-').map(Number), n=Math.ceil(l.length/200); return { a, b, d:l.filter((_,i)=>i%n===0) }; });
+}
+function autoPhase(G, P, PW, PH){
+  const free=Object.keys(P.panels).map(Number).filter(k=>!P.panels[k].layers.find(l=>l.PtFl).PtFl.phase), ph={}; if(!free.length) return ph;
+  const seams=(G.seams||(G.seams=seamPairs(G))).filter(s=>free.includes(s.a)&&free.includes(s.b)), N=40;
+  const gap=(v,T)=>{ v-=Math.floor(v/T)*T; return v<T-v?v:T-v; };
+  ph[free[0]]=[0,0];
+  for(let pass=0;pass<2;pass++) for(const k of free.slice(1)){   // second pass: each panel again, now against all of its neighbours
+    const near=seams.filter(s=>(s.a===k&&ph[s.b])||(s.b===k&&ph[s.a])); let best=-1, at=ph[k]||[0,0];
+    for(let i=0;i<N&&near.length;i++) for(let j=0;j<N;j++){ const u=i*PW/N, v=j*PH/N; let m=Infinity;
+      for(const s of near){ const o=ph[s.a===k?s.b:s.a], g=s.a===k?1:-1, su=g*(u-o[0]), sv=g*(v-o[1]);
+        for(const [a,b] of s.d){ const e=gap(a-su,PW), f=gap(b-sv,PH), r=e*e+f*f; if(r<m){ m=r; if(m<=best) break; } }
+        if(m<=best) break; }
+      if(m>best){ best=m; at=[u,v]; } }
+    ph[k]=at; }
+  return ph;
+}
+// one repeat over the photo width at Motif size 1: what a view with a set carries as r. (panels[1], not
+// MAIN_PANEL: the page's GARMENT DATA calls this before the constants below it exist.)
+function printR(P){ return patWdth(P.panels[1]||Object.values(P.panels)[0])/P.canvas[0]; }
+function printJob(G, spec, pat, o, pos){
+  const P=G.print; if(!P) return { G, o, r:spec.r }; o=o||{};
+  const r=spec.r||G.r*(spec.scale||1);
+  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=patWdth(P.panels[k]||Object.values(P.panels)[0]);
+  const PW=Math.max(2,Math.round(r*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), e=G.ext;
+  const ext={ x0:e.x0.slice(), x1:e.x1.slice(), y0:e.y0.slice(), y1:e.y1.slice(), sx:e.sx.slice(), sy:e.sy.slice(), n:e.n.slice() };
+  const map=P.start==='map', auto=map?{}:autoPhase(G,P,PW,PH);   // px of the tile, for the panels without a phase of their own
+  if(!map) for(const i in P.panels){ const L=P.panels[i], at=auto[i], s=at?1:ref/patWdth(L)*W/cw, ph=at?{ Hrzn:at[0], Vrtc:at[1] }:L.layers.find(l=>l.PtFl).PtFl.phase;
+    ext.x0[i]=ext.x1[i]=ph.Hrzn*s+OFFX[i]*PW; ext.y0[i]=ext.y1[i]=ph.Vrtc*s+OFFY[i]*PH; }
+  const out={ ...G, ext };
+  if(!o.body) return { G:out, o:{ ...o, center:map }, r };
+  const A=printLayer(P,pos);
+  if(!A||!(e.n[k]>0)) return { G:out, o:{ ...o, center:map, body:{ ...o.body, none:true } }, r };
+  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.bfm;
+  ext.n[k]=1; ext.sx[k]=S/2; ext.sy[k]=S/2;
+  out.bodyH={ h:homography([[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]],[[0,0],[1,0],[1,1],[0,1]]), S, q:cw/W/G.bfm };
+  if(P.body){ out.uv=G.uv.slice(); out.uv[k]=G.buv; }
+  return { G:out, o:{ ...o, center:false, body:{ ...o.body, br:side/ref, r:P.body?G.r*G.bfm/G.fm:G.r } }, r };
+}
+// The table of one panel: for the nodes of a grid of step 4 px over the photo, the place on the file. The mesh is sampled
+// evenly in s, t and each cell drawn as two triangles onto the grid (file -> photo is the direction the mesh runs, so
+// nothing is solved). A margin around the mesh is drawn first, from the edge patches running on, then the mesh over it;
+// nodes still empty take their nearest filled neighbour. f scales the file's px to the engine's tile (see analyzeGarment).
+function patchTable(L, cw, W, H, f){
+  const asp=H/W, M=psLayer(L,cw), { GC, GR, sx, sy, uw, vh }=M, ev=meshEval(M);
+  const C=12*Math.max(GC,GR); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0;i<=C;i++) for(let j=0;j<=C;j++){ const E=ev(j/C,i/C); if(E[0]<x0)x0=E[0]; if(E[0]>x1)x1=E[0]; if(E[1]<y0)y0=E[1]; if(E[1]>y1)y1=E[1]; }
+  x0=Math.max(0,x0); y0=Math.max(0,y0); x1=Math.min(1,x1); y1=Math.min(asp,y1);
+  const step=4/W, nx=Math.max(2,Math.ceil((x1-x0)/step)+1), ny=Math.max(2,Math.ceil((y1-y0)/step)+1), U=new Float32Array(nx*ny), Vv=new Float32Array(nx*ny), done=new Uint8Array(nx*ny);
+  const MG=0.1, NS=Math.min(900,Math.ceil(1.2*(1+2*MG)*Math.max(nx,ny))), n1=NS+1;
+  const px=new Float32Array(n1*n1), py=new Float32Array(n1*n1), pu=new Float32Array(n1*n1), pv=new Float32Array(n1*n1);
+  const axis=(n,cuts,size)=>{ const at=new Int32Array(n1), w=new Float64Array(4*n1), place=new Float64Array(n1), b=[0,0,0,0];
+    for(let i=0;i<=NS;i++){ const s=-MG+i*(1+2*MG)/NS; let q=Math.floor(s*n); if(q<0) q=0; else if(q>n-1) q=n-1; bez(s*n-q,b); at[i]=3*q; w.set(b,4*i); place[i]=cutAt(cuts,s,n)*size*f; }
+    return { at, w, place }; };
+  const S=axis(GC,sx,uw), R=axis(GR,sy,vh), nc=3*GC+1, MX=Float64Array.from(M.X), MY=Float64Array.from(M.Y);
+  for(let j=0,q=0;j<=NS;j++) for(let i=0;i<=NS;i++,q++){ let X=0, Y=0;
+    for(let a=0;a<4;a++){ const wr=R.w[4*j+a], o=(R.at[j]+a)*nc+S.at[i]; for(let b=0;b<4;b++){ const w=wr*S.w[4*i+b]; X+=w*MX[o+b]; Y+=w*MY[o+b]; } }
+    px[q]=(X-x0)/step; py[q]=(Y-y0)/step; pu[q]=S.place[i]; pv[q]=R.place[j]; }
+  const tri=(a,b,c)=>{ const ax=px[a], ay=py[a], bx=px[b], by=py[b], cx=px[c], cy=py[c];
+    const i0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))), i1=Math.min(nx-1,Math.floor(Math.max(ax,bx,cx))), j0=Math.max(0,Math.ceil(Math.min(ay,by,cy))), j1=Math.min(ny-1,Math.floor(Math.max(ay,by,cy)));
+    if(i0>i1||j0>j1) return; const d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay); if(Math.abs(d)<1e-12) return;
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const w1=((i-ax)*(cy-ay)-(cx-ax)*(j-ay))/d, w2=((bx-ax)*(j-ay)-(i-ax)*(by-ay))/d, w0=1-w1-w2;
+      if(w0<-1e-4||w1<-1e-4||w2<-1e-4) continue; const q=j*nx+i; U[q]=w0*pu[a]+w1*pu[b]+w2*pu[c]; Vv[q]=w0*pv[a]+w1*pv[b]+w2*pv[c]; done[q]=1; } };
+  const lo=MG/(1+2*MG)*NS, hi=(1+MG)/(1+2*MG)*NS;
+  for(let pass=0;pass<2;pass++) for(let j=0;j<NS;j++) for(let i=0;i<NS;i++){
+    const inside=i+0.5>lo&&i+0.5<hi&&j+0.5>lo&&j+0.5<hi; if(inside!==(pass===1)) continue;
+    const a=j*n1+i; tri(a,a+1,a+n1); tri(a+1,a+n1+1,a+n1); }
+  const Q=new Int32Array(nx*ny); let qh=0, qt=0; for(let q=0;q<nx*ny;q++) if(done[q]) Q[qt++]=q;
+  const fill=(q,p)=>{ U[p]=U[q]; Vv[p]=Vv[q]; done[p]=1; Q[qt++]=p; };
+  while(qh<qt){ const q=Q[qh++], i=q%nx, j=(q-i)/nx;
+    if(i<nx-1&&!done[q+1]) fill(q,q+1); if(i>0&&!done[q-1]) fill(q,q-1); if(j<ny-1&&!done[q+nx]) fill(q,q+nx); if(j>0&&!done[q-nx]) fill(q,q-nx); }
+  return { gx:x0, gy:y0, nx, ny, is:1/step, U, V:Vv };
+}
+// pixel (x,y) at the engine's working size W -> LX, LY: bilinear between the four grid nodes around it
+function uvXY(T,W,x,y){
+  let fx=(x/W-T.gx)*T.is, fy=(y/W-T.gy)*T.is; const nx=T.nx;
+  if(fx<0) fx=0; else if(fx>nx-1) fx=nx-1; if(fy<0) fy=0; else if(fy>T.ny-1) fy=T.ny-1;
+  const i=Math.min(nx-2,fx|0), j=Math.min(T.ny-2,fy|0), ax=fx-i, ay=fy-j, q=j*nx+i, U=T.U, Vv=T.V;
+  LX=((U[q]*(1-ax)+U[q+1]*ax)*(1-ay)+(U[q+nx]*(1-ax)+U[q+nx+1]*ax)*ay)*W;
+  LY=((Vv[q]*(1-ax)+Vv[q+1]*ax)*(1-ay)+(Vv[q+nx]*(1-ax)+Vv[q+nx+1]*ax)*ay)*W;
+}
+// localXY of a panel with a table (G.uv)
+function printXY(G,k,x,y){ uvXY(G.uv[k],G.w,x,y);
+  const b=G.bodyH;   // Body + rest: the body panel in the frame of the placed layer's box (printJob)
+  if(b&&k===MAIN_PANEL){ const h=b.h, fx=LX*b.q, fy=LY*b.q, d=h[6]*fx+h[7]*fy+1; LX=(h[0]*fx+h[1]*fy+h[2])/d*b.S; LY=(h[3]*fx+h[4]*fy+h[5])/d*b.S; } }
+// The garment of a view: the map analysed, plus the tables of its set. The tables hang on the analysed garment, so they
+// leave the memory with it.
+const printGarments=new WeakMap();
+// spec.json = the address of the set (a view of its own: spec.files = what lies on each print file, PRINT_SIZES of the product);
+// spec.print = the set given directly, layers included.
+const printSets=new Map();
+// A layer of the set with `layers:[{ SoLd:{ Trnf } }]` = the product's print file lies as a smart object inside this photo's own
+// file: Trnf = its four corners there (moved, scaled, turned; print-area-tuner.html). The repeat takes the scale only.
+function nested(layers, L){ const T=L.layers[0].SoLd.Trnf, w=L.Sz.Wdth, v=L.Sz.Hght, h=homography([[0,0],[w,0],[w,v],[0,v]],[[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]]);
+  const on=(x,y)=>{ const d=h[6]*x+h[7]*y+1; return [(h[0]*x+h[1]*y+h[2])/d,(h[3]*x+h[4]*y+h[5])/d]; }, z=Math.hypot(T[2]-T[0],T[3]-T[1])/w;
+  return layers.map(l=>l.PtFl?{ ...l, PtFl:{ ...l.PtFl, Scl:l.PtFl.Scl*z } }:{ ...l, SoLd:{ ...l.SoLd, Trnf:[0,2,4,6].flatMap(i=>on(l.SoLd.Trnf[i],l.SoLd.Trnf[i+1])) } }); }
+function withLayers(set, files){ const P={ ...set, panels:{} };
+  const on=L=>{ const layers=files&&files[L.file.replace(/\.\w+$/,'')]; if(!layers) throw new Error('No print file "'+L.file+'" for this product (PRINT_SIZES)'); return { ...L, layers:L.layers?nested(layers,L):layers }; };
+  for(const k in set.panels) P.panels[k]=on(set.panels[k]);
+  if(set.body) P.body=on(set.body);
+  return P; }
+function loadSet(url, files){ const c=printSets.get(url); if(c&&c.files===files) return c.p;
+  const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(s=>withLayers(s,files));
+  printSets.set(url,{ files, p }); p.catch(()=>printSets.delete(url)); return p; }
+// set.start 'map' = a set worked out from an older map (map-to-json-*): the repeat starts as on every map view (compose: the body
+// panel centred, the others a fixed offset from the middle of the file) instead of autoPhase, and G.r is the size the file has on
+// the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
+async function analyzeGarment(spec,model){
+  const [G0,P]=await Promise.all([analyzeMap(spec,model), spec.json?loadSet(spec.json,spec.files):spec.print]); if(!P) return G0;
+  let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
+  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=patWdth(M), map=P.start==='map', r=map?ref*fileScale(M,cw)/cw:ref/cw, fm=r*cw/ref;
+    // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile
+    for(const k in P.panels){ const L=P.panels[k], f=fm*ref/patWdth(L), T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
+      if(map&&+k!==MAIN_PANEL){ const du=L.Sz.Wdth/2/cw*f, dv=L.Sz.Hght/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
+    const B=P.body, bfm=B&&map?fm*fileScale(B,cw)/fileScale(M,cw):fm, buv=B?patchTable(B, cw, G0.w, G0.h, bfm):uv[MAIN_PANEL];   // the body print: its table and its size on the photo
+    const G={ ...G0, uv, buv, bfm, print:P, r, fm, mapQuads:null, fans:null, axes:[] }; G.ext=panelExtents(G); m.set(P,G); }
+  return m.get(P);
+}
+// photo px (of the set's canvas) per file px, down the middle of a panel's mesh
+function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
+  for(let i=1;i<40;i++){ const t=i/40, [ax,ay]=ev(.5,t-.005).slice(), [bx,by]=ev(.5,t+.005); s.push(Math.hypot(bx-ax,by-ay)*cw/(Math.abs(cutAt(M.sy,t+.005,M.GR)-cutAt(M.sy,t-.005,M.GR))*L.Sz.Hght)); }
+  return s.sort((a,b)=>a-b)[s.length>>1]; }
 // ===== END SHARED BLOCK =====
 
 // ===== page: dev tool UI (this file only) =====
@@ -1584,7 +1757,7 @@ const isStale=()=>!!(lastRun && lastRun!==settingsKey());
 // stale: isStale() of the caller (refresh passes it once for every card instead of rebuilding settingsKey per card)
 function paintCard(c, stale=isStale()){
   const r=results.get(c.id), err=c.el.classList.contains('err'), old=!!r && stale;
-  const src=r?r.url:c.view.mock+'&width=400';
+  const src=r?r.url:(c.view.thumb||c.view.mock+'&width=400');
   if(c.img.getAttribute('src')!==src) c.img.src=src;
   c.dl.hidden=!r;
   if(r){ const f=fname(c.view); c.dl.href=r.url; c.dl.download=f; c.dl.title='Download '+f; }
@@ -1619,8 +1792,7 @@ function refresh(){
     if(b.dataset.v==='placement'){ b.disabled=noPl; b.title=noPl?'Not available for this product: no separate body panel':''; } }
   for(const b of $('restKind').children) b.setAttribute('aria-checked', String(b.dataset.v===restKind));
   for(const b of $('position').children){ b.setAttribute('aria-checked', String(b.dataset.v===position)); b.tabIndex=b.dataset.v===position?0:-1; }
-  { const vs=POSITIONS[position].views, g=GARMENTS[garment], n=vs?[...g.flats, ...g.models].filter(v=>vs[viewId(v)]).length:0;
-    $('positionHint').textContent=position==='default'?'':n?n+' photo'+(n!==1?'s':'')+' set, the rest as Default':'No photo set yet: same as Default'; }
+  $('positionHint').textContent='';
   $('restOpts').hidden=lay()!=='placement';
   $('restPatField').hidden=restKind!=='pattern';
   $('layoutHint').textContent=lay()==='placement'?'Pattern centred on the body':noPl?'Only all-over for this product':'Pattern repeats everywhere';
@@ -1660,7 +1832,6 @@ async function generate(){
   const hex=parseHex($('trimHex').value), trim=hex&&hexToRgb(hex), scale=parseFloat($('scale').value);
   const lopt=layoutOpt();
   const t0=performance.now(); let failed=0, done=0;
-  let BR=null;   // Body + rest: br = body width / pattern width, from the garment's bodyRef flat, measured once per Generate
   try{
     for(let i=0;i<sel.length;i++){
       if(stopReq) break;
@@ -1669,12 +1840,9 @@ async function generate(){
       prog=(i+1)+' of '+sel.length; if(!stopReq) $('goLabel').textContent='Stop · '+prog; await nextPaint();
       try{
         const G=await analyzeGarment(c.view, !c.isFlat);
-        let opt=lopt;
-        if(lopt.body){
-          const pv=posView(c.view, position);   // bc / br of the chosen print position, else the view's own
-          if(!pv.br&&BR===null){ const g=GARMENTS[garment], f=g.flats[g.bodyRef||0]; BR=f ? bodyBr(await analyzeGarment(f, false), f.r) : 0; }
-          opt=bodyOpt(lopt, G, pv, pv.br||BR); }   // the view's own br first, else the garment's   // a cropped body without bc renders with the body in the background colour
-        const canvas=compose(G, patImg, scale*c.view.r, trim, opt);   // motif size = the view's own r x the slider
+        if(sel[i+1]) preload(sel[i+1].view, !sel[i+1].isFlat);
+        const J=printJob(G, { scale }, patImg, lopt, position);   // the json places the print; Motif size scales the repeat
+        const canvas=compose(J.G, patImg, J.r, trim, J.o);
         const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
         if(!blob) throw new Error('PNG encode failed');
         results.set(c.id, { blob, url:URL.createObjectURL(blob) });

@@ -932,40 +932,46 @@ function analyzeMap(spec){
 let LX=0, LY=0;
 // Where the print file starts on each panel of an older photo (json with start 'map'), in px at the working size: { panel: [x,y] }.
 // The middle of the file goes on the middle of the body (no body: the first panel); every other panel goes where the two sides of
-// its seams are as far apart on the file as they can be, so the print never carries on across a seam. A photo from a .psd does
-// not come here: its panels lie where the designer put them (printJob).
-function panelMiddle(G, k){
-  const {ids,box:[bx0,by0,bx1,by1],ebox:[ex0,ey0,ex1]}=G, EW=ex1-ex0+1; let u=0, v=0, n=0;
-  for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++) if(ids[i]===k){ uvXY(G.uv[k],G.w,x,y); u+=LX; v+=LY; n++; }
-  return n?[u/n,v/n]:null;
+// its seams are as far apart on the file as they can be, so the print never carries on across a seam. A panel that fits the file lies
+// whole inside it, as in Photoshop: the edge of the file never cuts it. Only a panel larger than the file takes the repeat.
+// A photo from a .psd does not come here: its panels lie where the designer put them (printJob).
+// a panel on the file: { mid: its middle, lo, hi: its smallest and largest place }, each [x,y]
+function panelPlace(G, k){
+  const {ids,box:[bx0,by0,bx1,by1],ebox:[ex0,ey0,ex1]}=G, EW=ex1-ex0+1; let u=0, v=0, n=0; const lo=[Infinity,Infinity], hi=[-Infinity,-Infinity];
+  for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++) if(ids[i]===k){ uvXY(G.uv[k],G.w,x,y); u+=LX; v+=LY; n++;
+    if(LX<lo[0]) lo[0]=LX; if(LX>hi[0]) hi[0]=LX; if(LY<lo[1]) lo[1]=LY; if(LY>hi[1]) hi[1]=LY; }
+  return n?{ mid:[u/n,v/n], lo, hi }:null;
 }
-// The seams of a photo, measured once: { mid: { panel: its middle on the file }, order: panels, each after one it touches,
+// The seams of a photo, measured once: { on: { panel: panelPlace }, order: panels, each after one it touches,
 // seams: [{ a, b, d }] } with d = the place on the file of panel a less that of panel b, at points along the seam.
 function seamsOf(G){
-  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), found={}, mid={};
-  for(let k=1;k<=8;k++) if(G.uv[k]){ const m=panelMiddle(G,k); if(m) mid[k]=m; }
-  for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5){ const i=(y-y0)*EW+x-x0, p=ids[i]; if(!mid[p]) continue;
-    for(let h=0;h<2;h++){ const q=ids[h?i+D*EW:i+D]; if(p===q||!mid[q]) continue;
+  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), found={}, on={};
+  for(let k=1;k<=8;k++) if(G.uv[k]){ const m=panelPlace(G,k); if(m) on[k]=m; }
+  for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5){ const i=(y-y0)*EW+x-x0, p=ids[i]; if(!on[p]) continue;
+    for(let h=0;h<2;h++){ const q=ids[h?i+D*EW:i+D]; if(p===q||!on[q]) continue;
       const a=Math.min(p,q), b=Math.max(p,q), mx=h?x:x+D/2, my=h?y+D/2:y; uvXY(G.uv[a],W,mx,my); const ax=LX, ay=LY; uvXY(G.uv[b],W,mx,my);
       (found[a+'-'+b]||(found[a+'-'+b]=[])).push([ax-LX,ay-LY]); } }
   const seams=[]; for(const s in found){ const l=found[s], n=Math.ceil(l.length/200); if(l.length>=12) seams.push({ a:+s[0], b:+s[2], d:l.filter((_,i)=>i%n===0) }); }   // under 12 points: stray pixels of the map
-  const all=Object.keys(mid).map(Number), order=mid[MAIN_PANEL]?[MAIN_PANEL]:all.slice(0,1), near=k=>seams.some(s=>s.a===k&&order.includes(s.b)||s.b===k&&order.includes(s.a));
+  const all=Object.keys(on).map(Number), order=on[MAIN_PANEL]?[MAIN_PANEL]:all.slice(0,1), near=k=>seams.some(s=>s.a===k&&order.includes(s.b)||s.b===k&&order.includes(s.a));
   while(order.length<all.length){ const left=all.filter(k=>!order.includes(k)); let k=left.find(near);
-    if(!k){ k=left[0]; const f=order[0]; seams.push({ a:f, b:k, d:[[mid[f][0]-mid[k][0],mid[f][1]-mid[k][1]]] }); }   // touches nothing: its middle is kept away from the first panel's
+    if(!k){ k=left[0]; const f=order[0], F=on[f].mid, K=on[k].mid; seams.push({ a:f, b:k, d:[[F[0]-K[0],F[1]-K[1]]] }); }   // touches nothing: its middle is kept away from the first panel's
     order.push(k); }
-  return { mid, order, seams };
+  return { on, order, seams };
 }
 function placeFile(G, PW, PH){
-  const { mid, order, seams }=G.seams||(G.seams=seamsOf(G)), at={}, N=40, f=order[0]; if(!f) return at;
+  const { on, order, seams }=G.seams||(G.seams=seamsOf(G)), at={}, N=40, f=order[0]; if(!f) return at;
   const gap=(v,T)=>{ v-=Math.floor(v/T)*T; return v<T-v?v:T-v; };   // the file repeats: the shorter way round
-  at[f]=[PW/2-mid[f][0],PH/2-mid[f][1]];
+  const room=(k,c,T)=>{ const a=-on[k].lo[c], b=T-on[k].hi[c]; return a<b?[a,b]:[b,a]; };   // where the file may start: panel k whole inside it; a larger panel: with as little repeat as it needs
+  const start=(c,T)=>{ const v=T/2-on[f].mid[c], [a,b]=room(f,c,T); return Math.min(b,Math.max(a,v)); };
+  at[f]=[start(0,PW),start(1,PH)];
   for(let pass=0;pass<2;pass++) for(const k of order.slice(1)){
     const near=seams.filter(s=>s.a===k&&at[s.b]||s.b===k&&at[s.a]); let best=-1, to;
-    for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const u=i*PW/N, v=j*PH/N; let m=Infinity;
+    const search=([u0,u1],[v0,v1])=>{ for(let i=0;i<=N;i++) for(let j=0;j<=N;j++){ const u=u0+i*(u1-u0)/N, v=v0+j*(v1-v0)/N; let m=Infinity;
       for(const s of near){ const o=at[s.a===k?s.b:s.a], g=s.a===k?1:-1, su=g*(u-o[0]), sv=g*(v-o[1]);
         for(const [a,b] of s.d){ const e=gap(a+su,PW), q=gap(b+sv,PH), r=e*e+q*q; if(r<m){ m=r; if(m<=best) break; } }
         if(m<=best) break; }
-      if(m>best){ best=m; to=[u,v]; } }
+      if(m>best){ best=m; to=[u,v]; } } };
+    search(room(k,0,PW),room(k,1,PH)); if(best<PW*PW/100) search([0,PW],[0,PH]);   // a panel as large as the file has no room to move: away from its seam comes first
     at[k]=to; }
   return at;
 }

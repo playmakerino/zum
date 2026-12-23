@@ -90,7 +90,7 @@ Every step in run order, with the closest Photoshop operation. Steps 6 and 10 ha
 | 2 | Read the map PNG: R/20 = panel id (9 = trim) | One layer mask per panel | - |
 | 3 | Mesh of each panel from the json | Smart object: corners (`nonAffineTransform`) + Warp | Same fields |
 | 4 | `Fref` = p95 fabric white per channel | Levels: "Set White Point" eyedropper on the brightest fabric | Normalises the mock to white before Multiply, so a warm/pink photo does not tint the print |
-| 5 | Raster the print file at its size in the json (`Sz.Wdth`) and lay it (`start`) | Replace Contents of the smart object | Smaller than the mesh: the engine repeats it, Photoshop does not |
+| 5 | Raster the print file at its size in the json (`Sz.Wdth`) and lay it (`placeFile`) | Replace Contents of the smart object | Smaller than the mesh: the engine repeats it, Photoshop does not |
 | 6 | Displace along the **gradient** of the mock luminance blurred 8 px, up to 12 px | Filter > Distort > Displace with a map = mock desaturated + Gaussian Blur 8 | PS Displace shifts by the luminance **value**; the engine shifts by its **slope**, because a value-driven shift slid the whole print diagonally |
 | 7 | Bilinear sample | Bilinear / Bicubic interpolation in Transform | - |
 | 8 | `Opct` over `under` (inside of the collar) | Opacity of the smart object layer over a grey fill | - |

@@ -109,7 +109,7 @@ for f in sorted(glob.glob(src+'/*.json')):
         else: panels[k]=L
         rep.append(dict(fold=0 if size=='flat' else round(100*bf,2),hold=0 if size=='flat' else bh,k=k,how=P['how'],px=P['px'],mesh=size,p50=round(float(np.median(err)),2),p99=round(float(np.percentile(err,99)),2),max=round(float(err.max()),1),off2=round(100*float((err>2).mean()),2)))
     for L in [*panels.values(),*([own] if own else [])]: L['Sz']=dict(Wdth=round(scl*10,4),Hght=round(scl*12,4))   # the size of the print file; the mesh stays 4000 x 4800 (warp bounds)
-    json.dump(dict(canvas=[CW,round(V['H']*k0)],start='map',files=files([*panels.values(),*([own] if own else [])]),panels=panels,**(dict(body=own) if own else {})),open(f'{out}/{V["id"]}.json','w'),separators=(',',':'))
+    json.dump(dict(canvas=[CW,round(V['H']*k0)],files=files([*panels.values(),*([own] if own else [])]),panels=panels,**(dict(body=own) if own else {})),open(f'{out}/{V["id"]}.json','w'),separators=(',',':'))
     rows.append(dict(id=V['id'],g=V['g'],scl=scl,box=round((V['br'] or V['BR'])/V['BR'],3) if V['BR'] else None,panels=rep))
 json.dump(rows,open(f"{out}/_fit-{(only[0]+"-"+str(len(only))) if only else "all"}.report","w"))
 print(only,len(rows),'views')

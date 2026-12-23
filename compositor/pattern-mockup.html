@@ -874,18 +874,20 @@ let LX=0, LY=0;
 // its seams are as far apart on the file as they can be, so the print never carries on across a seam. A panel that fits the file lies
 // whole inside it, as in Photoshop: the edge of the file never cuts it. Only a panel larger than the file takes the repeat.
 // A photo from a .psd does not come here: its panels lie where the designer put them (printJob).
-// a panel on the file: { mid: its middle, lo, hi: its smallest and largest place }, each [x,y]
-function panelPlace(G, k){
-  const {ids,box:[bx0,by0,bx1,by1],ebox:[ex0,ey0,ex1]}=G, EW=ex1-ex0+1; let u=0, v=0, n=0; const lo=[Infinity,Infinity], hi=[-Infinity,-Infinity];
-  for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++) if(ids[i]===k){ uvXY(G.uv[k],G.w,x,y); u+=LX; v+=LY; n++;
-    if(LX<lo[0]) lo[0]=LX; if(LX>hi[0]) hi[0]=LX; if(LY<lo[1]) lo[1]=LY; if(LY>hi[1]) hi[1]=LY; }
-  return n?{ mid:[u/n,v/n], lo, hi }:null;
+// the panels on the file, measured in one pass over the box: { panel: { mid: its middle, lo, hi: its smallest and largest place } }, each [x,y]
+function panelPlaces(G){
+  const {ids,uv,w:W,box:[bx0,by0,bx1,by1],ebox:[ex0,ey0,ex1]}=G, EW=ex1-ex0+1, sum=new Float64Array(18), n=new Float64Array(9), lo=[], hi=[], on={};
+  for(let k=1;k<=8;k++) if(uv[k]){ lo[k]=[Infinity,Infinity]; hi[k]=[-Infinity,-Infinity]; }
+  for(let y=by0; y<=by1; y++) for(let x=bx0, i=(y-ey0)*EW+bx0-ex0; x<=bx1; x++, i++){ const k=ids[i], l=lo[k]; if(!l) continue;
+    const h=hi[k]; uvXY(uv[k],W,x,y); sum[2*k]+=LX; sum[2*k+1]+=LY; n[k]++;
+    if(LX<l[0]) l[0]=LX; if(LX>h[0]) h[0]=LX; if(LY<l[1]) l[1]=LY; if(LY>h[1]) h[1]=LY; }
+  for(let k=1;k<=8;k++) if(n[k]) on[k]={ mid:[sum[2*k]/n[k],sum[2*k+1]/n[k]], lo:lo[k], hi:hi[k] };
+  return on;
 }
-// The seams of a photo, measured once: { on: { panel: panelPlace }, order: panels, each after one it touches,
+// The seams of a photo, measured once: { on: panelPlaces, order: panels, each after one it touches,
 // seams: [{ a, b, d }] } with d = the place on the file of panel a less that of panel b, at points along the seam.
 function seamsOf(G){
-  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), found={}, on={};
-  for(let k=1;k<=8;k++) if(G.uv[k]){ const m=panelPlace(G,k); if(m) on[k]=m; }
+  const { w:W, ids, ebox:[x0,y0,x1,y1] }=G, EW=x1-x0+1, D=Math.max(2,Math.round(W*0.005)), found={}, on=panelPlaces(G);
   for(let y=y0;y<=y1-D;y+=5) for(let x=x0;x<=x1-D;x+=5){ const i=(y-y0)*EW+x-x0, p=ids[i]; if(!on[p]) continue;
     for(let h=0;h<2;h++){ const q=ids[h?i+D*EW:i+D]; if(p===q||!on[q]) continue;
       const a=Math.min(p,q), b=Math.max(p,q), mx=h?x:x+D/2, my=h?y+D/2:y; uvXY(G.uv[a],W,mx,my); const ax=LX, ay=LY; uvXY(G.uv[b],W,mx,my);
@@ -937,15 +939,21 @@ const DARK_POW=29;
 const DARK_BASE=0.03;  // floor for a black print on the fabric white: 8 of 255
 const DARK_GAIN=0.6;   // gain on the local contrast (mock - local mean, both / fabric white) for a black print
 // 2-pass box blur, radius r, of v and m in place over a BW x BH rect: a running sum along every row, then along every
-// column, twice. Each line is copied to a small buffer first, so the sums read the unblurred line while the result is
-// written back: the same sums as a full-size scratch copy, without its memory. Used by the fold field (compose).
+// column, twice. The sums read the unblurred values while the result is written back: a row is copied to a small buffer
+// first; the columns all run together, row by row (the memory is read in its own order), and keep the last r + 1 unblurred
+// rows. The same sums as a full-size scratch copy, without its memory. Used by the fold field (compose).
 function boxBlur2(v,m,BW,BH,r){
-  const L=Math.max(BW,BH), bv=new Float32Array(L), bm=new Float32Array(L);
-  const line=(n,stride,off)=>{
-    for(let q=0,o=off;q<n;q++,o+=stride){ bv[q]=v[o]; bm[q]=m[o]; }
-    let a=0, c=0; for(let q=0;q<=r&&q<n;q++){ a+=bv[q]; c+=bm[q]; }
-    for(let q=0,o=off;q<n;q++,o+=stride){ v[o]=a; m[o]=c; const hi=q+r+1, lo=q-r; if(hi<n){ a+=bv[hi]; c+=bm[hi]; } if(lo>=0){ a-=bv[lo]; c-=bm[lo]; } } };
-  for(let pass=0;pass<2;pass++){ for(let y=0;y<BH;y++) line(BW,1,y*BW); for(let x=0;x<BW;x++) line(BH,BW,x); }
+  const R1=r+1, bv=new Float32Array(BW), bm=new Float32Array(BW), kv=new Float32Array(R1*BW), km=new Float32Array(R1*BW), sa=new Float64Array(BW), sc=new Float64Array(BW);
+  for(let pass=0;pass<2;pass++){
+    for(let y=0;y<BH;y++){ const off=y*BW; bv.set(v.subarray(off,off+BW)); bm.set(m.subarray(off,off+BW));
+      let a=0, c=0; for(let q=0;q<=r&&q<BW;q++){ a+=bv[q]; c+=bm[q]; }
+      for(let q=0,o=off;q<BW;q++,o++){ v[o]=a; m[o]=c; const hi=q+R1, lo=q-r; if(hi<BW){ a+=bv[hi]; c+=bm[hi]; } if(lo>=0){ a-=bv[lo]; c-=bm[lo]; } } }
+    sa.fill(0); sc.fill(0);
+    for(let q=0;q<=r&&q<BH;q++) for(let x=0,o=q*BW;x<BW;x++,o++){ sa[x]+=v[o]; sc[x]+=m[o]; }
+    for(let q=0;q<BH;q++){ const off=q*BW, keep=(q%R1)*BW, hi=q+R1<BH?(q+R1)*BW:-1, lo=q>=r?((q-r)%R1)*BW:-1;
+      kv.set(v.subarray(off,off+BW),keep); km.set(m.subarray(off,off+BW),keep);
+      for(let x=0;x<BW;x++){ v[off+x]=sa[x]; m[off+x]=sc[x]; if(hi>=0){ sa[x]+=v[hi+x]; sc[x]+=m[hi+x]; } if(lo>=0){ sa[x]-=kv[lo+x]; sc[x]-=km[lo+x]; } } }
+  }
 }
 // Fold field of compose: local mean luminance of the mock (out, RGBA over the frame W wide) among the garment pixels
 // (ids 1..9) over the box, radius r. ids covers the ebox (box grown by 1, EW wide). Returns Float32Array over the box.
@@ -1179,12 +1187,18 @@ function patchTable(L, cw, W, H, f){
     for(let i=0;i<=NS;i++){ const s=-MG+i*(1+2*MG)/NS; let q=Math.floor(s*n); if(q<0) q=0; else if(q>n-1) q=n-1; bez(s*n-q,b); at[i]=3*q; w.set(b,4*i); place[i]=cutAt(cuts,s,n)*size*f; }
     return { at, w, place }; };
   const S=axis(GC,sx,uw), R=axis(GR,sy,vh), nc=3*GC+1, MX=Float64Array.from(M.X), MY=Float64Array.from(M.Y);
-  for(let j=0,q=0;j<=NS;j++) for(let i=0;i<=NS;i++,q++){ let X=0, Y=0;
-    for(let a=0;a<4;a++){ const wr=R.w[4*j+a], o=(R.at[j]+a)*nc+S.at[i]; for(let b=0;b<4;b++){ const w=wr*S.w[4*i+b]; X+=w*MX[o+b]; Y+=w*MY[o+b]; } }
-    px[q]=(X-x0)/step; py[q]=(Y-y0)/step; pu[q]=S.place[i]; pv[q]=R.place[j]; }
+  const Sw=S.w, Sat=S.at, Rw=R.w;
+  for(let j=0,q=0;j<=NS;j++){ const rj=R.at[j]*nc, r0=Rw[4*j], r1=Rw[4*j+1], r2=Rw[4*j+2], r3=Rw[4*j+3];
+    for(let i=0;i<=NS;i++,q++){ const s0=Sw[4*i], s1=Sw[4*i+1], s2=Sw[4*i+2], s3=Sw[4*i+3]; let X=0, Y=0, o=rj+Sat[i], w;
+      w=r0*s0; X+=w*MX[o]; Y+=w*MY[o]; w=r0*s1; X+=w*MX[o+1]; Y+=w*MY[o+1]; w=r0*s2; X+=w*MX[o+2]; Y+=w*MY[o+2]; w=r0*s3; X+=w*MX[o+3]; Y+=w*MY[o+3]; o+=nc;
+      w=r1*s0; X+=w*MX[o]; Y+=w*MY[o]; w=r1*s1; X+=w*MX[o+1]; Y+=w*MY[o+1]; w=r1*s2; X+=w*MX[o+2]; Y+=w*MY[o+2]; w=r1*s3; X+=w*MX[o+3]; Y+=w*MY[o+3]; o+=nc;
+      w=r2*s0; X+=w*MX[o]; Y+=w*MY[o]; w=r2*s1; X+=w*MX[o+1]; Y+=w*MY[o+1]; w=r2*s2; X+=w*MX[o+2]; Y+=w*MY[o+2]; w=r2*s3; X+=w*MX[o+3]; Y+=w*MY[o+3]; o+=nc;
+      w=r3*s0; X+=w*MX[o]; Y+=w*MY[o]; w=r3*s1; X+=w*MX[o+1]; Y+=w*MY[o+1]; w=r3*s2; X+=w*MX[o+2]; Y+=w*MY[o+2]; w=r3*s3; X+=w*MX[o+3]; Y+=w*MY[o+3];
+      px[q]=(X-x0)/step; py[q]=(Y-y0)/step; pu[q]=S.place[i]; pv[q]=R.place[j]; } }
   const tri=(a,b,c)=>{ const ax=px[a], ay=py[a], bx=px[b], by=py[b], cx=px[c], cy=py[c];
-    const i0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))), i1=Math.min(nx-1,Math.floor(Math.max(ax,bx,cx))), j0=Math.max(0,Math.ceil(Math.min(ay,by,cy))), j1=Math.min(ny-1,Math.floor(Math.max(ay,by,cy)));
-    if(i0>i1||j0>j1) return; const d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay); if(Math.abs(d)<1e-12) return;
+    let i0=ax<bx?ax:bx, i1=ax>bx?ax:bx, j0=ay<by?ay:by, j1=ay>by?ay:by; if(cx<i0) i0=cx; if(cx>i1) i1=cx; if(cy<j0) j0=cy; if(cy>j1) j1=cy;
+    i0=Math.ceil(i0); if(i0<0) i0=0; i1=Math.floor(i1); if(i1>nx-1) i1=nx-1; if(i0>i1) return; j0=Math.ceil(j0); if(j0<0) j0=0; j1=Math.floor(j1); if(j1>ny-1) j1=ny-1; if(j0>j1) return;
+    const d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay); if(Math.abs(d)<1e-12) return;
     for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const w1=((i-ax)*(cy-ay)-(cx-ax)*(j-ay))/d, w2=((bx-ax)*(j-ay)-(i-ax)*(by-ay))/d, w0=1-w1-w2;
       if(w0<-1e-4||w1<-1e-4||w2<-1e-4) continue; const q=j*nx+i; U[q]=w0*pu[a]+w1*pu[b]+w2*pu[c]; Vv[q]=w0*pv[a]+w1*pv[b]+w2*pv[c]; done[q]=1; } };
   const lo=MG/(1+2*MG)*NS, hi=(1+MG)/(1+2*MG)*NS;

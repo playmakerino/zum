@@ -1,6 +1,6 @@
 // Writes the lines of the tuner's Copy into the json of the photos.
 //   node apply-photo-numbers.js lines.txt [folder to write to instead of this one]
-// A line: <view id> file=341.4 default=0,0,152.7 collar=0,-0.12,152.7 heart=0.14,-0.13,152.7 (<print position>=x,y,size; a position left out stays as
+// A line: <view id> file=51% default=0,0,37.5% collar=0,-0.12,37.5% heart=0.14,-0.13,38.25% (sizes in % of the body's mesh; <print position>=x,y,size; a position left out stays as
 // it is in the json; a 4th number = rotation in degrees).
 // The code that turns it into json is the tuner's own (numsOf, withNums).
 const fs=require('fs'), path=require('path'), [,,file,out=__dirname]=process.argv;
@@ -11,7 +11,7 @@ const T=new Function('document',cut(page,'// ===== GARMENT DATA','// ===== END S
   return { views:Object.values(GARMENTS).flatMap(g=>[...g.flats,...g.models]), viewId, numsOf, withNums };`)(nothing);
 const jobs=fs.readFileSync(file,'utf8').split(/\r?\n/).filter(l=>l.trim()).map(l=>{ const [id,...f]=l.trim().split(/\s+/), n={ at:{} };
   const v=T.views.find(v=>T.viewId(v)===id); if(!v) throw new Error('no such photo: '+id);
-  for(const x of f){ const [k,s='']=x.split('='), a=s.split(',').map(q=>q===''?NaN:+q); if(!a.every(isFinite)||(k==='file'?a.length!==1:a.length<3||a.length>4||!(a[2]>0))) throw new Error('cannot read "'+x+'" in: '+l);
+  for(const x of f){ const [k,s='']=x.split('='), t=s.split(','), at=k==='file'?0:2, a=t.map((q,i)=>i===at?(/^[\d.]+%$/.test(q)?+q.slice(0,-1):NaN):q===''?NaN:+q); if(!a.every(isFinite)||(k==='file'?a.length!==1:a.length<3||a.length>4||!(a[2]>0))) throw new Error('cannot read "'+x+'" (sizes need a %; a line without % is from before 2026-12-23, when 400 was the whole mesh: divide by 4) in: '+l);
     if(k==='file') n.p=a[0]; else n.at[k]={ x:a[0], y:a[1], s:a[2], ...(a.length>3?{ a:a[3] }:{}) }; }
   if(!(n.p>0)) throw new Error('no file size in: '+l); return { id, v, n }; });
 for(const { id, v, n } of jobs){ const set=JSON.parse(fs.readFileSync(path.join(__dirname,v.json),'utf8')), was=T.numsOf(set), p=path.join(out,v.json);

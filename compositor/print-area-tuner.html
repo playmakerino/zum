@@ -180,7 +180,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
     <div class="cap">All-over</div>
     <div class="box">
     <section class="sec" id="rGrp">
-      <div class="fld"><div class="h">Print file size <span class="sub" id="r0"></span></div>
+      <div class="fld"><div class="h">Print file size, % <span class="sub" id="r0"></span></div>
       <div class="row"><input type="range" id="rRange" aria-label="Print file size" min="0" max="1" step="0.001"><input type="number" id="r" aria-label="Print file size" step="any" title="" class="num"></div></div>
     </section>
     </div>
@@ -201,7 +201,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
         <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01" title=""></label><label><span>y</span><input type="number" id="by" step="0.01" title=""></label></div>
       </div>
       </div>
-      <div class="fld"><div class="h">Body print size <span class="sub" id="br0"></span></div>
+      <div class="fld"><div class="h">Body print size, % <span class="sub" id="br0"></span></div>
       <input type="number" id="br" aria-label="Body print size" step="any" title="" min="1"></div>
     </section>
     </div>
@@ -245,34 +245,38 @@ function main(){
   const modes=()=>!allMode&&hasBody()?['allover','placement']:['allover'];   // canvas rows, top to bottom
   let pos='default';
   // ---- the numbers of one photo: read from its json and written back (apply-photo-numbers.js runs these lines too) ----
-  // n = { p: print file size (Sz.Wdth / 10; 400 = as large as the mesh; the pattern always fits the file), at: { <print position>: { x, y, s, a } } }:
+  // n = { p: print file size (Sz.Wdth in % of MESH; 100 = as large as the body's mesh; the pattern always fits the file), at: { <print position>: { x, y, s, a } } }:
   // each print position has numbers of its own. x, y: middle of its box, right and down from the middle of the chest on the file (share of
   // BODY_BOX), s: width of the box as it lies on the photo, in the unit of p, a: turned, degrees. at is empty without a body print. The warp is untouched.
+  const MESH=4000, PCT=MESH/100;   // width of the body's mesh in every json, px; the numbers p and s are % of it
   const BODY_BOX=1527, CHEST=[2000,1890.5];   // px on the file, measured on mk-tshirt women.psd
   const fmt=(n,d)=>+(+n).toFixed(d), sameBox=(n,m)=>['x','y','s','a'].every(k=>Math.abs(n[k]-m[k])<1e-4);
   const sameNums=(n,m)=>Math.abs(n.p-m.p)<1e-4&&Object.keys(m.at).every(k=>sameBox(n.at[k],m.at[k]));
   const midOf=T=>[(T[0]+T[4])/2,(T[1]+T[5])/2];
   function boxNums(T){ const dx=T[2]-T[0], dy=T[3]-T[1], [x,y]=midOf(T);
-    return { x:fmt((x-CHEST[0])/BODY_BOX,3), y:fmt((y-CHEST[1])/BODY_BOX,3), s:fmt(Math.hypot(dx,dy)/10,2), a:fmt(Math.atan2(dy,dx)*180/Math.PI,2) }; }
+    return { x:fmt((x-CHEST[0])/BODY_BOX,3), y:fmt((y-CHEST[1])/BODY_BOX,3), s:fmt(Math.hypot(dx,dy)/PCT,3), a:fmt(Math.atan2(dy,dx)*180/Math.PI,2) }; }
   function boxWith(T,n){ const was=boxNums(T); if(sameBox(n,was)) return T;   // moved, sized and turned around its own middle
     const k=n.s/was.s, r=(n.a-was.a)*Math.PI/180, C=Math.cos(r)*k, D=Math.sin(r)*k, c=midOf(T), to=[c[0]+(n.x-was.x)*BODY_BOX,c[1]+(n.y-was.y)*BODY_BOX];
     return [0,2,4,6].flatMap(i=>{ const x=T[i]-c[0], y=T[i+1]-c[1]; return [fmt(to[0]+C*x-D*y,3),fmt(to[1]+D*x+C*y,3)]; }); }
-  function numsOf(set){ return { p:fmt((set.panels[MAIN_PANEL]||Object.values(set.panels)[0]).Sz.Wdth/10,3),
+  function numsOf(set){ return { p:fmt((set.panels[MAIN_PANEL]||Object.values(set.panels)[0]).Sz.Wdth/PCT,4),
     at:Object.fromEntries((set.files&&set.files.Front||[]).map(l=>[l.name,boxNums(l.SoLd.Trnf)])) }; }
   function withNums(set,n){ const files={ ...set.files }, panels={};
     if(files.Front) files.Front=files.Front.map(l=>({ ...l, SoLd:{ ...l.SoLd, Trnf:boxWith(l.SoLd.Trnf,n.at[l.name]) } }));
-    for(const k in set.panels){ const L=set.panels[k]; panels[k]={ ...L, Sz:{ Wdth:fmt(n.p*10,3), Hght:fmt(n.p*10*L.Sz.Hght/L.Sz.Wdth,3) } }; }
+    for(const k in set.panels){ const L=set.panels[k]; panels[k]={ ...L, Sz:{ Wdth:fmt(n.p*PCT,3), Hght:fmt(n.p*PCT*L.Sz.Hght/L.Sz.Wdth,3) } }; }
     return { ...set, files, panels }; }
   // ---- end of the numbers ----
   // photoEd = not in the json yet (localStorage). Copy gives the line that apply-photo-numbers.js writes into the json; an edit is dropped once the json holds it.
-  const PH_LS='printAreaTuner.photos';
-  let photoEd={}; try{ photoEd=JSON.parse(localStorage.getItem(PH_LS)||'{}')||{}; }catch(e){}
+  const PH_LS='printAreaTuner.photosPct', PH_OLD='printAreaTuner.photos';
+  let photoEd={}; try{ photoEd=JSON.parse(localStorage.getItem(PH_LS)||'{}')||{};
+    const old=JSON.parse(localStorage.getItem(PH_OLD)||'null');   // edits kept from before 2026-12-23, when 400 was the whole mesh
+    if(old){ for(const k in old) if(!photoEd[k]){ const e=old[k]; e.p=fmt(e.p/4,4); if(e.at) for(const q in e.at) e.at[q].s=fmt(e.at[q].s/4,3); else e.s=fmt(e.s/4,3); photoEd[k]=e; }
+      localStorage.setItem(PH_LS,JSON.stringify(photoEd)); localStorage.removeItem(PH_OLD); } }catch(e){}
   const savePhotos=()=>{ try{ localStorage.setItem(PH_LS,JSON.stringify(photoEd)); }catch(e){} };
   const RAW=new Map(), rawKey=v=>v.json;   // the json as it is in the file
   async function rawOf(v){ const k=rawKey(v); if(!RAW.has(k)) RAW.set(k,await fetch(v.json,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+v.json); return r.json(); }));
     const e=photoEd[k], w=savedNums(v);
     if(e&&!e.at){ const o=w.at.default, f=o?e.s/o.s:1, at={};   // an edit kept from when the print positions moved and grew together
-      for(const q in w.at){ const b=w.at[q]; at[q]={ x:fmt(e.x+(b.x-o.x)*f,3), y:fmt(e.y+(b.y-o.y)*f,3), s:fmt(b.s*f,2), a:b.a }; } photoEd[k]={ p:e.p, at }; savePhotos(); }
+      for(const q in w.at){ const b=w.at[q]; at[q]={ x:fmt(e.x+(b.x-o.x)*f,3), y:fmt(e.y+(b.y-o.y)*f,3), s:fmt(b.s*f,3), a:b.a }; } photoEd[k]={ p:e.p, at }; savePhotos(); }
     if(photoEd[k]&&sameNums(photoEd[k],w)){ delete photoEd[k]; savePhotos(); } return RAW.get(k); }
   const savedNums=v=>{ const s=RAW.get(rawKey(v)); return s?numsOf(s):null; }, nums=v=>savedNums(v)&&(photoEd[rawKey(v)]||savedNums(v));   // null: the json is not loaded yet
   const posIn=n=>n.at[pos]?pos:'default', boxNow=n=>n&&n.at[posIn(n)];   // the numbers of the chosen print position; undefined: no body print
@@ -474,14 +478,14 @@ function main(){
   const RMIN=0.4, RMAX=2.5;   // size slider: 0.4x .. 2.5x the json's, log scale
   function syncInputs(){
     if(!view) return; const w=nums(view), w0=savedNums(view), none={ x:0, y:0, s:0 }, b=boxNow(w)||none, b0=boxNow(w0)||none, was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
-    if(w){ $('r').value=fmt(w.p,1); $('rRange').value=Math.log(w.p/w0.p/RMIN)/Math.log(RMAX/RMIN); $('bx').value=b.x; $('by').value=b.y; $('br').value=b.s?fmt(b.s,1):'';
-      was('r0',fmt(w.p,1),fmt(w0.p,1)); was('bc0',[b.x,b.y],[b0.x,b0.y]); was('br0',fmt(b.s,1),fmt(b0.s,1)); }
+    if(w){ $('r').value=fmt(w.p,2); $('rRange').value=Math.log(w.p/w0.p/RMIN)/Math.log(RMAX/RMIN); $('bx').value=b.x; $('by').value=b.y; $('br').value=b.s?fmt(b.s,2):'';
+      was('r0',fmt(w.p,2)+'%',fmt(w0.p,2)+'%'); was('bc0',[b.x,b.y],[b0.x,b0.y]); was('br0',fmt(b.s,2)+'%',fmt(b0.s,2)+'%'); }
     $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
     { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
     $('posSub').textContent=allMode?'':!hasBody()?'not used for this product':st(view).G&&!ready()?'no body print on this photo':'';
     $('bodyBox').hidden=!allMode&&!hasBody();
   }
-  $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fmt(w0.p*RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),1) }); };
+  $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fmt(w0.p*RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),2) }); };
   $('rRange').onchange=afterEdit;
   $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0) setNums({ p:fmt(v,2) }); afterEdit(); };
   $('br').onchange=()=>{ const v=parseFloat($('br').value); if(v>0) setBox({ s:fmt(v,2) }); afterEdit(); };
@@ -492,7 +496,7 @@ function main(){
   $('reset').onclick=()=>{ delete photoEd[rawKey(view)]; savePhotos(); afterEdit(); };
   // ---- Copy: one line per photo, in the numbers of the fields; apply-photo-numbers.js writes such lines into the json files ----
   async function lineOf(v){ await rawOf(v); const n=nums(v);
-    return [vid(v),'file='+n.p,...Object.entries(n.at).map(([q,b])=>q+'='+[b.x,b.y,b.s])].join(' '); }   // <position>=x,y,size; an angle the json holds stays as it is
+    return [vid(v),'file='+n.p+'%',...Object.entries(n.at).map(([q,b])=>q+'='+[b.x,b.y,b.s+'%'])].join(' '); }   // <position>=x,y,size%; an angle the json holds stays as it is
   async function copyLines(vs){
     try{ const L=[]; for(const v of vs) L.push(await lineOf(v));
       if(L.length) await navigator.clipboard.writeText(L.join('\n'));

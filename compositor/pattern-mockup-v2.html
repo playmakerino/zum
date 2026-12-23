@@ -236,27 +236,24 @@
 <script>
 'use strict';
 // ===== GARMENT DATA: page-specific, NOT part of the shared block (each page keeps its own table) =====
-// CDN, the V() and PSD() helpers, the GARMENTS table and the helpers below are page-local; the engine below never references them.
+// CDN, the V() helper, the GARMENTS table and the helpers below are page-local; the engine below never references them.
 const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // Every view is three files, read exactly as pattern-mockup.html reads them (since 2026-12-23): mock + map + json.
 //   map   which panel each pixel belongs to: R = panel id x 20 (1 = the body), 9 = trim
 //   json  how the print file lies on each panel of the photo, in Photoshop's own fields (engine: "views with a json")
 // V = a photo of the dev tool, with the same json: mock-json/<view id>.json. name = the mockup id shown under the picture.
-// PSD = a mockup made from a .psd: psd-pack.py writes psd-packs/<name>/ (mock.jpg, map.png, set.json).
 // The trial sets this page carried inline until 2026-12-23 (PRINT_*, PRINT_FILES, SET_*) are gone; the chest of KAN-TSW-05 drawn by
 // hand, which kan-tsw-05-curve.js reads, is kan-tsw-05-drawn.json.
 const V=(mock,map,id,name)=>({ mock:CDN+mock, map:CDN+map, name, json:'mock-json/'+id+'.json' });
-const PSD=dir=>{ const at='psd-packs/'+dir+'/'; return { name:dir, mock:at+'mock.jpg', thumb:at+'mock.jpg', map:at+'map.png', json:at+'set.json' }; };
 const GARMENTS={
-  // The views being tried: 5 photos of the dev tool + 2 from a PSD. The two socks photos are the -up files, as in pattern-mockup.html.
+  // The views being tried: 5 photos of the dev tool. The two socks photos are the -up files, as in pattern-mockup.html.
+  // The mockups from a .psd of two of them (mk-socks = kan-cps-07, mk-tshirt-women = kan-tsw-05) left this page on 2026-12-23.
   romper:{ flats:[], models:[ V('zum-model-romper-1.jpg?v=1789642313','zum-flatlay-model-map-romper-1.png?v=1797998275','romper-1','kan-bvi-01') ] },
   pajama:{ flats:[], models:[ V('zum-model-pajama-boy-3.jpg?v=1789639780','zum-flatlay-model-map-pajama-boy-3.png?v=1797998253','pajama-boy-3','kan-fvi-04') ] },
   compressionSocks:{ flats:[],
            models:[ V('zum-model-compression-socks-7-up.jpg?v=1797756359','zum-flatlay-model-map-compression-socks-7-up.png?v=1797998253','compression-socks-7','kan-cps-07'),
-                    V('zum-model-compression-socks-8-up.jpg?v=1797756375','zum-flatlay-model-map-compression-socks-8-up.png?v=1797998253','compression-socks-8','kan-cps-08'),
-                    PSD('mk-socks') ] },
-  womenTshirt:{ flats:[], models:[ V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797998290','women-tshirt-5','kan-tsw-05'),
-                                          PSD('mk-tshirt-women') ] },
+                    V('zum-model-compression-socks-8-up.jpg?v=1797756375','zum-flatlay-model-map-compression-socks-8-up.png?v=1797998253','compression-socks-8','kan-cps-08') ] },
+  womenTshirt:{ flats:[], models:[ V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797998290','women-tshirt-5','kan-tsw-05') ] },
 };
 
 const FLAT_KEYS=Object.keys(GARMENTS);   // read by regress-engine.js render

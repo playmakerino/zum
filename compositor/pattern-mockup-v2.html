@@ -862,11 +862,12 @@ function genderFromHex(v){
 // and the fabric white reference (95th percentile of each channel over panels 1..8, every 2nd pixel each axis).
 // The last few garments are kept: ids is 1 byte per px, the mock is rastered again from the decoded image when needed.
 const garmentCache=new Map(), CACHE_MAX=6;   // 2 flats + up to 4 model photos: a new random pick must not evict a flatlay
-// The files of a photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
+// The files of the photo that comes next, fetched and decoded while the current one is drawn (analyzeMap picks them up).
+// Only the latest is kept: a photo fetched ahead and never drawn would hold its decoded files until the page closes.
 const ahead=new Map();
 const loadPair=spec=>Promise.all([loadImg(spec.mock),loadPng(spec.map)]);
 function preload(spec){ const key=spec.map; if(garmentCache.has(key)||ahead.has(key)) return;
-  const p=loadPair(spec); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
+  const p=loadPair(spec); ahead.clear(); ahead.set(key,p); p.catch(()=>ahead.delete(key)); if(spec.json) loadSet(spec.json).catch(()=>{}); }
 function analyzeMap(spec){
   const key=spec.map;
   if(garmentCache.has(key)){ const p=garmentCache.get(key); garmentCache.delete(key); garmentCache.set(key,p); return p; }
@@ -874,15 +875,17 @@ function analyzeMap(spec){
     const CA=OUT_AREA*SS*SS;
     const files=ahead.get(key)||loadPair(spec); ahead.delete(key); const [mockImg,mapImg]=await files;
     const M=rasterArea(mockImg,CA,true), W=M.w, H=M.h, md=M.data, N=W*H;
+    // The map is drawn at the size of the mock, never at one worked out from its own: a pixel of difference would shear every panel.
+    if(Math.abs(mapImg.width/mapImg.height-mockImg.width/mockImg.height)>0.01*mockImg.width/mockImg.height) throw new Error('map and mock have different proportions: '+spec.map);
     // Fabric coverage for the soft edge: the map rastered once more WITH smoothing. Its R channel is then id x 20 x the
     // share of source pixels carrying that id, so at an edge against id 0 it reads how much of the pixel is fabric
     // (the map is 2x the mock, so this is real sub-pixel information, not a guess). Kept as one byte per pixel; the
     // 30MB smoothed raster itself is out of scope before the id raster is drawn, so the two never sit in memory together.
-    let rs; { const MS=rasterArea(mapImg,CA,true); rs=new Uint8Array(MS.w*MS.h); for(let i=0,p=0;i<rs.length;i++,p+=4) rs[i]=MS.data[p]; }
+    const rs=new Uint8Array(N); { const sd=raster(mapImg,W,H,true).data; for(let i=0,p=0;i<N;i++,p+=4) rs[i]=sd[p]; }
     const ids=new Uint8Array(N);
     const fh=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)]; let nFab=0;   // fabric per-channel histograms
     let bx0=W, bx1=-1, by0=H, by1=-1;   // compose bbox (fabric + trim)
-    { const xd=rasterArea(mapImg,CA,false).data;   // the id raster lives for this one pass: ids + rs are all that is kept of the map
+    { const xd=raster(mapImg,W,H,false).data;   // the id raster lives for this one pass: ids + rs are all that is kept of the map
     if(mapImg.close) mapImg.close();
     for(let y=0, i=0, p=0; y<H; y++) for(let x=0; x<W; x++, i++, p+=4){
       const k=((xd[p]+10)/20)|0; ids[i]=k;
@@ -930,11 +933,10 @@ function analyzeMap(spec){
 // Place of a pixel on its panel's print file, in px at the working size: written by uvXY / printXY. Globals instead of a return
 // value: this runs once per fabric pixel.
 let LX=0, LY=0;
-// Where the print file starts on each panel of an older photo (json with start 'map'), in px at the working size: { panel: [x,y] }.
+// Where the print file starts on each panel, in px at the working size: { panel: [x,y] }.
 // The middle of the file goes on the middle of the body (no body: the first panel); every other panel goes where the two sides of
 // its seams are as far apart on the file as they can be, so the print never carries on across a seam. A panel that fits the file lies
 // whole inside it, as in Photoshop: the edge of the file never cuts it. Only a panel larger than the file takes the repeat.
-// A photo from a .psd does not come here: its panels lie where the designer put them (printJob).
 // the panels on the file, measured in one pass over the box: { panel: { mid: its middle, lo, hi: its smallest and largest place } }, each [x,y]
 function panelPlaces(G){
   const {ids,uv,w:W,box:[bx0,by0,bx1,by1],ebox:[ex0,ey0,ex1]}=G, EW=ex1-ex0+1, sum=new Float64Array(18), n=new Float64Array(9), lo=[], hi=[], on={};
@@ -1043,14 +1045,14 @@ function compose(G, pat, size, trim, opt){
   // { rest:{pat} | {solid:[r,g,b]} }: placement print. Panel MAIN_PANEL (map R = 20) takes pat; every other fabric panel
   // takes rest.pat (same motif size, same place) or the flat rest.solid colour (multiplied like the trim). Trim (id 9) is unchanged.
   const rest=opt.rest||null, solid=rest&&rest.solid||null;
-  // { body:{frac}, rest }: panel MAIN_PANEL prints the pattern file ONCE (no tiling): file width = frac x body.wide, the width of the
+  // { body:{frac}, rest }: panel MAIN_PANEL prints the pattern file ONCE (no tiling): file width = frac x G.bodyH.S, the width of the
   // body print's box in the json (printJob). Outside the file the panel takes the rest (solid colour, or rest.pat at size).
   // Every other panel as in the plain rest. The middle of the box holds for a square file at BODY_REF_FRAC; its top edge is the
   // highest the file may reach. A taller file (portrait, or a larger body.frac) moves down until its top sits on that
   // limit; a shorter one (landscape) stays centred, so its top lies further from the collar.
   // body.bg = [r,g,b]: the body panel around the file takes this colour (else the rest). body.none: no file on the body
   // (a cropped body with no centre to place it on): the body panel takes body.bg only, or keeps the mock without one.
-  const B=opt.body, noBody=!!(B&&rest&&B.none), bodyBg=B&&rest&&B.bg||null, bW=B&&B.wide;
+  const B=opt.body, noBody=!!(B&&rest&&B.none), bodyBg=B&&rest&&B.bg||null, bW=B&&G.bodyH?G.bodyH.S:0;
   const PB=B&&rest&&!noBody&&bW>0 ? rasterWidth(pat, Math.max(2,Math.round(B.frac*bW))) : null;
   // the tiled main raster: skipped when the body file (or an empty body) + a rest cover every fabric panel (nothing would sample it)
   const P=(PB||noBody)&&(solid||rest.pat) ? null : rasterWidth(pat, Math.max(2,Math.round(patW)));
@@ -1059,14 +1061,14 @@ function compose(G, pat, size, trim, opt){
   const PW2=P2?P2.w:1, PH2=P2?P2.h:1, pd2=P2?P2.data:pd;
   // AT: where the print file starts on each panel (printJob), the same for all-over and for the second pattern.
   const AT=G.at; let pbx=0, pby=0;
-  if(PB){ const mid=G.bodyH.S/2;   // the middle of the box
+  if(PB){ const mid=bW/2;   // the middle of the box
     pbx=PB.w/2-mid; pby=PB.h/2-mid-Math.max(0,(PB.h-BODY_REF_FRAC*bW)/2); }   // top edge limit: a file taller than the reference square moves down
 
   const mock=mockOf(G), out=new Uint8ClampedArray(mock), img=new ImageData(out,W,H);
   const [tr,tg,tb]=trim||[0,0,0];
 
   // Fold displacement field: low-pass of the mock luminance over the box (fabric + trim only), built per compose.
-  // Edge pixels (panel sampled + coverage) come from analyzeGarment as a list in raster order over the box grown by 1 px;
+  // Edge pixels (panel sampled + coverage) come from analyzeMap as a list in raster order over the box grown by 1 px;
   // every other pixel samples its own id (1..9) at full coverage.
   const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS;
   const dl=last.dl||(last.dl=foldLum(mock,W,ids,G.box,G.ebox,dpx));
@@ -1209,28 +1211,25 @@ function homography(src, dst){ const A=[];
   return A.map((q,i)=>q[8]/q[i]); }
 // the placed layer of a print position on the body panel's file (else the one named `default`)
 const printLayer=(P,pos)=>{ const L=P.panels[MAIN_PANEL], ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
-// What compose gets for a view with a number set: { G, o } = the garment and the options, set so that the engine draws
-// what the layers say and applies no placing rule of its own. pos = the print position for Body + rest (o.body), else unused.
-// spec.scale = the Motif-size slider (Motif size). Returns size for compose. o.rest.pat = the second pattern.
-// - Where the print file starts on each panel (at): placeFile for a set with start 'map'; else its middle on the middle of the
-//   mesh, so every panel lies where the .psd has it.
+// What compose gets for a view: { G, o, size } = the garment, the options and the print file size.
+// pos = the print position for Body + rest (o.body), else unused. spec.scale = the Motif-size slider. o.rest.pat = the second pattern.
+// - Where the print file starts on each panel (at): placeFile.
 // - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (printXY below: the four
-//   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn. No layer for the body: no body print (body.none).
+//   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn. S (G.bodyH.S) is also the
+//   width compose sizes the body file by. No layer for the body: no body print (body.none).
 function printJob(G, spec, pat, o, pos){
   const P=G.print; o=o||{};
   const size=G.size*(spec.scale||1);
-  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL, ref=(P.panels[k]||Object.values(P.panels)[0]).Sz.Wdth;
-  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at={};
-  if(P.start==='map') Object.assign(at,placeFile(G,PW,PH));
-  else for(const i in P.panels){ const L=P.panels[i], B=meshBox(L), s=ref/L.Sz.Wdth*W/cw/2; at[i]=[PW/2-(B.Left+B.Rght)*s, PH/2-(B.Top+B.Btom)*s]; }   // s: engine px per mesh px, halved
+  const W=G.w, cw=P.canvas[0], k=MAIN_PANEL;
+  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at=placeFile(G,PW,PH);
   const out={ ...G, at };
   if(!o.body) return { G:out, o, size };
   const A=printLayer(P,pos);
   if(!A||!at[k]) return { G:out, o:{ ...o, body:{ ...o.body, none:true } }, size };
-  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.fm;
+  const T=A.SoLd.Trnf, side=Math.hypot(T[2]-T[0],T[3]-T[1]), S=side/cw*W*G.fm;   // the side of the box at the working size
   at[k]=[PW/2-S/2,PH/2-S/2];   // a second pattern around the body print: its middle on the middle of the box
   out.bodyH={ h:homography([[T[0],T[1]],[T[2],T[3]],[T[4],T[5]],[T[6],T[7]]],[[0,0],[1,0],[1,1],[0,1]]), S, q:cw/W/G.fm };
-  return { G:out, o:{ ...o, body:{ ...o.body, wide:side/ref*G.size*W } }, size };
+  return { G:out, o, size };
 }
 // The table of one panel: for the nodes of a grid of step 4 px over the photo, the place on the file. The mesh is sampled
 // evenly in s, t and each cell drawn as two triangles onto the grid (file -> photo is the direction the mesh runs, so
@@ -1296,15 +1295,15 @@ function withLayers(set){ const P={ ...set, panels:{} };
 function loadSet(url){ if(!printSets.has(url)){ const p=fetch(url,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error('Cannot load '+url+' ('+r.status+')'); return r.json(); }).then(withLayers);
     printSets.set(url,p); p.catch(()=>printSets.delete(url)); }
   return printSets.get(url); }
-// set.start 'map' = a set worked out from an older map (map-to-json-*): the file is placed by placeFile instead of lying as in the
-// .psd, and G.size is the size the file has on the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
+// G.size is the size the print file has on the photo, read from the body panel's mesh, so the pattern is rastered at the size it is seen.
+// Every panel but the body is measured from the middle of its own mesh; placeFile then says where the file starts on it.
 async function analyzeGarment(spec){
   const [G0,P]=await Promise.all([analyzeMap(spec), spec.json?loadSet(spec.json):spec.print]); if(!P) throw new Error('No json for '+spec.mock);
   let m=printGarments.get(G0); if(!m) printGarments.set(G0,m=new Map());
-  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=M.Sz.Wdth, map=P.start==='map', size=map?ref*fileScale(M,cw)/cw:ref/cw, fm=size*cw/ref;
+  if(!m.has(P)){ if(m.size>1) m.clear(); const uv=[], cw=P.canvas[0], M=P.panels[MAIN_PANEL]||Object.values(P.panels)[0], ref=M.Sz.Wdth, size=ref*fileScale(M,cw)/cw, fm=size*cw/ref;
     // one repeat is read from the body panel (else the first panel); a panel whose own repeat differs has its file scaled to that tile
     for(const k in P.panels){ const L=P.panels[k], f=fm*ref/L.Sz.Wdth, T=uv[k]=patchTable(L, cw, G0.w, G0.h, f);
-      if(map&&+k!==MAIN_PANEL){ const B=meshBox(L), du=(B.Left+B.Rght)/2/cw*f, dv=(B.Top+B.Btom)/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
+      if(+k!==MAIN_PANEL){ const B=meshBox(L), du=(B.Left+B.Rght)/2/cw*f, dv=(B.Top+B.Btom)/2/cw*f; for(let q=0;q<T.U.length;q++){ T.U[q]-=du; T.V[q]-=dv; } } }
     const G={ ...G0, uv, print:P, size, fm }; m.set(P,G); }
   return m.get(P);
 }
@@ -1381,7 +1380,7 @@ function buildLive(G, pat, size, trim, o){
   // the mock exactly as compose rasterises it
   bctx.imageSmoothingEnabled=true; bctx.imageSmoothingQuality='high'; bctx.drawImage(G.mockImg,0,0,W,H);
   const md=bctx.getImageData(0,0,W,H).data;
-  const bW=B.wide, cx=G.bodyH?G.bodyH.S/2:0, cy=cx;
+  const bW=G.bodyH?G.bodyH.S:0, cx=bW/2, cy=cx;
   const {ebox:[ex0,ey0,ex1,ey1]}=G, {j:eJ,k:eK,c:eC}=G.edge, nE=eJ.length;
   // pass 1: count the body pixels + their bbox
   let n=0, rx0=W, ry0=H, rx1=-1, ry1=-1;

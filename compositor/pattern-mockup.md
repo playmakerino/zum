@@ -120,6 +120,6 @@ Do not screenshot / self-test in the preview: the preview auto-refreshes on the 
 ## Related files
 
 - [`zum_prd_form.html`](zum_prd_form.html): production form, same engine.
-- **Views made from a PSD: mock + map + json.** Steps and rules: "A new photo from a designer's .psd" above. The view is `PSD('<name>')` in GARMENT DATA. Engine: "views with a json" at the end of the SHARED BLOCK (`printJob` before `compose`). Colour, shading and folds are the same as for every other view. `pattern-mockup-v2.html` keeps its own older trial sets (`PRINT_FILES`, `phase` in them is no longer read).
+- **Views made from a PSD: mock + map + json.** Steps and rules: "A new photo from a designer's .psd" above. The view is `PSD('<name>')` in GARMENT DATA. Engine: "views with a json" at the end of the SHARED BLOCK (`printJob` before `compose`). Colour, shading and folds are the same as for every other view. `pattern-mockup-v2.html` reads the same json files as this page since 2026-12-23 (its inline trial sets are gone).
 - [`pattern-mockup-v2.html`](pattern-mockup-v2.html): testing page: same engine (kept equal by `sync-shared.ps1`), renders each view as production does; its `GARMENTS` holds only the views under test.
 - [`sync-shared.ps1`](sync-shared.ps1) · [`regress-engine.js`](regress-engine.js)

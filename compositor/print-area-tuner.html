@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <style>
 /* Shopify admin (Polaris) look, measured on admin.shopify.com collection + product pages (2026-10-14);
-   see D:\Bamboo\claude\guide\SHOPIFY-UI-GUIDE.md */
+   see D:\Bamboo\guide\SHOPIFY-UI-GUIDE.md */
 :root{
   --bg:#fff; --panel:#fff; --sunk:#f7f7f7; --line:#f2f2f2; --line2:#e3e3e3; --ink:#101010; --ink2:#303030; --mute:#616161; --faint:#8a8a8a;
   --acc:#303030; --focus:#5083f0; --dot:#ffb800;
@@ -369,18 +369,8 @@ function main(){
     return { mock:await loadImg(small(v.mock)) };
   }
 
-  // ---- geometry: the body print's box, from the print file to the photo and back ----
-  // corners of the printed file inside the box (width = Body print size; a file taller than the box starts at its top edge)
-  function printed(v,P){ const ls=withNums(RAW.get(rawKey(v)),nums(v)).files.Front, T=(ls.find(l=>l.name===pos)||ls.find(l=>l.name==='default')).SoLd.Trnf;
-    const w=+$('frac').value/2, hh=w*P.height/P.width, cy=Math.max(.5,hh), on=(x,y)=>[T[0]+(T[2]-T[0])*x+(T[6]-T[0])*y, T[1]+(T[3]-T[1])*x+(T[7]-T[1])*y];
-    return [on(.5-w,cy-hh),on(.5+w,cy-hh),on(.5+w,cy+hh),on(.5-w,cy+hh)]; }
+  // ---- geometry: from the photo to the print file ----
   const front=G=>G&&printLayer(G.print,pos)?G.print.panels[MAIN_PANEL]:null;   // null: no body print on this photo
-  function filePoint(M,L,x,y){ const u=x/L.Sz.Wdth, w=y/L.Sz.Hght, f=(c,z)=>{ const n=c.length-1; let q=0; while(q<n-1&&c[q+1]<=z) q++; return (q+(z-c[q])/(c[q+1]-c[q]))/n; }; return [f(M.sx,u),f(M.sy,w)]; }
-  // outline of the printed file (its own proportions) on the photo: points in units of the photo width
-  function outline(v){ const G=st(v).G, L=front(G); if(!L) return null;
-    const M=psLayer(L,G.print.canvas[0]), ev=meshEval(M), c=printed(v,patOf('placement')), o=[];
-    for(let e=0;e<4;e++) for(let i=0;i<12;i++){ const A=c[e], B=c[(e+1)%4], k=i/12, E=ev(...filePoint(M,L,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k)); o.push([E[0],E[1]]); }
-    return o; }
   // a place on the photo (0..1 of its width / height) -> px on the file
   const toFile=(G,nx,ny)=>{ const T=G.uv[MAIN_PANEL], q=G.print.canvas[0]/G.w/G.fm; uvXY(T,G.w,nx*G.w,ny*G.h); return [LX*q,LY*q]; };
 
@@ -414,33 +404,30 @@ function main(){
   // ---- draw ----
   let raf=0, drag=null;
   function draw(){ if(!raf) raf=requestAnimationFrame(()=>{ raf=0; paint(); }); }
-  function drawView(v, m, T, editable){
+  function drawView(v, m, T){
     const s=st(v), A=s.a; if(!A) return;
     const dpr=window.devicePixelRatio||1, box=in_=>{ ctx.beginPath(); ctx.roundRect(T.ox+in_,T.oy+in_,T.W-2*in_,T.H-2*in_,8*dpr); };
     ctx.save(); box(0); ctx.clip(); ctx.fillStyle='#fff'; ctx.fillRect(T.ox,T.oy,T.W,T.H);
     ctx.drawImage(s.img[m]||A.mock,T.ox,T.oy,T.W,T.H);   // the last render stays until the new one is in
     ctx.restore(); box(dpr/2); ctx.strokeStyle='rgba(0,0,0,.08)'; ctx.lineWidth=dpr; ctx.stroke();
-    if(!editable||m!=='placement') return;
-    const o=outline(v); if(!o) return;
-    ctx.lineWidth=2*dpr; ctx.strokeStyle='#1f6feb'; ctx.beginPath(); o.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](T.ox+x*T.W,T.oy+y*T.W)); ctx.closePath(); ctx.stroke();
   }
   function paint(){
     const dpr=window.devicePixelRatio||1, rc=cv.getBoundingClientRect();
     if(cv.width!==Math.round(rc.width*dpr)||cv.height!==Math.round(rc.height*dpr)){ cv.width=Math.round(rc.width*dpr); cv.height=Math.round(rc.height*dpr); }
     ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
     if(!view) return;
-    if(allMode){ for(const c of allCells()) if(st(c.v).a) drawView(c.v, 'allover', fit(st(c.v).a,c.P), c.v===view); return; }
+    if(allMode){ for(const c of allCells()) if(st(c.v).a) drawView(c.v, 'allover', fit(st(c.v).a,c.P)); return; }
     const ref=refFlat();
     for(const c of cells()){
       ctx.fillStyle='#1b1b1b'; ctx.font='500 '+15*dpr+"px 'Inter',system-ui,sans-serif"; ctx.textBaseline='middle'; ctx.fillText(MODE_NAME[c.m],c.L.x,c.L.y-ROW_LABEL*dpr*.55);
-      if(view!==ref&&ref&&st(ref).a) drawView(ref, c.m, fit(st(ref).a,c.L), false);
-      if(st(view).a) drawView(view, c.m, fit(st(view).a,c.E), true);
+      if(view!==ref&&ref&&st(ref).a) drawView(ref, c.m, fit(st(ref).a,c.L));
+      if(st(view).a) drawView(view, c.m, fit(st(view).a,c.E));
     }
   }
   function busy(t){ const b=$('busy'); b.hidden=!t; b.textContent=t; b.classList.toggle('spin',/…$/.test(t)); }
   new ResizeObserver(draw).observe($('stage'));
 
-  // ---- interaction: the box is dragged on the edited photo of the Body + rest row ----
+  // ---- interaction: the body print is dragged on the edited photo of the Body + rest row ----
   const bodyCell=()=>cells().find(c=>c.m==='placement');
   const at=e=>{ const rc=cv.getBoundingClientRect(), dpr=cv.width/rc.width, C=bodyCell(), T=fit(st(view).a,C.E);
     const px=(e.clientX-rc.left)*dpr, py=(e.clientY-rc.top)*dpr; return { px, py, nx:(px-T.ox)/T.W, ny:(py-T.oy)/T.H, T, C }; };

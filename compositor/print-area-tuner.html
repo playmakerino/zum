@@ -120,7 +120,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 .xy label{ display:flex; gap:6px; align-items:center; }
 .xy span{ color:var(--mute); font-size:13px; width:8px; flex:none; }
 .num{ width:76px !important; flex:none; }
-/* Copy / Undo sit under the Print area card, outside it */
+/* Copy / Reset sit under the Print area card, outside it */
 .acts{ display:grid; grid-template-columns:1fr 1fr; gap:8px; flex:none; padding:4px 0; }
 .acts button{ padding:4px 8px; overflow:hidden; text-overflow:ellipsis; }
 
@@ -153,7 +153,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
           <div class="drop" id="patDrop-placement" title="Click or drop an image"><img alt=""><span class="name"></span><button class="x" title="Back to the default pattern">×</button></div>
           <input type="file" id="patFile-placement" accept="image/*" hidden></div>
       </div>
-      <div class="fld"><div class="h">Body + rest preview size <span class="val" id="fracV">1</span></div>
+      <div class="fld"><div class="h">Body + rest preview size <span class="val" id="fracV">100%</span></div>
       <div id="fracRow"><input type="range" id="frac" aria-label="Body + rest preview size" min="0.3" max="1" step="0.05" value="1"></div></div>
     </section>
     </div>
@@ -184,7 +184,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
       <div class="row"><input type="range" id="rRange" aria-label="Print file size" min="0" max="1" step="0.001"><input type="number" id="r" aria-label="Print file size" step="any" title="" class="num"></div></div>
     </section>
     </div>
-    <div class="cap">Body + rest <span class="sub" id="posSub"></span></div>
+    <div class="cap" id="bodyCap">Body + rest <span class="sub" id="posSub"></span></div>
     <div class="box" id="bodyBox">
     <section class="sec" id="posGrp">
       <div class="fld"><div class="h">Print position</div>
@@ -194,9 +194,9 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
       <div class="fld"><div class="h">Body print position <span class="sub" id="bc0"></span></div>
       <div class="bcrow">
         <div class="pad">
-          <span></span><button id="bcU" aria-label="Up"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button><span></span>
-          <button id="bcL" aria-label="Left"><svg viewBox="0 0 16 16"><path d="M13 8H3M7.5 3.5 3 8l4.5 4.5"/></svg></button><span></span><button id="bcR" aria-label="Right"><svg viewBox="0 0 16 16"><path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/></svg></button>
-          <span></span><button id="bcD" aria-label="Down"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg></button><span></span>
+          <span></span><button id="bcU" aria-label="Up" title="Up 0.01, hold Shift for 0.05"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button><span></span>
+          <button id="bcL" aria-label="Left" title="Left 0.01, hold Shift for 0.05"><svg viewBox="0 0 16 16"><path d="M13 8H3M7.5 3.5 3 8l4.5 4.5"/></svg></button><span></span><button id="bcR" aria-label="Right" title="Right 0.01, hold Shift for 0.05"><svg viewBox="0 0 16 16"><path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/></svg></button>
+          <span></span><button id="bcD" aria-label="Down" title="Down 0.01, hold Shift for 0.05"><svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg></button><span></span>
         </div>
         <div class="xy"><label><span>x</span><input type="number" id="bx" step="0.01" title=""></label><label><span>y</span><input type="number" id="by" step="0.01" title=""></label></div>
       </div>
@@ -206,8 +206,8 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
     </section>
     </div>
     <div class="acts">
-      <button class="pri" id="copy">Copy</button><button id="reset" title="Put this photo back to its json">Undo</button>
-      <button id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back to its json">Undo all</button>
+      <button class="pri" id="copy">Copy</button><button id="reset" title="Put this photo back to its json, every print position">Reset</button>
+      <button id="copyAll">Copy all</button><button id="clearAll" title="Put every photo back to its json">Reset all</button>
     </div>
   </aside>
 </div>
@@ -471,7 +471,7 @@ function main(){
     $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
     { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
     $('posSub').textContent=allMode?'':!hasBody()?'not used for this product':st(view).G&&!ready()?'no body print on this photo':'';
-    $('bodyBox').hidden=!allMode&&!hasBody();
+    $('bodyBox').hidden=allMode||!hasBody(); $('bodyCap').hidden=allMode;   // All shows the all-over row only
   }
   $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fromRange(+$('rRange').value,w0.p) }); };
   $('brRange').oninput=()=>{ const b0=boxNow(savedNums(view)); if(b0) setBox({ s:fromRange(+$('brRange').value,b0.s) }); };
@@ -494,16 +494,17 @@ function main(){
     setTimeout(()=>busy(''),1500); }
   $('copy').onclick=()=>{ if(view) copyLines([view]); };
   $('copyAll').onclick=()=>copyLines([...new Set(Object.keys(GARMENTS).flatMap(g=>allViews(g).map(o=>o.v)))].filter(v=>photoEd[rawKey(v)]));
-  for(const [k,p] of Object.entries(POSITIONS)){ const o=document.createElement('option'); o.value=k; o.textContent=p.label+(p.size?' · size '+p.size:''); $('position').appendChild(o); }
+  const pct=q=>Math.round(q*100)+'%';
+  for(const [k,p] of Object.entries(POSITIONS)){ const o=document.createElement('option'); o.value=k; o.textContent=p.label+(p.size?' · preview size '+pct(p.size):''); $('position').appendChild(o); }
   $('position').value=pos;
-  // choosing a position puts Body print size on the position's own size (when it has one); the slider still moves after that
+  // choosing a position puts Body + rest preview size on the position's own size (when it has one); the slider still moves after that
   // back on a position with no size, the slider returns to where it stood before (fracFree)
   let fracFree=+$('frac').value;
   $('position').onchange=()=>{ if(!POSITIONS[pos].size) fracFree=+$('frac').value;
-    pos=$('position').value; $('frac').value=POSITIONS[pos].size||fracFree; $('fracV').textContent=$('frac').value;
+    pos=$('position').value; $('frac').value=POSITIONS[pos].size||fracFree; $('fracV').textContent=pct($('frac').value);
     if(!userPat.placement) paintPat('placement');   // the default Body file follows the position
     paintViews(); syncInputs(); draw(); if(view&&st(view).a) renderAll(); };
-  $('frac').oninput=()=>{ $('fracV').textContent=$('frac').value; draw(); };
+  $('frac').oninput=()=>{ $('fracV').textContent=pct($('frac').value); draw(); };
   $('frac').onchange=()=>renderAll();
 
   // ---- pattern ----

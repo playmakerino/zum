@@ -202,7 +202,7 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
       </div>
       </div>
       <div class="fld"><div class="h">Body print size, % <span class="sub" id="br0"></span></div>
-      <input type="number" id="br" aria-label="Body print size" step="any" title="" min="1"></div>
+      <div class="row"><input type="range" id="brRange" aria-label="Body print size" min="0" max="1" step="0.001"><input type="number" id="br" aria-label="Body print size" step="any" title="" min="1" class="num"></div></div>
     </section>
     </div>
     <div class="acts">
@@ -462,18 +462,20 @@ function main(){
   const setBox=b=>{ const n=nums(view), o=boxNow(n); if(o) setNums({ at:{ ...n.at, [posIn(n)]:{ ...o, ...b } } }); };   // the chosen print position only
   const setAt=a=>setBox({ x:fmt(a[0],3), y:fmt(a[1],3) });
   function afterEdit(){ paintViews(); syncInputs(); draw(); renderAll(); }
-  const RMIN=0.4, RMAX=2.5;   // size slider: 0.4x .. 2.5x the json's, log scale
+  const RMIN=0.4, RMAX=2.5;   // size sliders: 0.4x .. 2.5x the json's, log scale
+  const toRange=(n,n0)=>n0?Math.log(n/n0/RMIN)/Math.log(RMAX/RMIN):0, fromRange=(q,n0)=>fmt(n0*RMIN*Math.pow(RMAX/RMIN,q),2);
   function syncInputs(){
     if(!view) return; const w=nums(view), w0=savedNums(view), none={ x:0, y:0, s:0 }, b=boxNow(w)||none, b0=boxNow(w0)||none, was=(id,a,b)=>{ $(id).textContent=String(a)!==String(b)?'was '+(Array.isArray(b)?b.join(', '):b):''; };
-    if(w){ $('r').value=fmt(w.p,2); $('rRange').value=Math.log(w.p/w0.p/RMIN)/Math.log(RMAX/RMIN); $('bx').value=b.x; $('by').value=b.y; $('br').value=b.s?fmt(b.s,2):'';
+    if(w){ $('r').value=fmt(w.p,2); $('rRange').value=toRange(w.p,w0.p); $('bx').value=b.x; $('by').value=b.y; $('br').value=b.s?fmt(b.s,2):''; $('brRange').value=toRange(b.s,b0.s);
       was('r0',fmt(w.p,2)+'%',fmt(w0.p,2)+'%'); was('bc0',[b.x,b.y],[b0.x,b0.y]); was('br0',fmt(b.s,2)+'%',fmt(b0.s,2)+'%'); }
     $('who').textContent=MOC[vid(view)]||vid(view); $('whoSub').textContent=gOf(view)+' · '+(isFlat(view)?'flatlay':'on-model');
     { const el=$('bcGrp'), off=allMode||!hasBody()||(!!st(view).G&&!ready()); el.classList.toggle('off',off); for(const x of el.querySelectorAll('input,button')) x.disabled=off; }
     $('posSub').textContent=allMode?'':!hasBody()?'not used for this product':st(view).G&&!ready()?'no body print on this photo':'';
     $('bodyBox').hidden=!allMode&&!hasBody();
   }
-  $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fmt(w0.p*RMIN*Math.pow(RMAX/RMIN,+$('rRange').value),2) }); };
-  $('rRange').onchange=afterEdit;
+  $('rRange').oninput=()=>{ const w0=savedNums(view); if(w0) setNums({ p:fromRange(+$('rRange').value,w0.p) }); };
+  $('brRange').oninput=()=>{ const b0=boxNow(savedNums(view)); if(b0) setBox({ s:fromRange(+$('brRange').value,b0.s) }); };
+  $('rRange').onchange=$('brRange').onchange=afterEdit;
   $('r').onchange=()=>{ const v=parseFloat($('r').value); if(v>0) setNums({ p:fmt(v,2) }); afterEdit(); };
   $('br').onchange=()=>{ const v=parseFloat($('br').value); if(v>0) setBox({ s:fmt(v,2) }); afterEdit(); };
   // 0, 0 = the middle of the chest on the print file

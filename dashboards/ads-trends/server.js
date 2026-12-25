@@ -2,7 +2,7 @@
 require('dotenv').config({ path: 'D:/keys/.env.triplewhale' });
 const express = require('express');
 const path    = require('path');
-const { twSql } = require('./meta');
+const { twSql, dateRangeError } = require('./meta');
 const { revenueByCreatedMonth } = require('./products');
 
 // Meta Ads trends from Triple Whale (pixel_joined_tvf, Triple Attribution 7 days, one SQL call grouped by day).
@@ -12,11 +12,18 @@ const CACHE_MS = 10 * 60 * 1000;
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
-const rangeCache = {};       // "start|end" → { at, body }
-const productCache = {};     // "start|end" → { at, body }
+const rangeCache = {};       // "start|end" → { at, settled, body }
+const productCache = {};     // "start|end" → { at, settled, body }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const todayInShop = () => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(new Date());
+// A range is final (cached for good) only when it ends at least SETTLED_DAYS before today: Triple Whale
+// fills a day in for some hours after it ends, and every default range ends yesterday.
+const SETTLED_DAYS = 2;
+function isSettled(end) {
+  const d = new Date(todayInShop() + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - SETTLED_DAYS);
+  return end < d.toISOString().slice(0, 10);
+}
 
 // Campaign groups by name (user 2026-12-17): TC by type ("TC | Prd" also covers "TC | Prds"),
 // IC by the bid tag in its name (B31 = bid cap, RO3 / .RO2.8 = ROAS goal, C24 = cost cap; no bid tag = auto bid: "HV" = high value, else high volume),
@@ -77,18 +84,19 @@ function buildDays(rows, start, end) {
 
 app.get('/api/data', async (req, res) => {
   const { start, end } = req.query;
-  if (!DATE_RE.test(start || '') || !DATE_RE.test(end || '') || start > end)
-    return res.status(400).json({ error: 'Bad date range' });
+  const bad = dateRangeError(start, end);
+  if (bad) return res.status(400).json({ error: bad });
   const key = `${start}|${end}`;
   const hit = rangeCache[key];
-  // a range that ends before today does not change any more; today's data is cached 10 minutes
-  const fresh = hit && (end < todayInShop() || Date.now() - hit.at < CACHE_MS);
+  // a range read when it was already settled does not change any more; any other read is cached 10 minutes
+  const fresh = hit && (hit.settled || Date.now() - hit.at < CACHE_MS);
   if (fresh && req.query.refresh !== '1') return res.json(hit.body);
   try {
+    const settled = isSettled(end); // before the read: a day that settles during it was read unsettled
     const rows = await twSql(twQuery(start, end), start, end);
     const days = buildDays(rows, start, end);
     const body = { start, end, days, segments: SEGMENTS, updatedAt: new Date().toISOString() };
-    rangeCache[key] = { at: Date.now(), body };
+    rangeCache[key] = { at: Date.now(), settled, body };
     res.json(body);
   } catch (err) {
     res.status(502).json({ error: 'Triple Whale request failed', detail: err.message });
@@ -98,15 +106,16 @@ app.get('/api/data', async (req, res) => {
 // Meta revenue by product created month; its own call, so a Shopify failure leaves the other cards alone
 app.get('/api/products', async (req, res) => {
   const { start, end } = req.query;
-  if (!DATE_RE.test(start || '') || !DATE_RE.test(end || '') || start > end)
-    return res.status(400).json({ error: 'Bad date range' });
+  const bad = dateRangeError(start, end);
+  if (bad) return res.status(400).json({ error: bad });
   const key = `${start}|${end}`;
   const hit = productCache[key];
-  const fresh = hit && (end < todayInShop() || Date.now() - hit.at < CACHE_MS);
+  const fresh = hit && (hit.settled || Date.now() - hit.at < CACHE_MS);
   if (fresh && req.query.refresh !== '1') return res.json(hit.body);
   try {
+    const settled = isSettled(end);
     const body = { start, end, months: await revenueByCreatedMonth(twSql, start, end) };
-    productCache[key] = { at: Date.now(), body };
+    productCache[key] = { at: Date.now(), settled, body };
     res.json(body);
   } catch (err) {
     res.status(502).json({ error: 'Product revenue failed', detail: err.message });
@@ -120,4 +129,4 @@ if (require.main === module) {
   app.listen(PORT, () => console.log(`Ads trends running on http://localhost:${PORT}`));
 }
 
-module.exports = { app, buildDays, twQuery, SEGMENTS };
+module.exports = { app, buildDays, twQuery, SEGMENTS, isSettled };

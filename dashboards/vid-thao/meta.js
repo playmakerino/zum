@@ -271,10 +271,24 @@ function datePieces(since, until, days) {
   return out;
 }
 
+// Date range check shared by the servers: null when [since, until] (YYYY-MM-DD) is fine, else the
+// message for the HTTP 400. Longer ranges only cost Triple Whale time and server memory.
+const MIN_DATE = '2020-01-01';
+const MAX_RANGE_DAYS = 400;
+function dateRangeError(since, until) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (typeof since !== 'string' || typeof until !== 'string' || !re.test(since) || !re.test(until)) return 'Bad date range';
+  const a = Date.parse(since + 'T00:00:00Z'), b = Date.parse(until + 'T00:00:00Z');
+  if (Number.isNaN(a) || Number.isNaN(b) || since > until) return 'Bad date range';
+  if (since < MIN_DATE) return `Date range starts before ${MIN_DATE}`;
+  if ((b - a) / 86400000 + 1 > MAX_RANGE_DAYS) return `Date range is longer than ${MAX_RANGE_DAYS} days`;
+  return null;
+}
+
 // One row per ad with spend in [since, until] whose current status is in `statuses`, spend
 // descending, in the shape of Meta insights rows (actions / action_values / video_*_actions), so
-// code written for fetchInsights reads it unchanged.
-async function fetchAdRows({ since, until, statuses = ['ACTIVE', 'PAUSED'] }) {
+// code written for fetchInsights reads it unchanged. stopped (see sseLoad) is checked before each piece.
+async function fetchAdRows({ since, until, statuses = ['ACTIVE', 'PAUSED'], stopped }) {
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   if (!DATE_RE.test(since) || !DATE_RE.test(until)) throw twError('Bad date range');
   const where = (from, to) => `FROM ads_table
@@ -285,17 +299,25 @@ GROUP BY ad_id`;
   sum(spend) AS sp, sum(impressions) AS imp, sum(clicks) AS clk, sum(conversions) AS ord, sum(conversion_value) AS rev,
   sum(three_second_video_view) AS v3, sum(thruplays) AS tp, sum(total_video_view) AS vp
 ${where(from, to)}`, from, to);
-  // Status is a separate query: with ad_effective_status in the same SELECT, Triple Whale returns
-  // total_video_view as 0 and slightly different sums (seen 2026-11-03).
-  const statusPending = twSql(`SELECT toString(ad_id) AS ad_id, argMax(ad_effective_status, (event_date, event_hour)) AS status
-${where(since, until)}
-HAVING sum(spend) > 0 AND status IN (${statuses.filter(s => /^[A-Z_]+$/.test(s)).map(s => `'${s}'`).join(',')})`, since, until);
-  statusPending.catch(() => {}); // a failure while the metrics run would crash Node as unhandled; it is rethrown below
-  // Triple Whale refuses a metrics result over 50,000 ads (12 months had 50,180), so ranges over
+  // Triple Whale refuses a result over 50,000 ads (12 months had 50,180), so ranges over
   // 92 days are read in 92-day pieces, one after another, and summed per ad.
+  const pieces = datePieces(since, until, 92);
+  // Status is a separate query: with ad_effective_status in the same SELECT, Triple Whale returns
+  // total_video_view as 0 and slightly different sums (seen 2026-11-03). It runs per piece next to
+  // the metrics of that piece (the 50,000 limit counts groups before HAVING). With several pieces
+  // the newest piece that has the ad gives its status, so HAVING cannot filter inside one piece:
+  // spend and status are checked below.
+  const having = pieces.length > 1 ? '' : `
+HAVING sum(spend) > 0 AND status IN (${statuses.filter(s => /^[A-Z_]+$/.test(s)).map(s => `'${s}'`).join(',')})`;
+  const status = (from, to) => twSql(`SELECT toString(ad_id) AS ad_id, argMax(ad_effective_status, (event_date, event_hour)) AS status
+${where(from, to)}${having}`, from, to);
   const byAd = new Map();
-  for (const [from, to] of datePieces(since, until, 92)) {
-    for (const r of await metrics(from, to)) {
+  const statusOf = new Map();
+  for (const [from, to] of pieces) {
+    stopped?.();
+    const [metricRows, statusRows] = await Promise.all([metrics(from, to), status(from, to)]);
+    for (const r of statusRows) statusOf.set(String(r.ad_id), r.status); // pieces run oldest first: the newest wins
+    for (const r of metricRows) {
       const id = String(r.ad_id || '');
       if (!id) continue;
       const t = byAd.get(id) || { ad_id: id, ad_name: '', sp: 0, imp: 0, clk: 0, ord: 0, rev: 0, v3: 0, tp: 0, vp: 0 };
@@ -304,7 +326,6 @@ HAVING sum(spend) > 0 AND status IN (${statuses.filter(s => /^[A-Z_]+$/.test(s))
       byAd.set(id, t);
     }
   }
-  const statusOf = new Map((await statusPending).map(r => [String(r.ad_id), r.status]));
   const rows = [...byAd.values()].filter(r => r.sp > 0 && statuses.includes(statusOf.get(r.ad_id))).sort((a, b) => b.sp - a.sp);
   const act = (type, value) => [{ action_type: type, value: String(Number(value) || 0) }];
   return rows.map(r => ({
@@ -329,13 +350,14 @@ HAVING sum(spend) > 0 AND status IN (${statuses.filter(s => /^[A-Z_]+$/.test(s))
 //   the video (= ad.info reel_id), NOT the upload id (= ad.info video_id)
 // - dynamic (catalog and multi-asset alike, Triple Whale does not tell them apart) and link ads:
 //   500x500 thumbnail named by ad id
-// 500 ids per query, one query after another.
-async function fetchAdMedia(adIds, since, until) {
+// 500 ids per query, one query after another; stopped (see sseLoad) is checked before each query.
+async function fetchAdMedia(adIds, since, until, stopped) {
   const ids = [...new Set(adIds.map(String))].filter(id => /^\d+$/.test(id));
   const out = new Map();
   const L = '(event_date, event_hour)';
   const last = col => `argMaxIf(${col}, ${L}, ${col} != '')`;
   for (let i = 0; i < ids.length; i += 500) {
+    stopped?.();
     const batch = ids.slice(i, i + 500);
     const rows = await twSql(`SELECT toString(ad_id) AS ad_id, ${last('ad_type')} AS type,
   argMaxIf(toString(creative_id), ${L}, creative_id != '') AS cid,
@@ -363,5 +385,5 @@ GROUP BY ad_id`, since, until);
 module.exports = {
   META_API_VERSION, META_BASE_URL, BATCH_SIZE, DEFAULT_FILTERING, timing,
   getCredentials, findPurchaseAction, fetchByIds, fetchInsights, metaErrorMessage, sseLoad, LoadStopped,
-  twSql, fetchAdRows, fetchAdMedia,
+  twSql, fetchAdRows, fetchAdMedia, dateRangeError,
 };

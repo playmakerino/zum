@@ -321,7 +321,10 @@ const DateRange = (() => {
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  // "Today" is the shop's day (America/New_York), the day Triple Whale files event_date under, not the
+  // viewer's: in Vietnam the local date runs 11-12 hours ahead and "Today" would be an empty New York day.
+  const SHOP_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+  const today0 = () => parse(SHOP_DAY.format(new Date()));
   const fmt = (d, yr = true) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(yr ? { year: 'numeric' } : {}) });
   const rangeText = (a, b) => {
     if (a === b) return fmt(parse(a));
@@ -344,7 +347,11 @@ const DateRange = (() => {
         // Last 30 days on Nov 19 = Oct 20 – Nov 19 (measured 2026-11-19)
         b = s.today ? t : addDays(t, -1);
         if (s.unit === 'weeks') a = addDays(t, -7 * n);
-        else if (s.unit === 'months') a = new Date(t.getFullYear(), t.getMonth() - n, t.getDate());
+        else if (s.unit === 'months') {
+          // Mar 31 minus 1 month is Feb 28 (or 29), not Mar 3: the day is cut to the target month's length
+          const last = new Date(t.getFullYear(), t.getMonth() - n + 1, 0).getDate();
+          a = new Date(t.getFullYear(), t.getMonth() - n, Math.min(t.getDate(), last));
+        }
         else a = addDays(t, -n);
         label = `Last ${n} ${n === 1 ? UNITS[s.unit] : s.unit}`;
         break;

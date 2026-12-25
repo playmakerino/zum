@@ -1,7 +1,7 @@
 # Van Featured Image Dashboard
 
 ## Overview
-Dashboard hiển thị top image ads theo spend, lọc từ Meta Ads API. Single page, không có chat hay multi-tab.
+Dashboard hiển thị top image ads theo spend, số liệu từ Triple Whale (không gọi Meta). Single page, không có chat hay multi-tab.
 
 ## Tech Stack
 - **Backend:** Node.js + Express (server.js)
@@ -21,7 +21,7 @@ Dashboard hiển thị top image ads theo spend, lọc từ Meta Ads API. Single
 - **Credentials:** chỉ đọc từ env (`META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, `TRIPLE_WHALE_API_KEY`; local nạp từ `D:/keys`); form nhập token cũ đã bỏ, key localStorage `meta_cache___SERVER___ads_alltime` giữ tên cũ để kết quả đã lưu không mất
 - **GET /api/config**: `{ hasTripleWhaleKey }`; thiếu key thì nút Load báo lỗi ngay, không gọi server
 - **GET /api/dashboard**: SSE stream pipeline
-- **Error handling:** lỗi Triple Whale hiện "Triple Whale request failed" + lý do; lỗi Meta: token hết hạn (code 190), rate limit (code 4/17)
+- **Error handling:** lỗi Triple Whale hiện "Triple Whale request failed" + lý do
 - **Một lượt tải:** luôn đọc cả ad đang chạy lẫn tạm dừng (bỏ `mode` từ 2026-11-19); request thứ hai nhập vào lượt đang chạy; không còn trình duyệt nào chờ thì dừng (`sseLoad`). Nút Load Data bị khoá trong lúc tải
 - **Render free:** không có persistent disk, cache server (creative + ảnh) chỉ nằm trong RAM, mất khi restart/spin-down (~15 phút idle).
 - Exports: `{ todayStr, findPurchaseAction, summarizeAds, extractGroupKey }`

@@ -2,7 +2,7 @@
 require('dotenv').config({ path: ['meta-token', 'meta-ad-account', 'port', 'triplewhale'].map(k => 'D:/keys/.env.' + k) });
 const express   = require('express');
 const path      = require('path');
-const { findPurchaseAction, fetchAdRows, fetchAdMedia, twSql, sseLoad } = require('./meta');
+const { findPurchaseAction, fetchAdRows, fetchAdMedia, twSql, sseLoad, dateRangeError } = require('./meta');
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -149,7 +149,8 @@ app.get('/api/config', (req, res) => {
 app.get('/api/dashboard', (req, res) => {
   if (!process.env.TRIPLE_WHALE_API_KEY) return res.status(400).json({ error: 'Missing TRIPLE_WHALE_API_KEY' });
   const current = periodFromQuery(req.query);
-  if (!current) return res.status(400).json({ error: 'Bad date range' });
+  const bad = current ? dateRangeError(current.since, current.until) : 'Bad date range';
+  if (bad) return res.status(400).json({ error: bad });
   const forceRefresh = req.query.refresh === '1';
   sseLoad(res, `${current.since}_${current.until} refresh=${forceRefresh}`, ctx => loadDashboard({ current, forceRefresh, ...ctx }));
 });
@@ -162,7 +163,7 @@ function periodFromQuery(q) {
   return { since: dateStr(DAYS), until: dateStr(0) };
 }
 
-async function loadDashboard({ current, forceRefresh, progress, send, elapsed }) {
+async function loadDashboard({ current, forceRefresh, progress, send, elapsed, stopped }) {
   // 1. Ad metrics for the chosen range from Triple Whale
   const cacheKey = `${current.since}_${current.until}`;
   const ic = insightsCache[cacheKey];
@@ -172,7 +173,7 @@ async function loadDashboard({ current, forceRefresh, progress, send, elapsed })
     progress(`Using cached ad data (${currRows.length} rows) [${elapsed()}]`);
   } else {
     progress(`Reading ads from Triple Whale... [${elapsed()}]`);
-    const [rows, created] = await Promise.all([fetchAdRows(current), fetchCreatedDates(current)]);
+    const [rows, created] = await Promise.all([fetchAdRows({ ...current, stopped }), fetchCreatedDates(current)]);
     currRows = rows.map(r => ({ ...r, created: created.get(r.ad_id) || '' }));
     insightsCache[cacheKey] = { current: currRows };
   }
@@ -191,15 +192,13 @@ async function loadDashboard({ current, forceRefresh, progress, send, elapsed })
     return (hasValidFormat(adNameMap[id]) && spend > MIN_SPEND_VALID_FORMAT) || spend > MIN_SPEND_ANY_NAME;
   };
   const allAdIds = uniqueAdIds.filter(isQualified);
-  const validFmtCount = allAdIds.filter(id => hasValidFormat(adNameMap[id])).length;
-  const highSpendCount = allAdIds.length - validFmtCount;
 
   // 3. Creative, image and thumbnail per ad from Triple Whale (Load Data reads every ad again:
   // editing an ad in Ads Manager attaches a new creative)
   const missingIds = forceRefresh ? allAdIds : allAdIds.filter(id => !mediaCache.has(id));
   if (missingIds.length > 0) {
     progress(`Reading creatives of ${missingIds.length} ads... [${elapsed()}]`);
-    const media = await fetchAdMedia(missingIds, current.since, current.until);
+    const media = await fetchAdMedia(missingIds, current.since, current.until, stopped);
     for (const [id, m] of media) mediaCache.set(id, m);
   } else {
     progress(`All ${allAdIds.length} ads already cached [${elapsed()}]`);
@@ -232,7 +231,8 @@ async function loadDashboard({ current, forceRefresh, progress, send, elapsed })
     const type = creativeMap[id]?.object_type;
     return type === 'video' || isCatalogAd(type, name);
   };
-  const leftOutCount = allAdIds.filter(id => isLeftOut(id, adNameMap[id])).length;
+  const keptIds = allAdIds.filter(id => !isLeftOut(id, adNameMap[id]));
+  const keptNamed = keptIds.filter(id => hasValidFormat(adNameMap[id])).length;
   const spendRows = currRows.filter(r => parseFloat(r.spend || 0) > 0 && !isLeftOut(r.ad_id, r.ad_name));
   const qualifiedRows = spendRows.filter(r => r.ad_id && isQualified(r.ad_id));
   const creativesGrouped = groupByImage(attachCreative(qualifiedRows));
@@ -248,7 +248,7 @@ async function loadDashboard({ current, forceRefresh, progress, send, elapsed })
     stats: { // read by the load log in public/app.js
       insights: { rows: currRows.length },
       qualifiedRows: qualifiedRows.length, creativesOut: creativesGrouped.length,
-      kept: { named: validFmtCount, highSpend: highSpendCount - leftOutCount },
+      kept: { named: keptNamed, highSpend: keptIds.length - keptNamed },
     },
   };
   send({ result });

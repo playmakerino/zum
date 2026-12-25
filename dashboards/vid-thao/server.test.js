@@ -349,7 +349,7 @@ describe('hasVideoPlays', () => {
 // ── Login (one password per submitter) ───────────────────────────────────────
 
 describe('login', () => {
-  const { signSession, verifySession, checkPassword, visibleTo, ownsFile } = require('./server');
+  const { authEnabled, signSession, verifySession, checkPassword, visibleTo, ownsFile } = require('./server');
   const env = { ...process.env };
   beforeEach(() => {
     process.env.SUBMITTER_PASSWORDS = JSON.stringify({ Thao: 'pw-thao', trang: 'pw-trang' });
@@ -377,6 +377,32 @@ describe('login', () => {
     expect(verifySession(t, Date.now() + 31 * 24 * 3600 * 1000)).toBeNull();
     process.env.SUBMITTER_PASSWORDS = JSON.stringify({ thao: 'new', trang: 'pw-trang' });
     expect(verifySession(t)).toBeNull();
+  });
+
+  test('names of Object.prototype are not users', () => {
+    expect(checkPassword('__proto__', '[object Object]')).toBeNull();
+    expect(checkPassword('constructor', String(Object))).toBeNull();
+    expect(checkPassword('toString', String(Object.prototype.toString))).toBeNull();
+    expect(verifySession(signSession('__proto__'))).toBeNull();
+    expect(verifySession(signSession('constructor'))).toBeNull();
+  });
+
+  test('SUBMITTER_PASSWORDS that is not valid JSON keeps the login on', () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    delete process.env.ADMIN_PASSWORD;
+    for (const broken of ['{thao: pw', 'null', '"pw"', '[1]']) {
+      process.env.SUBMITTER_PASSWORDS = broken;
+      expect(authEnabled()).toBe(true);
+      expect(checkPassword('thao', 'pw')).toBeNull();
+      expect(checkPassword('0', 'p')).toBeNull();
+    }
+    process.env.ADMIN_PASSWORD = 'pw-admin';
+    expect(checkPassword('admin', 'pw-admin')).toBe('admin');
+    // neither set: no login, as before
+    delete process.env.SUBMITTER_PASSWORDS;
+    delete process.env.ADMIN_PASSWORD;
+    expect(authEnabled()).toBe(false);
+    log.mockRestore();
   });
 
   test('visibleTo: admin sees all, a submitter only their rows', () => {

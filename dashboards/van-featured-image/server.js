@@ -97,7 +97,7 @@ HAVING sum(spend) > 100 AND status IN (${st})`, since, until),
   }));
 }
 
-async function loadDashboard({ progress, send, elapsed }) {
+async function loadDashboard({ progress, send, elapsed, stopped }) {
   const today = todayStr();
   const since = allTimeStart();
 
@@ -115,7 +115,7 @@ async function loadDashboard({ progress, send, elapsed }) {
   const missingIds = adRows.map(a => a.ad_id).filter(id => !mediaCache.has(id));
   if (missingIds.length > 0) {
     progress(`Step 3: Reading images of ${missingIds.length} ads from Triple Whale... [${elapsed()}]`);
-    const media = await fetchAdMedia(missingIds, since, today);
+    const media = await fetchAdMedia(missingIds, since, today, stopped);
     for (const [id, m] of media) mediaCache.set(id, m);
     progress(`Step 3: Images read (${media.size} ads) [${elapsed()}]`);
   } else {

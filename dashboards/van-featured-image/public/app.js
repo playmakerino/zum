@@ -120,8 +120,6 @@ async function fetchAll() {
   if (!state.config.hasTripleWhaleKey)
     return toast('Backend not configured (TRIPLE_WHALE_API_KEY missing)', 'error');
 
-  try { localStorage.removeItem(CACHE_KEY); } catch {}
-
   const startTime = performance.now();
   const wrap = $('adsTable').closest('.table-wrap');
   let ov = wrap.querySelector('.load-overlay');
@@ -153,6 +151,7 @@ async function fetchAll() {
     clearInterval(timerInterval);
 
     state.ads = { data: data.ads, period: data.period, cached_at: data.cached_at, lookback_months: data.lookback_months };
+    try { localStorage.removeItem(CACHE_KEY); } catch {} // only now: a failed load keeps the saved result
     saveCache(state.ads);
     renderTable('ads');
     showCacheTime(data.cached_at);
@@ -184,7 +183,7 @@ function renderTable(type) {
   state.filters.adsStatus = state.filters.ads.status ? { status: state.filters.ads.status } : {};
   const data = topPerDesign(applyFilters('adsStatus', state[type].data || []));
   const sorted = data.sort((a, b) => {
-    if (key === 'print_id') return ((a[key] || '').localeCompare(b[key] || '')) * dir;
+    if (key === 'print_id') return ((a[key] || '').localeCompare(b[key] || '', undefined, { numeric: true })) * dir;
     return (parseFloat(b[key] || 0) - parseFloat(a[key] || 0)) * dir;
   });
 

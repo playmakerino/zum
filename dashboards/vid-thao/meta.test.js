@@ -117,6 +117,68 @@ describe('fetchInsights', () => {
   });
 });
 
+describe('fetchAdRows', () => {
+  beforeAll(() => { process.env.TRIPLE_WHALE_API_KEY = 'test-key'; });
+  afterAll(() => { delete process.env.TRIPLE_WHALE_API_KEY; });
+  // Triple Whale answers by query kind (status or metrics) and by piece (first = starts 2026-01-01)
+  const answer = pieces => axios.post.mockImplementation(async (url, body) => {
+    const p = pieces[body.period.startDate === '2026-01-01' ? 0 : 1];
+    return { data: /ad_effective_status/.test(body.query) ? p.status : p.metrics };
+  });
+
+  test('over 92 days: status is read per piece and the newest piece wins', async () => {
+    answer([
+      { metrics: [{ ad_id: 'a1', sp: 5 }, { ad_id: 'a2', sp: 7 }, { ad_id: 'a3', sp: 2 }], status: [{ ad_id: 'a1', status: 'ACTIVE' }, { ad_id: 'a2', status: 'ACTIVE' }, { ad_id: 'a3', status: 'DELETED' }] },
+      { metrics: [{ ad_id: 'a2', sp: 1 }, { ad_id: 'a3', sp: 4 }], status: [{ ad_id: 'a2', status: 'DELETED' }, { ad_id: 'a3', status: 'PAUSED' }] },
+    ]);
+    const rows = await meta.fetchAdRows({ since: '2026-01-01', until: '2026-05-01' });
+    expect(axios.post).toHaveBeenCalledTimes(4); // 2 pieces x (metrics + status)
+    expect(axios.post.mock.calls.map(c => c[1].period)).toEqual(expect.arrayContaining([{ startDate: '2026-04-03', endDate: '2026-05-01' }]));
+    expect(rows.map(r => [r.ad_id, r.status, r.spend])).toEqual([['a3', 'PAUSED', '6'], ['a1', 'ACTIVE', '5']]);
+  });
+
+  test('up to 92 days: one metrics and one status query, filtered in Triple Whale', async () => {
+    answer([{ metrics: [{ ad_id: 'a1', sp: 5 }, { ad_id: 'a2', sp: 7 }], status: [{ ad_id: 'a1', status: 'ACTIVE' }] }]);
+    const rows = await meta.fetchAdRows({ since: '2026-01-01', until: '2026-01-31' });
+    expect(axios.post).toHaveBeenCalledTimes(2);
+    expect(axios.post.mock.calls.map(c => c[1].query).find(q => /ad_effective_status/.test(q))).toMatch(/HAVING sum\(spend\) > 0 AND status IN \('ACTIVE','PAUSED'\)/);
+    expect(rows.map(r => r.ad_id)).toEqual(['a1']);
+  });
+
+  test('stopped() ends the load before the next piece', async () => {
+    answer([{ metrics: [], status: [] }, { metrics: [], status: [] }]);
+    let checks = 0;
+    const stopped = () => { if (++checks > 1) throw new meta.LoadStopped('gone'); };
+    await expect(meta.fetchAdRows({ since: '2026-01-01', until: '2026-05-01', stopped })).rejects.toBeInstanceOf(meta.LoadStopped);
+    expect(axios.post).toHaveBeenCalledTimes(2); // only the first piece was read
+  });
+});
+
+describe('fetchAdMedia', () => {
+  test('stopped() is checked before each batch of 500 ids', async () => {
+    process.env.TRIPLE_WHALE_API_KEY = 'test-key';
+    axios.post.mockResolvedValue({ data: [] });
+    let checks = 0;
+    const stopped = () => { if (++checks > 1) throw new meta.LoadStopped('gone'); };
+    const ids = Array.from({ length: 600 }, (_, i) => String(i + 1));
+    await expect(meta.fetchAdMedia(ids, '2026-01-01', '2026-01-31', stopped)).rejects.toBeInstanceOf(meta.LoadStopped);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    delete process.env.TRIPLE_WHALE_API_KEY;
+  });
+});
+
+describe('dateRangeError', () => {
+  test('null for a good range, a message for a bad, too long or too old one', () => {
+    expect(meta.dateRangeError('2026-01-01', '2026-01-31')).toBeNull();
+    expect(meta.dateRangeError('2025-11-27', '2026-12-31')).toBeNull(); // 400 days
+    expect(meta.dateRangeError('2025-11-26', '2026-12-31')).toBe('Date range is longer than 400 days');
+    expect(meta.dateRangeError('2019-12-31', '2020-01-05')).toBe('Date range starts before 2020-01-01');
+    for (const [a, b] of [['2026-02-01', '2026-01-01'], ['2026-1-1', '2026-01-02'], [undefined, '2026-01-02'], [['2026-01-01'], '2026-01-02'], ['2026-13-45', '2026-13-46']]) {
+      expect(meta.dateRangeError(a, b)).toBe('Bad date range');
+    }
+  });
+});
+
 describe('metaErrorMessage', () => {
   test('other Meta errors show code and message', () => {
     const err = { response: { data: { error: { code: 100, error_subcode: 33, message: 'Unsupported get request' } } } };

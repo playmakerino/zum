@@ -169,6 +169,7 @@ async function logout() {
   setUserMenu(false);
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   clearSavedResults();
+  state.filters.creatives = {}; // the next user starts without this user's filters
   onPeriodChange();
   showLogin();
 }

@@ -171,7 +171,9 @@ const SEG_COL = { d1: 120, d2: 112, day: 132 };
 function renderSegTable() {
   const { cur } = current;
   const box = $('t-seg');
-  const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend));
+  // a group shows when it has spend or attributed revenue in the range: a paused campaign still earns
+  // revenue for 7 days, and hiding it would drop that revenue from its family row
+  const segs = (cur.segments || []).filter(([k]) => cur.days.some(d => d.seg?.[k]?.spend || d.seg?.[k]?.rev));
   if (!segs.length) { box.innerHTML = '<div class="chart-empty" style="padding:24px">No data for this date range</div>'; return; }
   const days = cur.days;
   const roas = t => t.spend ? t.rev / t.spend : null;

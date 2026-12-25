@@ -4,7 +4,8 @@ const express   = require('express');
 const axios     = require('axios');
 const path      = require('path');
 const crypto    = require('crypto');
-const { getCredentials, findPurchaseAction, fetchAdRows, fetchAdMedia, sseLoad } = require('./meta');
+const { pipeline } = require('stream');
+const { getCredentials, findPurchaseAction, fetchAdRows, fetchAdMedia, sseLoad, dateRangeError } = require('./meta');
 
 const app = express();
 app.set('trust proxy', 1); // Render sits behind a proxy: req.secure + req.ip come from X-Forwarded-*
@@ -14,22 +15,31 @@ app.use(express.static(path.join(__dirname, 'public')));
 // SUBMITTER_PASSWORDS = JSON {"<email or submitted_by>": "<password>"} (only the part before @ counts,
 // lower case); ADMIN_PASSWORD = the password of the name "admin", who sees every row. Both are env
 // vars on Render (local: D:/keys/.env.vid-thao-auth). Neither set → no login, everyone sees all (as before).
+// SUBMITTER_PASSWORDS set but not a JSON object → login stays on with no submitters (only admin, if set).
 // A login is a signed cookie (30 days); the signing key comes from the passwords, so changing any
 // password logs everyone out.
 const AUTH_COOKIE = 'vt_auth';
 const AUTH_TTL = 30 * 24 * 3600 * 1000;
 // a login name = submitted_by: the email before @, lower case ("Minhn@ecomies.com" and "minhn" are the same user)
 const loginName = name => String(name || '').trim().toLowerCase().split('@')[0];
-function authUsers() {
-  const users = {};
+// SUBMITTER_PASSWORDS as an object ({} when unset); null when it is set but is not a JSON object
+function submitterPasswords() {
   try {
     const raw = JSON.parse(process.env.SUBMITTER_PASSWORDS || '{}');
-    for (const [name, pw] of Object.entries(raw)) if (loginName(name) && pw) users[loginName(name)] = String(pw);
-  } catch (err) { console.error('SUBMITTER_PASSWORDS is not valid JSON:', err.message); }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
+    return raw;
+  } catch (err) {
+    console.error('SUBMITTER_PASSWORDS is not valid JSON:', err.message);
+    return null;
+  }
+}
+function authUsers() {
+  const users = Object.create(null); // no prototype: "__proto__" or "constructor" is not a user
+  for (const [name, pw] of Object.entries(submitterPasswords() || {})) if (loginName(name) && pw) users[loginName(name)] = String(pw);
   if (process.env.ADMIN_PASSWORD) users.admin = process.env.ADMIN_PASSWORD;
   return users;
 }
-const authEnabled = () => Object.keys(authUsers()).length > 0;
+const authEnabled = () => Object.keys(authUsers()).length > 0 || !submitterPasswords();
 const authKey = () => crypto.createHash('sha256').update('vid-thao|' + JSON.stringify(authUsers())).digest();
 const b64url = s => Buffer.from(s).toString('base64url');
 function signSession(user, now = Date.now()) {
@@ -45,13 +55,13 @@ function verifySession(token, now = Date.now()) {
   if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
   try {
     const { u, e } = JSON.parse(Buffer.from(body, 'base64url').toString());
-    return e > now && authUsers()[u] ? u : null;
+    return e > now && typeof u === 'string' && typeof authUsers()[u] === 'string' ? u : null;
   } catch { return null; }
 }
 function checkPassword(name, password) {
   const user = loginName(name);
   const pw = authUsers()[user];
-  if (!pw) return null;
+  if (typeof pw !== 'string' || !pw) return null;
   const h = s => crypto.createHash('sha256').update(String(s)).digest();
   return crypto.timingSafeEqual(h(pw), h(password || '')) ? user : null;
 }
@@ -111,7 +121,7 @@ app.use('/api', (req, res, next) => {
 // Creatives and thumbnails come from Triple Whale (fetchAdMedia); nothing here calls Meta.
 
 const creativeCache = {}; // ad_id → { id, creative: {id, object_type, is_catalog, video_id, reel_id, mp4_url} | null, _cachedAt }
-const insightsCache = {}; // 'since_until' → { current: rows }
+let insightsCache = {};   // 'since_until' → { current: rows }; only the last range read (the page always sends refresh=1)
 const twThumbCache  = {}; // creative_id → Triple Whale thumbnail URL (does not expire)
 
 // Triple Whale media (fetchAdMedia) → the creative shape groupByVideo reads. An ad is a video when
@@ -274,8 +284,8 @@ function hasVideoPlays(row) {
 // Video table read straight from BigQuery zum-media-log: ad.info (every ad's upload id, reel id and
 // name, written daily by Cloud Run meta-ad-media) joined on video_id (upload id) to media.video_submitter
 // (videos sent through the TC Vid form: submitter, Drive backup file). Service account n8n-bigquery: env BQ_SA_KEY = the key JSON (Render), or
-// BQ_SA_KEY_FILE = path to the key file (local). No key or any error → empty table: rows then have
-// no submitter, no Drive video and no reel.
+// BQ_SA_KEY_FILE = path to the key file (local). No key → empty table: rows then have no submitter,
+// no Drive video and no reel. A failed read → the last good table (status 'stale'), else the load fails.
 const VIDEOS_SQL = `SELECT a.ad_id, a.ad_name, COALESCE(a.video_id, s.video_id) AS video_id, a.reel_id,
   LOWER(TRIM(SPLIT(IFNULL(s.submitter_email, ''), '@')[OFFSET(0)])) AS submitted_by, s.drive_file_id,
   FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%SZ', COALESCE(s.created_at, a.created_at)) AS created_at,
@@ -302,8 +312,10 @@ function bigQuery() {
 let lastVideoTable = null, lastVideoTableAt = 0;
 async function recentVideoTable() {
   if (!lastVideoTable || Date.now() - lastVideoTableAt > 10 * 60 * 1000) {
-    const t = await loadVideoTable();
-    if (t.status === 'ok' || !lastVideoTable) { lastVideoTable = t; lastVideoTableAt = Date.now(); }
+    // BigQuery down and no earlier table: an empty one, so a submitter opens nothing
+    const t = await loadVideoTable().catch(() => ({ ...indexVideoTable([]), status: 'error' }));
+    if (t.status !== 'ok') return t;
+    lastVideoTable = t; lastVideoTableAt = Date.now();
   }
   return lastVideoTable;
 }
@@ -332,13 +344,15 @@ async function loadVideoTable() {
     return { ...indexVideoTable(rows), status: 'ok' };
   } catch (err) {
     console.error('BigQuery video table failed:', err.message);
-    return { ...indexVideoTable([]), status: 'error' };
+    // an empty table would load "fine" with no submitter, Drive file or reel on any row
+    if (lastVideoTable) return { ...lastVideoTable, status: 'stale' };
+    throw new Error('BigQuery video table failed: ' + err.message);
   }
 }
 
 // ── Pipeline stages ──────────────────────────────────────────────────────────
 
-async function loadOrFetchInsights({ forceRefresh, current, progress, elapsed }) {
+async function loadOrFetchInsights({ forceRefresh, current, progress, elapsed, stopped }) {
   const cacheKey = `${current.since}_${current.until}`;
   const ic = insightsCache[cacheKey];
   if (!forceRefresh && ic) {
@@ -346,22 +360,22 @@ async function loadOrFetchInsights({ forceRefresh, current, progress, elapsed })
     return { rows: ic.current, source: 'cache' };
   }
   progress(`Reading Triple Whale... [${elapsed()}]`);
-  const currRows = await fetchAdRows(current);
-  insightsCache[cacheKey] = { current: currRows };
+  const currRows = await fetchAdRows({ ...current, stopped });
+  insightsCache = { [cacheKey]: { current: currRows } };
   progress(`Ads loaded from Triple Whale: ${currRows.length} rows [${elapsed()}]`);
   return { rows: currRows, source: 'api' };
 }
 
 // Creative + thumbnail of each ad from Triple Whale. force (Load Data) reads every ad again:
 // editing an ad in Ads Manager (e.g. its thumbnail) attaches a new creative, which a cached entry would hide.
-async function ensureCreativeInfo({ adIds, force = false, current, adVideo, progress, elapsed }) {
+async function ensureCreativeInfo({ adIds, force = false, current, adVideo, progress, elapsed, stopped }) {
   const missingIds = force ? [...adIds] : adIds.filter(id => !creativeCache[id]);
   if (missingIds.length === 0) {
     progress(`All ${adIds.length} ads already cached [${elapsed()}]`);
     return;
   }
   progress(`Reading creatives of ${missingIds.length} ads from Triple Whale (${force ? 'all, Load Data' : 'new'}) [${elapsed()}]`);
-  const media = await fetchAdMedia(missingIds, current.since, current.until);
+  const media = await fetchAdMedia(missingIds, current.since, current.until, stopped);
   const now = Date.now();
   for (const [id, m] of media) {
     const creative = creativeFromMedia(m, adVideo[id]);
@@ -432,7 +446,8 @@ app.get('/api/drive-video/:id', async (req, res) => {
     for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) if (up.headers[h]) res.setHeader(h, up.headers[h]);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     if (req.method === 'HEAD') return res.end();
-    up.data.pipe(res);
+    // pipeline: a dropped Google connection ends the response instead of crashing the process
+    pipeline(up.data, res, () => {});
     req.on('close', () => up.data.destroy());
   } catch (err) {
     console.error('Drive video proxy failed:', err.message);
@@ -446,7 +461,8 @@ app.get('/api/dashboard', (req, res) => {
   if (!process.env.TRIPLE_WHALE_API_KEY) return res.status(400).json({ error: 'Missing TRIPLE_WHALE_API_KEY' });
   const { accountId } = getCredentials(); // shown in the debug line only
   const current = periodFromQuery(req.query);
-  if (!current) return res.status(400).json({ error: 'Bad date range' });
+  const bad = current ? dateRangeError(current.since, current.until) : 'Bad date range';
+  if (bad) return res.status(400).json({ error: bad });
   const forceRefresh = req.query.refresh === '1';
   const v = req.viewer;
   // one load per viewer: the result is cut to the viewer's own rows, so two viewers never share one
@@ -461,11 +477,11 @@ function periodFromQuery(q) {
   return { since: dateStr(days), until: dateStr(0) };
 }
 
-async function loadDashboard({ accountId, current, forceRefresh, viewer: v = { admin: true }, progress, send, elapsed, startTime }) {
+async function loadDashboard({ accountId, current, forceRefresh, viewer: v = { admin: true }, progress, send, elapsed, startTime, stopped }) {
   // The BigQuery video table loads while Triple Whale answers (neither needs the other).
-  // loadVideoTable never rejects: errors come back as status 'error'.
   const videoTablePending = loadVideoTable();
-  const { rows: rawRows, source: insightsSource } = await loadOrFetchInsights({ forceRefresh, current, progress, elapsed });
+  videoTablePending.catch(() => {}); // a failure while Triple Whale runs would crash Node as unhandled; it is rethrown below
+  const { rows: rawRows, source: insightsSource } = await loadOrFetchInsights({ forceRefresh, current, progress, elapsed, stopped });
   progress(`Loading videos from BigQuery... [${elapsed()}]`);
   const videoTable = await videoTablePending;
   if (videoTable.status === 'ok') { lastVideoTable = videoTable; lastVideoTableAt = Date.now(); }
@@ -478,7 +494,7 @@ async function loadDashboard({ accountId, current, forceRefresh, viewer: v = { a
 
   const allAdIds = currRows.map(r => r.ad_id).filter(Boolean);
   const cachedAdsBefore  = forceRefresh ? 0 : allAdIds.filter(id => creativeCache[id]).length;
-  await ensureCreativeInfo({ adIds: allAdIds, force: forceRefresh, current, adVideo: videoTable.adVideo, progress, elapsed });
+  await ensureCreativeInfo({ adIds: allAdIds, force: forceRefresh, current, adVideo: videoTable.adVideo, progress, elapsed, stopped });
   const allAds = allAdIds.map(id => creativeCache[id]).filter(Boolean);
 
   // only the creatives of this load (the cache keeps every creative read since the process started)
@@ -535,6 +551,7 @@ if (require.main === module) {
 // Export for testing
 module.exports = {
   reelPosterFromPluginHtml,
+  authEnabled,
   signSession,
   verifySession,
   checkPassword,

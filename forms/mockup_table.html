@@ -425,7 +425,7 @@
         if (files && files.length) {
           body = new FormData();
           body.append('payload', JSON.stringify(payload));
-          for (const f of files) body.append('files', f.file, f.ref + '.' + ((f.file.name.split('.').pop() || 'jpg').toLowerCase()));
+          for (const f of files) body.append('files', f.file, f.ref + '.' + ((/\.([A-Za-z0-9]+)$/.exec(f.file.name) || ['', 'jpg'])[1].toLowerCase()));
         } else {
           body = JSON.stringify(payload);
           headers = Object.assign({ 'Content-Type': 'application/json' }, headers);
@@ -443,9 +443,23 @@
       types = data.types || [];
       loaded = true;
     }
+    // Load and Add sit outside #card, so they are switched off by hand while a request runs (render() sets Add again)
     async function withBusy(fn) {
       $('card').classList.add('busy');
-      try { await fn(); } finally { $('card').classList.remove('busy'); render(); }
+      $('loadBtn').disabled = $('addBtn').disabled = true;
+      try { await fn(); } finally { $('card').classList.remove('busy'); $('loadBtn').disabled = false; render(); }
+    }
+    // Save is refused while a new or edited row has no Mockup ID or shares it with another row. '' = fine
+    function idProblem() {
+      const live = work.filter(r => !r.deleted);
+      const name = r => r.id == null ? 'a new row' : 'row ID ' + r.id;
+      for (const r of live) {
+        if (!isChanged(r)) continue;
+        if (!r.Mockup_ID) return 'Mockup ID is empty on ' + name(r) + '.';
+        const twin = live.find(x => x !== r && x.Mockup_ID === r.Mockup_ID);
+        if (twin) return 'Mockup ID ' + r.Mockup_ID + ' is used twice: ' + name(r) + ' and ' + name(twin) + '.';
+      }
+      return '';
     }
 
     // ---- changes ----
@@ -649,6 +663,8 @@
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), isErr ? 6000 : 3000);
     }
     $('saveBtn').addEventListener('click', () => {
+      const problem = idProblem();
+      if (problem) { say(problem + ' Nothing was saved.', true); toast('Not saved: ' + problem, true); return; }
       const ch = changes();
       say(ch.files.length ? 'Saving and uploading ' + ch.files.length + ' image' + (ch.files.length > 1 ? 's' : '') + '…' : 'Saving…');
       $('savebar').classList.add('saving');

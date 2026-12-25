@@ -218,7 +218,7 @@
 
     // ---------- Print image, design file (single) ----------
     function choosePrint() {
-      Dropbox.choose({
+      dropboxChoose({
         success(files) {
           const f = files[0];
           state.print = { name: f.name, link: f.link };
@@ -242,7 +242,7 @@
 
     // ---------- Ad images (multi) ----------
     function chooseAds() {
-      Dropbox.choose({
+      dropboxChoose({
         success(files) {
           files.forEach(f => {
             if (!state.ads.find(x => x.link === f.link))
@@ -278,12 +278,17 @@
 
     async function submitForm() {
       const submitBtn = document.getElementById('submitBtn');
-      const url = cleanProductUrl(document.getElementById('productUrl').value.trim());
+      const rawUrl = document.getElementById('productUrl').value.trim();
       const print_id = document.getElementById('printId').value.trim();
 
-      if (!url || !print_id || state.ads.length === 0) {
+      if (!rawUrl || !print_id || state.ads.length === 0) {
         return showStatus('error', '&#9888; Need a Product URL, a Print ID, and at least one ad image.');
       }
+      const parsedUrl = parseProductUrl(rawUrl);
+      if (parsedUrl.error) {
+        return showStatus('error', '&#9888; ' + PRODUCT_URL_ERRORS[parsedUrl.error]);
+      }
+      const url = parsedUrl.url;
       if (!state.print) {
         return showStatus('error', '&#9888; Choose a print image.');
       }
@@ -297,13 +302,14 @@
       const total = state.ads.length;
       showStatus('loading', '<span class="spinner"></span> Sending ' + total + ' images to n8n...');
       submitBtn.disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(N8N_WEBHOOK_URL, {
+        const res = await fetchWithTimeout(N8N_WEBHOOK_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...TC_AUTH_HEADERS() },
           body: JSON.stringify(payload)
-        });
+        }, 120);
 
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '&#10007; Wrong password.');
@@ -312,15 +318,16 @@
         }
 
         if (res.ok) {
+          sent = true;
           showStatus('success', '&#10003; Sent ' + total + ' images, creating ' + total + ' ads.');
         } else {
           const errText = await res.text();
-          showStatus('error', '&#10007; Error (' + res.status + '): ' + errText.slice(0, 150));
+          showStatus('error', '&#10007; Error (' + res.status + '): ' + escapeHtml(errText.slice(0, 150)));
         }
       } catch (err) {
-        showStatus('error', '&#10007; Cannot connect to n8n: ' + err.message);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : '&#10007; Cannot connect to n8n: ' + escapeHtml(err.message));
       } finally {
-        submitBtn.disabled = false;
+        finishSubmit(submitBtn, sent);
       }
     }
 

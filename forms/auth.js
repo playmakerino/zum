@@ -157,6 +157,12 @@
         setError('Enter the password first.');
         return;
       }
+      /* The key travels in a request header: anything outside printable ASCII (a curly quote, an accented
+         letter, an invisible space from a copy and paste) makes the browser refuse to send the request at all. */
+      if (!/^[\x20-\x7E]+$/.test(v)) {
+        setError('The password has a character that cannot be sent, such as a curly quote, an accented letter or an invisible space. Type it by hand.');
+        return;
+      }
       writeKey(v);
       closeDialog();
       renderChip();

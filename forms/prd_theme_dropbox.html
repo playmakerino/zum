@@ -391,7 +391,16 @@
       BNB: 'https://zumbamboo.com/products/banner',
       Hoop: 'https://zumbamboo.com/products/hoop',
       LPL: 'https://zumbamboo.com/products/letter-pillow',
-      PNT: 'https://zumbamboo.com/products/pennant'
+      PNT: 'https://zumbamboo.com/products/pennant',
+      WHB: 'https://zumbamboo.com/products/wearable-hooded-blanket',
+      MCT: 'https://zumbamboo.com/products/men-t-shirt',
+      WCT: 'https://zumbamboo.com/products/women-t-shirt',
+      ACB: 'https://zumbamboo.com/products/activities-book',
+      CLB: 'https://zumbamboo.com/products/colorable-book',
+      ADC: 'https://zumbamboo.com/products/advent-calendar',
+      SPL: 'https://zumbamboo.com/products/shaped-pillow',
+      ACP: 'https://zumbamboo.com/products/acrylic-plaque',
+      CPS: 'https://zumbamboo.com/products/compression-socks'
     };
     const DEFAULT_URL_PLACEHOLDER = 'https://zumbamboo.com/products/product-handle';
     function currentUrlPlaceholder() {
@@ -461,7 +470,7 @@
 
     function pickAds(btn) {
       const row = btn.closest('.row');
-      Dropbox.choose({
+      dropboxChoose({
         success(files) {
           const list = rowAds[row.dataset.rid] || (rowAds[row.dataset.rid] = []);
           files.forEach(f => { if (!list.some(x => x.link === f.link)) list.push({ name: f.name, link: f.link }); });
@@ -483,12 +492,13 @@
 
     function collectRows() {
       const rows = [];
-      document.querySelectorAll('#rowsContainer .row').forEach(r => {
+      // n = row number on screen (not sent)
+      document.querySelectorAll('#rowsContainer .row').forEach((r, i) => {
         const print_id = r.querySelector('.row-print').value.trim();
-        const product_url = cleanProductUrl(r.querySelector('.row-url').value.trim());
+        const product_url = r.querySelector('.row-url').value.trim();
         const ads = rowAds[r.dataset.rid] || [];
         if (print_id || product_url || ads.length) {
-          rows.push({ Print_ID: print_id, Product_url: product_url, ads });
+          rows.push({ n: i + 1, Print_ID: print_id, Product_url: product_url, ads });
         }
       });
       return rows;
@@ -503,6 +513,8 @@
       if (!product_type) return showStatus('error', '⚠️ Please choose a Product type.');
       if (rows.length === 0) return showStatus('error', '⚠️ Please add at least one variant row.');
       if (rows.some(r => !r.Print_ID || !r.Product_url)) return showStatus('error', '⚠️ Every row needs a Print ID and a Product URL.');
+      const urlErr = checkProductUrls(rows, 'Product_url');
+      if (urlErr) return showStatus('error', '⚠️ ' + urlErr);
       if (rows.some(r => !r.ads.length)) return showStatus('error', '⚠️ Every row needs at least one ad image.');
       const totalImages = rows.reduce((a, r) => a + r.ads.length, 0);
 
@@ -511,13 +523,14 @@
 
       showStatus('loading', '<span class="spinner"></span> Sending to n8n...');
       document.getElementById('submitBtn').disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(getWebhookUrl(), {
+        const res = await fetchWithTimeout(getWebhookUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...TC_AUTH_HEADERS() },
           body: JSON.stringify(payload)
-        });
+        }, 120);
 
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '❌ Wrong password.');
@@ -526,16 +539,17 @@
         }
 
         if (res.ok) {
+          sent = true;
           showStatus('success', '✅ Sent ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ', creating ' + totalImages + ' ad' + (totalImages === 1 ? '' : 's') + '.');
           resetProductType();
         } else {
           const errText = await res.text();
-          showStatus('error', `❌ Error from n8n (${res.status}): ${errText.slice(0,120)}`);
+          showStatus('error', `❌ Error from n8n (${res.status}): ${escapeHtml(errText.slice(0,120))}`);
         }
       } catch (err) {
-        showStatus('error', `❌ Cannot connect to n8n: ${err.message}`);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : `❌ Cannot connect to n8n: ${escapeHtml(err.message)}`);
       } finally {
-        document.getElementById('submitBtn').disabled = false;
+        finishSubmit(document.getElementById('submitBtn'), sent);
       }
     }
 

@@ -248,7 +248,7 @@
   </div>
 
   <!-- shared hidden file input for the per-row print image -->
-  <input type="file" id="rowImgInput" accept="image/*" style="display:none" />
+  <input type="file" id="rowImgInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none" />
 
   <script>
     // ============================================================
@@ -342,9 +342,13 @@
 
     document.getElementById('rowImgInput').addEventListener('change', function () {
       const f = this.files && this.files[0];
-      if (f && f.type.startsWith('image/') && activeRid != null) {
-        rowFiles[activeRid] = f;
-        renderRowImg(activeRid);
+      if (f && activeRid != null) {
+        if (isJpgPng(f)) {
+          rowFiles[activeRid] = f;
+          renderRowImg(activeRid);
+        } else {
+          showRejectedFiles([f.name]);
+        }
       }
       this.value = '';
       activeRid = null;
@@ -353,12 +357,14 @@
     // ---------- Collect + submit ----------
     function collectRows() {
       const rows = [];
-      document.querySelectorAll('#rowsContainer .row').forEach(r => {
+      // n = row number on screen; a row counts as soon as any of its cells is filled
+      document.querySelectorAll('#rowsContainer .row').forEach((r, i) => {
         const print_id = r.querySelector('.row-print').value.trim();
-        const product_url = cleanProductUrl(r.querySelector('.row-url').value.trim());
-        if (print_id && product_url) {
-          const pos = r.querySelector('.row-pos').value.trim();
-          rows.push({ print_id, product_url, pos, file: rowFiles[r.dataset.rid] || null });
+        const product_url = r.querySelector('.row-url').value.trim();
+        const pos = r.querySelector('.row-pos').value.trim();
+        const file = rowFiles[r.dataset.rid] || null;
+        if (print_id || product_url || pos || file) {
+          rows.push({ n: i + 1, print_id, product_url, pos, file });
         }
       });
       return rows;
@@ -371,12 +377,26 @@
       if (rows.length === 0) {
         return showStatus('error', '&#9888; Need at least one row with both a Print ID and a Product URL.');
       }
+      if (rows.some(r => !r.print_id || !r.product_url)) {
+        return showStatus('error', '&#9888; Every row needs a Print ID and a Product URL.');
+      }
+      const urlErr = checkProductUrls(rows, 'product_url');
+      if (urlErr) {
+        return showStatus('error', '&#9888; ' + urlErr);
+      }
       if (rows.some(r => !r.file)) {
         return showStatus('error', '&#9888; Every product needs a print image.');
       }
 
       // Shared value; a row's own Image positions overrides it
       const image_positions = document.getElementById('imagePositions').value.trim();
+      if (!validPositions(image_positions)) {
+        return showStatus('error', '&#9888; Shared: ' + POSITIONS_ERROR);
+      }
+      const badPos = rows.find(r => !validPositions(r.pos));
+      if (badPos) {
+        return showStatus('error', '&#9888; Row ' + badPos.n + ': ' + POSITIONS_ERROR);
+      }
 
       const fd = new FormData();
       const meta = rows.map((row, i) => ({ index: i, product_url: row.product_url, print_id: row.print_id, image_positions: row.pos || image_positions }));
@@ -387,24 +407,26 @@
       const nImg = rows.filter(r => r.file).length;
       showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + (nImg ? ' (' + nImg + ' image' + (nImg === 1 ? '' : 's') + ')' : '') + '...');
       submitBtn.disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() });
+        const res = await fetchWithTimeout(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() }, 300);
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '&#10007; Wrong password.');
           TC_AUTH_FAIL();
           return;
         }
         if (res.ok) {
+          sent = true;
           showStatus('success', '&#10003; Sent ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + '. n8n is creating ad sets + ads from the product page images.');
         } else {
           const errText = await res.text();
-          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + errText.slice(0, 150));
+          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + escapeHtml(errText.slice(0, 150)));
         }
       } catch (err) {
-        showStatus('error', '&#10007; Could not reach n8n: ' + err.message);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : '&#10007; Could not reach n8n: ' + escapeHtml(err.message));
       } finally {
-        submitBtn.disabled = false;
+        finishSubmit(submitBtn, sent);
       }
     }
 

@@ -187,13 +187,14 @@
 
       showStatus('loading', '<span class="spinner"></span> Sending to n8n...');
       document.getElementById('submitBtn').disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(N8N_WEBHOOK_URL, {
+        const res = await fetchWithTimeout(N8N_WEBHOOK_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...TC_AUTH_HEADERS() },
           body: JSON.stringify(payload)
-        });
+        }, 120);
 
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '❌ Wrong password.');
@@ -202,15 +203,16 @@
         }
 
         if (res.ok) {
+          sent = true;
           showStatus('success', '✅ Sent successfully! The n8n workflow is running.');
         } else {
           const errText = await res.text();
-          showStatus('error', `❌ Error from n8n (${res.status}): ${errText.slice(0,120)}`);
+          showStatus('error', `❌ Error from n8n (${res.status}): ${escapeHtml(errText.slice(0,120))}`);
         }
       } catch (err) {
-        showStatus('error', `❌ Cannot connect to n8n: ${err.message}`);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : `❌ Cannot connect to n8n: ${escapeHtml(err.message)}`);
       } finally {
-        document.getElementById('submitBtn').disabled = false;
+        finishSubmit(document.getElementById('submitBtn'), sent);
       }
     }
 

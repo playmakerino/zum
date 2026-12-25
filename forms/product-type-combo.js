@@ -25,8 +25,8 @@ function initProductTypeCombo() {
     { value: 'ACS', label: 'Adult Crewneck Sweatshirt' },
     { value: 'WCS', label: 'Women Crewneck Sweatshirt' },
     { value: 'MCS', label: 'Men Crewneck Sweatshirt' },
-    { value: 'MCT', label: 'Men T-Shirt' },
-    { value: 'WCT', label: 'Women T-Shirt' },
+    { value: 'MCT', label: 'Men T Shirt' },
+    { value: 'WCT', label: 'Women T Shirt' },
     { value: 'DRS', label: 'Twirl Dress' },
     { value: 'ZHD', label: 'Zip Hoodie' },
     { value: 'STB', label: 'Soft Toy Bunny' },
@@ -135,6 +135,15 @@ function initProductTypeCombo() {
 
   document.addEventListener('click', (e) => {
     if (!combo.contains(e.target)) closeMenu();
+  });
+
+  // Leaving the box without choosing: typed text that is exactly one label or code selects that type,
+  // anything else goes back to the label of the type still selected (so the box never shows a type that is not sent)
+  input.addEventListener('blur', () => {
+    const q = input.value.trim().toLowerCase();
+    const hits = q ? PRODUCT_TYPES.filter(o => o.label.toLowerCase() === q || o.value.toLowerCase() === q) : [];
+    if (hits.length === 1) selectValue(hits[0].value);
+    else closeMenu();
   });
 
   input.value = labelFor(hidden.value);

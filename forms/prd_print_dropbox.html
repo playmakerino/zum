@@ -348,7 +348,7 @@
 
     function pickAds(btn) {
       const row = btn.closest('.row');
-      Dropbox.choose({
+      dropboxChoose({
         success(files) {
           const list = rowAds[row.dataset.rid] || (rowAds[row.dataset.rid] = []);
           files.forEach(f => { if (!list.some(x => x.link === f.link)) list.push({ name: f.name, link: f.link }); });
@@ -370,7 +370,7 @@
 
     // ---------- Shared print image, design file from Dropbox (required) ----------
     function choosePrint() {
-      Dropbox.choose({
+      dropboxChoose({
         success(files) {
           const f = files[0];
           printFile = { name: f.name, link: f.link };
@@ -395,10 +395,11 @@
     // ---------- Collect + submit ----------
     function collectRows() {
       const rows = [];
-      document.querySelectorAll('#rowsContainer .row').forEach(r => {
-        const product_url = cleanProductUrl(r.querySelector('.row-url').value.trim());
+      // n = row number on screen
+      document.querySelectorAll('#rowsContainer .row').forEach((r, i) => {
+        const product_url = r.querySelector('.row-url').value.trim();
         const ads = rowAds[r.dataset.rid] || [];
-        if (product_url || ads.length) rows.push({ product_url, ads });
+        if (product_url || ads.length) rows.push({ n: i + 1, product_url, ads });
       });
       return rows;
     }
@@ -420,6 +421,10 @@
       if (rows.some(r => !r.product_url)) {
         return showStatus('error', '&#9888; Every row with ad images needs a Product URL.');
       }
+      const urlErr = checkProductUrls(rows, 'product_url');
+      if (urlErr) {
+        return showStatus('error', '&#9888; ' + urlErr);
+      }
       if (rows.some(r => !r.ads.length)) {
         return showStatus('error', '&#9888; Every product needs at least one ad image.');
       }
@@ -433,24 +438,26 @@
 
       showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + '...');
       submitBtn.disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() });
+        const res = await fetchWithTimeout(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() }, 120);
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '&#10007; Wrong password.');
           TC_AUTH_FAIL();
           return;
         }
         if (res.ok) {
+          sent = true;
           showStatus('success', '&#10003; Sent ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ', creating ' + totalImages + ' ad' + (totalImages === 1 ? '' : 's') + '.');
         } else {
           const errText = await res.text();
-          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + errText.slice(0, 150));
+          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + escapeHtml(errText.slice(0, 150)));
         }
       } catch (err) {
-        showStatus('error', '&#10007; Could not reach n8n: ' + err.message);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : '&#10007; Could not reach n8n: ' + escapeHtml(err.message));
       } finally {
-        submitBtn.disabled = false;
+        finishSubmit(submitBtn, sent);
       }
     }
 

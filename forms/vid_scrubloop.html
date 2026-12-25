@@ -221,6 +221,8 @@
     }
   </style>
   <script src="auth.js"></script>
+  <!-- only for the shared helpers (parseProductUrl, fetchWithTimeout, finishSubmit); this page has no switcher or forms.css -->
+  <script src="forms.js"></script>
 </head>
 <body>
   <div class="page">
@@ -541,11 +543,11 @@
       // Link of every ad in this submit; no store lookup in n8n
       const product_url = $('product_url').value.trim();
       if (!product_url) return fail($('productUrlField'), 'Add the product URL.');
-      let parsed = null;
-      try { parsed = new URL(product_url); } catch (e) {}
-      if (!parsed || !/^https?:$/.test(parsed.protocol)) return fail($('productUrlField'), 'Use the full link, starting with https://');
+      // Checked by forms.js; the link is still sent exactly as typed
+      const urlError = parseProductUrl(product_url).error;
+      if (urlError === 'link') return fail($('productUrlField'), 'Use the full link, starting with https://');
       // n8n reads the product type from the /products/<handle> part, so a home or collection page is refused here
-      if (!/\/products\/[^/?#]+/.test(parsed.pathname)) return fail($('productUrlField'), 'Use a product page link, like https://scrubloop.com/products/...');
+      if (urlError === 'product') return fail($('productUrlField'), 'Use a product page link, like https://scrubloop.com/products/...');
 
       // Ad text typed here is used as is for every ad (Meta mixes up to 5 of each)
       const texts = listValues($('textRows'));
@@ -567,13 +569,14 @@
       const btn = $('submitBtn');
       btn.disabled = true;
       btn.textContent = 'Sending';
+      let sent = false;
 
       try {
-        const res = await fetch(N8N_WEBHOOK_URL, {
+        const res = await fetchWithTimeout(N8N_WEBHOOK_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...TC_AUTH_HEADERS() },
           body: JSON.stringify(payload)
-        });
+        }, 120);
 
         if (res.status === 401 || res.status === 403) {
           toast("That password didn't work.", true);
@@ -587,15 +590,16 @@
           return;
         }
 
+        sent = true;
         toast('Sent successfully. Results will show on ssshub.');
         const preview = $('payloadPreview');
         preview.hidden = false;
         preview.textContent = 'Payload sent:\n' + JSON.stringify(payload);
       } catch (err) {
-        toast(`Couldn't reach n8n: ${err.message}`, true);
+        toast(err.timedOut ? 'No answer from n8n in time, so the result is unknown. Check ssshub before sending again.' : `Couldn't reach n8n: ${err.message}`, true);
       } finally {
-        btn.disabled = false;
         btn.textContent = 'Create ads';
+        finishSubmit(btn, sent);
       }
     }
   </script>

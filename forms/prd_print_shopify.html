@@ -322,6 +322,7 @@
     function onPrintFile(input) {
       const f = input.files && input.files[0];
       if (!f) return;
+      if (!isJpgPng(f)) { input.value = ''; return showRejectedFiles([f.name]); }
       printFile = f;
       document.getElementById('field_print_image').classList.add('has-value');
       document.getElementById('path_print_image').textContent = document.getElementById('path_print_image').title = f.name;
@@ -338,10 +339,11 @@
     // ---------- Collect + submit ----------
     function collectRows() {
       const rows = [];
-      document.querySelectorAll('#rowsContainer .row').forEach(r => {
-        const product_url = cleanProductUrl(r.querySelector('.row-url').value.trim());
+      // n = row number on screen; a row counts as soon as any of its cells is filled
+      document.querySelectorAll('#rowsContainer .row').forEach((r, i) => {
+        const product_url = r.querySelector('.row-url').value.trim();
         const image_positions = r.querySelector('.row-pos').value.trim();
-        if (product_url) rows.push({ product_url, image_positions });
+        if (product_url || image_positions) rows.push({ n: i + 1, product_url, image_positions });
       });
       return rows;
     }
@@ -360,9 +362,23 @@
       if (rows.length === 0) {
         return showStatus('error', '&#9888; Need at least one product URL.');
       }
+      if (rows.some(r => !r.product_url)) {
+        return showStatus('error', '&#9888; Every row with image positions needs a Product URL.');
+      }
+      const urlErr = checkProductUrls(rows, 'product_url');
+      if (urlErr) {
+        return showStatus('error', '&#9888; ' + urlErr);
+      }
 
       // Shared positions = default for every product; a row can override with its own
       const shared_positions = document.getElementById('imagePositions').value.trim();
+      if (!validPositions(shared_positions)) {
+        return showStatus('error', '&#9888; Shared: ' + POSITIONS_ERROR);
+      }
+      const badPos = rows.find(r => !validPositions(r.image_positions));
+      if (badPos) {
+        return showStatus('error', '&#9888; Row ' + badPos.n + ': ' + POSITIONS_ERROR);
+      }
 
       const fd = new FormData();
       const meta = rows.map((row, i) => ({ index: i, product_url: row.product_url, print_id, image_positions: row.image_positions || shared_positions }));
@@ -372,24 +388,26 @@
 
       showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + '...');
       submitBtn.disabled = true;
+      let sent = false;
 
       try {
-        const res = await fetch(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() });
+        const res = await fetchWithTimeout(WEBHOOK_URL, { method: 'POST', body: fd, headers: TC_AUTH_HEADERS() }, 300);
         if (res.status === 401 || res.status === 403) {
           showStatus('error', '&#10007; Wrong password.');
           TC_AUTH_FAIL();
           return;
         }
         if (res.ok) {
+          sent = true;
           showStatus('success', '&#10003; Sent ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + '. n8n is creating the ads from the product page images.');
         } else {
           const errText = await res.text();
-          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + errText.slice(0, 150));
+          showStatus('error', '&#10007; Error from n8n (' + res.status + '): ' + escapeHtml(errText.slice(0, 150)));
         }
       } catch (err) {
-        showStatus('error', '&#10007; Could not reach n8n: ' + err.message);
+        showStatus('error', err.timedOut ? SUBMIT_TIMEOUT_MSG : '&#10007; Could not reach n8n: ' + escapeHtml(err.message));
       } finally {
-        submitBtn.disabled = false;
+        finishSubmit(submitBtn, sent);
       }
     }
 

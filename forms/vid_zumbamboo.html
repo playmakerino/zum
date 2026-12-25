@@ -261,14 +261,17 @@
         return showStatus('error', '⚠️ Please enter at least one Google Drive folder link.');
       }
 
-      const folder_ids = [];
+      // One job per distinct folder, with the rows on screen that hold it
+      const jobs = [];
       for (const input of filled) {
         const id = extractFolderId(input.value);
         if (!id) {
           input.focus();
           return showStatus('error', `⚠️ Row ${inputs.indexOf(input) + 1} is not a valid Google Drive folder link or folder ID.`);
         }
-        if (!folder_ids.includes(id)) folder_ids.push(id);
+        const job = jobs.find(j => j.id === id);
+        if (job) job.rows.push(input.closest('.folder-row'));
+        else jobs.push({ id, rows: [input.closest('.folder-row')], sent: false });
       }
 
       // A bare name ("thaodp") becomes thaodp@ecomies.com; a full email is kept as typed
@@ -284,44 +287,62 @@
       }
 
       // One webhook call per folder, so each folder runs as a single n8n execution
-      const payloads = folder_ids.map(id => ({ folder_ids: [id], submitted_by_email }));
-
       document.getElementById('submitBtn').disabled = true;
       const sent = [];
+      let allSent = false;
+      let current = null;
+
+      // A sent folder leaves the form at once, so pressing Create Ads again sends only what is left.
+      // Row numbers in messages are the rows as they stand on screen at that moment.
+      const rowNo = job => [...document.querySelectorAll('.folder-row')].indexOf(job.rows[0]) + 1;
+      const progress = () => {
+        const left = jobs.filter(j => !j.sent).map(rowNo).join(', ');
+        return (sent.length ? ` ${sent.length} folder(s) were sent and removed from the form.` : '') + (left ? ` Still to send: row ${left}.` : '');
+      };
+      const showSent = () => {
+        if (!sent.length) return;
+        const preview = document.getElementById('payloadPreview');
+        preview.style.display = 'block';
+        preview.textContent = '📦 Payload sent:\n' + sent.map(p => JSON.stringify(p)).join('\n');
+      };
 
       try {
-        for (let i = 0; i < payloads.length; i++) {
-          showStatus('loading', `<span class="spinner"></span> Sending folder ${i + 1}/${payloads.length} to n8n...`);
-          const res = await fetch(N8N_WEBHOOK_URL, {
+        for (let i = 0; i < jobs.length; i++) {
+          current = jobs[i];
+          const payload = { folder_ids: [current.id], submitted_by_email };
+          showStatus('loading', `<span class="spinner"></span> Sending folder ${i + 1}/${jobs.length} to n8n...`);
+          const res = await fetchWithTimeout(N8N_WEBHOOK_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...TC_AUTH_HEADERS() },
-            body: JSON.stringify(payloads[i])
-          });
+            body: JSON.stringify(payload)
+          }, 120);
 
           if (res.status === 401 || res.status === 403) {
-            showStatus('error', '❌ Wrong password.');
+            showStatus('error', `❌ Wrong password.${progress()}`);
             TC_AUTH_FAIL();
             return;
           }
 
           if (!res.ok) {
             const errText = await res.text();
-            const done = sent.length ? ` ${sent.length} folder(s) before it were sent.` : '';
-            showStatus('error', `❌ Error from n8n on folder ${i + 1} (${res.status}): ${errText.slice(0,120)}.${done}`);
+            showStatus('error', `❌ Error from n8n on row ${rowNo(current)} (${res.status}): ${escapeHtml(errText.slice(0,120))}.${progress()}`);
             return;
           }
-          sent.push(payloads[i]);
+          current.sent = true;
+          current.rows.forEach(r => r.remove());
+          sent.push(payload);
         }
 
+        allSent = true;
         showStatus('success', `✅ Sent successfully: ${sent.length} folder(s). The n8n workflow is running.`);
-        const preview = document.getElementById('payloadPreview');
-        preview.style.display = 'block';
-        preview.textContent = '📦 Payload sent:\n' + sent.map(p => JSON.stringify(p)).join('\n');
       } catch (err) {
-        const done = sent.length ? ` ${sent.length} folder(s) were sent before the error.` : '';
-        showStatus('error', `❌ Cannot connect to n8n: ${err.message}.${done}`);
+        showStatus('error', err.timedOut
+          ? `${SUBMIT_TIMEOUT_MSG} That is row ${rowNo(current)}.${progress()}`
+          : `❌ Cannot connect to n8n on row ${rowNo(current)}: ${escapeHtml(err.message)}.${progress()}`);
       } finally {
-        document.getElementById('submitBtn').disabled = false;
+        showSent();
+        if (!document.querySelector('.folder-row')) addRow();
+        finishSubmit(document.getElementById('submitBtn'), allSent);
       }
     }
 

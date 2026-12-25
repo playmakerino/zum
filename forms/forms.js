@@ -7,7 +7,8 @@
    "img" = the 2 Mockup images forms (image source only). The switcher is rendered synchronously, so the card below never jumps.
 
    Also defines the help panel (openGuide / closeGuide, Escape closes it) and the small helpers the
-   forms' own scripts call: escapeHtml, cleanProductUrl, showStatus, extractFolderId.
+   forms' own scripts call: escapeHtml, cleanProductUrl, parseProductUrl, checkProductUrls, validPositions,
+   isJpgPng, showRejectedFiles, dropboxChoose, showStatus, extractFolderId, fetchWithTimeout, finishSubmit.
    A label with data-hint="..." gets an info icon after its text, the hint shows as its tooltip. */
 
 (function () {
@@ -143,6 +144,101 @@ function escapeHtml(s) {
 // Shopify product URL without the /collections/<handle> segment
 function cleanProductUrl(url) {
   return url.replace(/\/collections\/[^/]+(?=\/products\/)/, '');
+}
+
+// Product page link check. Returns { url, error }: url = the link without query, hash and /collections/<handle>;
+// error = '' | 'link' (not a full http/https link) | 'product' (no /products/<handle> in the path)
+function parseProductUrl(raw) {
+  let u = null;
+  try { u = new URL(String(raw).trim()); } catch (e) {}
+  if (!u || !/^https?:$/.test(u.protocol)) return { url: '', error: 'link' };
+  const path = cleanProductUrl(u.pathname);
+  if (!/\/products\/[^/]+/.test(path)) return { url: '', error: 'product' };
+  return { url: u.origin + path, error: '' };
+}
+const PRODUCT_URL_ERRORS = {
+  link: 'Product URL must be a full link, starting with https://',
+  product: 'Product URL must be a product page link, like https://zumbamboo.com/products/...'
+};
+// Checks row[key] of every collected row (row.n = its number on screen) and replaces it with the cleaned link.
+// Returns '' when all are fine, else the message for the first bad row.
+function checkProductUrls(rows, key) {
+  for (const row of rows) {
+    const p = parseProductUrl(row[key]);
+    if (p.error) return 'Row ' + row.n + ': ' + PRODUCT_URL_ERRORS[p.error];
+    row[key] = p.url;
+  }
+  return '';
+}
+
+// Image positions: empty, or whole numbers from 1 separated by commas ("2, 3, 4")
+function validPositions(s) {
+  if (!s.trim()) return true;
+  return /^\s*\d+(\s*,\s*\d+)*\s*$/.test(s) && s.split(',').every(v => Number(v) >= 1);
+}
+const POSITIONS_ERROR = 'Image positions must be numbers from 1 separated by commas, e.g. 2, 3, 4.';
+
+// Device pickers and drop zones take JPG and PNG only
+function isJpgPng(file) {
+  return file.type ? /^image\/(jpeg|png)$/.test(file.type) : /\.(jpe?g|png)$/i.test(file.name);
+}
+// Status message naming the files a picker refused; does nothing for an empty list
+function showRejectedFiles(names) {
+  if (names.length) showStatus('error', '&#9888; Not added, JPG or PNG only: ' + names.map(escapeHtml).join(', '));
+}
+
+// Dropbox chooser (dropins.js in the page head); a status message when that script did not load
+function dropboxChoose(options) {
+  if (typeof Dropbox === 'undefined' || !Dropbox.choose) {
+    return showStatus('error', '&#10007; Dropbox did not load. Turn off the ad blocker for this page or check the connection, then reload.');
+  }
+  Dropbox.choose(options);
+}
+
+// fetch that gives up after `seconds`. On a timeout the error has timedOut = true: the request may still
+// have reached n8n, so the caller shows SUBMIT_TIMEOUT_MSG and not "cannot connect".
+const SUBMIT_TIMEOUT_MSG = '&#9888; No answer from n8n in time, so the result is unknown. Check Telegram or Ads Manager before sending again.';
+async function fetchWithTimeout(url, options, seconds) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), seconds * 1000);
+  try {
+    return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      const e = new Error('No answer in ' + seconds + ' s');
+      e.timedOut = true;
+      throw e;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Call in the `finally` of a submit. sent = false: the button works again. sent = true (n8n accepted the batch):
+// the button stays disabled until something in the form changes (typing, a file or row added or removed),
+// so a second click cannot send the same batch again. The status message is left as it is.
+function finishSubmit(btn, sent) {
+  if (!sent) { btn.disabled = false; return; }
+  btn.disabled = true;
+  const root = btn.closest('.card, .page') || document.body;
+  // parts of the form that change by themselves, not because the user edited the batch
+  const QUIET = '#statusMsg, #payloadPreview, .combo-menu, .info-tip, #tcAuthScrim';
+  const isQuiet = node => {
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    return !el || btn.contains(el) || !!el.closest(QUIET);
+  };
+  const onEdit = e => { if (!isQuiet(e.target)) unlock(); };
+  const observer = new MutationObserver(muts => { if (muts.some(m => !isQuiet(m.target))) unlock(); });
+  function unlock() {
+    document.removeEventListener('input', onEdit, true);
+    document.removeEventListener('change', onEdit, true);
+    observer.disconnect();
+    btn.disabled = false;
+  }
+  document.addEventListener('input', onEdit, true);
+  document.addEventListener('change', onEdit, true);
+  observer.observe(root, { childList: true, subtree: true, characterData: true });
 }
 
 // type: success | error | loading (classes in forms.css)

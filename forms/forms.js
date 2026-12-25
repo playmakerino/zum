@@ -223,7 +223,8 @@ function finishSubmit(btn, sent) {
   btn.disabled = true;
   const root = btn.closest('.card, .page') || document.body;
   // parts of the form that change by themselves, not because the user edited the batch
-  const QUIET = '#statusMsg, #payloadPreview, .combo-menu, .info-tip, #tcAuthScrim';
+  // (#tcAuthChip: vid_scrubloop moves the password chip into .page, and saving a password redraws it)
+  const QUIET = '#statusMsg, #payloadPreview, .combo-menu, .info-tip, #tcAuthScrim, #tcAuthChip';
   const isQuiet = node => {
     const el = node.nodeType === 1 ? node : node.parentElement;
     return !el || btn.contains(el) || !!el.closest(QUIET);

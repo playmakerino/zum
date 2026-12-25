@@ -279,7 +279,9 @@ function dateRangeError(since, until) {
   const re = /^\d{4}-\d{2}-\d{2}$/;
   if (typeof since !== 'string' || typeof until !== 'string' || !re.test(since) || !re.test(until)) return 'Bad date range';
   const a = Date.parse(since + 'T00:00:00Z'), b = Date.parse(until + 'T00:00:00Z');
-  if (Number.isNaN(a) || Number.isNaN(b) || since > until) return 'Bad date range';
+  // Date.parse reads a day the month does not have (2026-02-30) as a day of the next month: refuse it
+  const day = ms => new Date(ms).toISOString().slice(0, 10);
+  if (Number.isNaN(a) || Number.isNaN(b) || day(a) !== since || day(b) !== until || since > until) return 'Bad date range';
   if (since < MIN_DATE) return `Date range starts before ${MIN_DATE}`;
   if ((b - a) / 86400000 + 1 > MAX_RANGE_DAYS) return `Date range is longer than ${MAX_RANGE_DAYS} days`;
   return null;

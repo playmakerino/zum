@@ -864,7 +864,8 @@ const posSize=()=>POSITIONS[position].size||BODY_FRAC;   // the Body print size 
 // The size slider redraws only the body panel, in real time. Generate runs the engine once per view with the body left
 // empty (body.none + bg: the body panel takes the rest colour), then buildLive replays compose's per-pixel steps for panel
 // MAIN_PANEL alone (fold displacement, printXY, fabric-white normalise, edge coverage) and keeps, per body pixel, its print
-// coordinate + mock factor. renderLive then only samples the body file at the new size and downsamples.
+// coordinate + mock factor + the two mock terms of the dark fabric lift. renderLive then only samples the body file at the
+// new size (a file with alpha lies over the rest colour, as in compose), applies the dark fabric lift and downsamples.
 // It copies compose's math for panel 1: an engine change to that part must be copied here by hand (size 0.75 =
 // the engine's own output for the body).
 function buildLive(G, pat, size, trim, o){
@@ -887,7 +888,8 @@ function buildLive(G, pat, size, trim, o){
   if(!n||!(bW>0)) return null;
   const RW=rx1-rx0+1, RH=ry1-ry0+1;
   const ri=new Int32Array(n), lx=new Float32Array(n), ly=new Float32Array(n), pf=new Float32Array(n*3), mk=new Uint8Array(n*4);
-  const iFr=1/G.Fref[0], iFg=1/G.Fref[1], iFb=1/G.Fref[2];
+  const dk=new Float32Array(n*2);   // dark fabric lift: local mean of the shading (Pm), volume term (mock / fabric white)^DARK_POW
+  const iFr=1/G.Fref[0], iFg=1/G.Fref[1], iFb=1/G.Fref[2], iFl=1/(G.Fref[0]*0.299+G.Fref[1]*0.587+G.Fref[2]*0.114);
   const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS, dl=foldLum(md,W,ids,G.box,G.ebox,dpx);
   // pass 2: the same walk as compose's main loop, panel k only
   { let e=0, ej=nE?eJ[0]:-1, m=0;
@@ -904,9 +906,12 @@ function buildLive(G, pat, size, trim, o){
       printXY(G,k,xs,ys);
       ri[m]=(y-ry0)*RW+(x-rx0); lx[m]=LX; ly[m]=LY;
       pf[m*3]=Pr; pf[m*3+1]=Pg; pf[m*3+2]=Pb;
+      { let Pm=Pr*0.299+Pg*0.587+Pb*0.114, Pu=(r*0.299+g*0.587+b*0.114)*iFl; if(Pu>1) Pu=1;
+        if(x>=bx0&&x<=bx1&&y>=by0&&y<=by1){ Pm=dl[(y-by0)*BW+(x-bx0)]*iFl; if(Pm>1) Pm=1; }
+        dk[m*2]=Pm; dk[m*2+1]=Math.pow(Pu,DARK_POW); }
       mk[m*4]=r; mk[m*4+1]=g; mk[m*4+2]=b; mk[m*4+3]=a; m++; } }
   const out=document.createElement('canvas'); out.width=Math.round(W/SS); out.height=Math.round(H/SS);
-  return { pat, bg:B.bg, bW, cx, cy, n, ri, lx, ly, pf, mk, vbig, vctx, rx0, ry0, reg:vctx.getImageData(rx0,ry0,RW,RH), out, PB:null, pbW:0 };
+  return { pat, bg:B.bg, bW, cx, cy, n, ri, lx, ly, pf, mk, dk, vbig, vctx, rx0, ry0, reg:vctx.getImageData(rx0,ry0,RW,RH), out, PB:null, pbW:0 };
 }
 function renderLive(L){
   const w=Math.max(2,Math.round(bodyFrac()*L.bW));
@@ -914,18 +919,35 @@ function renderLive(L){
   const PB=L.PB, PW=PB.w, PH=PB.h, bd=PB.data;
   const yc=L.cy+Math.max(0,(PH-BODY_REF_FRAC*L.bW)/2);   // print centre row; as compose: taller than the square moves down
   const pbx=PW/2-L.cx, pby=PH/2-yc;
-  const {n,ri,lx,ly,pf,mk,bg}=L, od=L.reg.data;
+  const {n,ri,lx,ly,pf,mk,dk,bg}=L, od=L.reg.data;
   for(let m=0;m<n;m++){
     const Pr=pf[m*3], Pg=pf[m*3+1], Pb=pf[m*3+2], bu=lx[m]+pbx, bv=ly[m]+pby;
-    let R,Gc,Bc;
+    let R,Gc,Bc, file=false, bA=1, bR=0, bG=0, bB=0;   // file: the body file covers the pixel in full; b*: as compose, a file with alpha over the rest colour
     if(bu>=0&&bv>=0&&bu<=PW-1&&bv<=PH-1){
       const u0=bu|0, v0=bv|0, au=bu-u0, av=bv-v0, u1=u0+1<PW?u0+1:u0, v1=v0+1<PH?v0+1:v0;
       const p00=(v0*PW+u0)*4, p10=(v0*PW+u1)*4, p01=(v1*PW+u0)*4, p11=(v1*PW+u1)*4;
       const w00=(1-au)*(1-av), w10=au*(1-av), w01=(1-au)*av, w11=au*av;
-      R=(bd[p00]*w00+bd[p10]*w10+bd[p01]*w01+bd[p11]*w11)*Pr;
-      Gc=(bd[p00+1]*w00+bd[p10+1]*w10+bd[p01+1]*w01+bd[p11+1]*w11)*Pg;
-      Bc=(bd[p00+2]*w00+bd[p10+2]*w10+bd[p01+2]*w01+bd[p11+2]*w11)*Pb;
-    } else { R=bg[0]*Pr; Gc=bg[1]*Pg; Bc=bg[2]*Pb; }
+      if((bd[p00+3]&bd[p10+3]&bd[p01+3]&bd[p11+3])===255){ file=true;
+        R=(bd[p00]*w00+bd[p10]*w10+bd[p01]*w01+bd[p11]*w11)*Pr;
+        Gc=(bd[p00+1]*w00+bd[p10+1]*w10+bd[p01+1]*w01+bd[p11+1]*w11)*Pg;
+        Bc=(bd[p00+2]*w00+bd[p10+2]*w10+bd[p01+2]*w01+bd[p11+2]*w11)*Pb;
+      } else {
+        const a00=bd[p00+3]*w00/255, a10=bd[p10+3]*w10/255, a01=bd[p01+3]*w01/255, a11=bd[p11+3]*w11/255;
+        bA=a00+a10+a01+a11;
+        bR=(bd[p00]*a00+bd[p10]*a10+bd[p01]*a01+bd[p11]*a11)*Pr;
+        bG=(bd[p00+1]*a00+bd[p10+1]*a10+bd[p01+1]*a01+bd[p11+1]*a11)*Pg;
+        bB=(bd[p00+2]*a00+bd[p10+2]*a10+bd[p01+2]*a01+bd[p11+2]*a11)*Pb;
+      }
+    }
+    if(!file){ R=bg[0]*Pr; Gc=bg[1]*Pg; Bc=bg[2]*Pb;
+      if(bA<1){ const t=1-bA; R=bR+t*R; Gc=bG+t*Gc; Bc=bB+t*Bc; } }
+    // dark fabric lift, as compose (see DARK_LIFT)
+    { const Pl=Pr*0.299+Pg*0.587+Pb*0.114;
+      if(Pl>0.02){ let pv=Math.max(Pr>0.02?R/Pr:0, Pg>0.02?Gc/Pg:0, Pb>0.02?Bc/Pb:0)/255; if(pv>1) pv=1;
+        const d=1-pv, wd=d*d*d*255;
+        if(wd>2){ const Pm=dk[m*2], lift=wd*(DARK_LIFT*dk[m*2+1]+DARK_BASE*Pm+DARK_GAIN*(Pl-Pm));
+          R+=lift; Gc+=lift; Bc+=lift;
+          if(R<0) R=0; else if(R>255) R=255; if(Gc<0) Gc=0; else if(Gc>255) Gc=255; if(Bc<0) Bc=0; else if(Bc>255) Bc=255; } } }
     const a=mk[m*4+3];
     if(a<255){ const f=a/255, r=mk[m*4], g=mk[m*4+1], b=mk[m*4+2]; R=r+f*(R-r); Gc=g+f*(Gc-g); Bc=b+f*(Bc-b); }
     const q=ri[m]*4; od[q]=R|0; od[q+1]=Gc|0; od[q+2]=Bc|0;
@@ -1070,6 +1092,7 @@ async function loadPattern(f){
     const img=await job;
     if(patLoading!==job) return;   // a newer file was chosen meanwhile
     if(patImg&&patImg.close) patImg.close();
+    for(const r of allShots()) r.live=null;   // their pattern is closed: the size slider generates again
     patImg=img; patLoading=null; patName=f.name||'pattern.png';
     const old=$('patThumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old);
     $('patThumb').src=URL.createObjectURL(f);
@@ -1088,6 +1111,7 @@ $('drop').addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.p
 $('pattern').addEventListener('change', e=>{ loadPattern(e.target.files[0]); e.target.value=''; });
 $('patClear').addEventListener('click', e=>{ e.stopPropagation(); if(busy) return;
   if(patImg&&patImg.close) patImg.close(); patImg=null; patName=''; patLoading=null; autoTrim=null; autoRest=null;
+  for(const r of allShots()) r.live=null;   // their pattern is closed
   const old=$('patThumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old); $('patThumb').removeAttribute('src');
   $('dropFull').hidden=true; $('dropEmpty').hidden=false; msg(''); refresh(); });
 $('patClear').addEventListener('keydown', e=>e.stopPropagation());   // Enter/Space on the x must not open the picker

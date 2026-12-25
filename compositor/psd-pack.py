@@ -12,6 +12,7 @@
 import sys, os, io, json, numpy as np
 from PIL import Image
 from psd_tools import PSDImage
+sys.stdout.reconfigure(encoding='utf-8',errors='backslashreplace')   # layer names outside the console's code page must not stop the report below
 src,out=sys.argv[1:3]; os.makedirs(out,exist_ok=True); Image.MAX_IMAGE_PIXELS=None
 p=PSDImage.open(src); W,H=p.size
 def fail(l,why): sys.exit(f'layer "{l.name}": {why}')
@@ -46,7 +47,9 @@ for l in below:
     if not l.visible: continue
     if l.blend_mode.name!='NORMAL' or l.opacity!=255: fail(l,'photo layers must be Normal, 100%')
     c=Image.new('RGBA',(W,H)); c.paste(l.topil().convert('RGBA'),(l.left,l.top)); base=Image.alpha_composite(base,c)
-ids=np.zeros((H,W),np.uint8); panels={}; free=[2,3,4,5,7,8]; trim=[]
+ids=np.zeros((H,W),np.uint8); panels={}; free=[2,3,4,5,7,8]; trim=[]; loose=[]
+stem=lambda f: os.path.splitext(f)[0]
+is_body=lambda f: stem(f)=='Front'   # the one rule for the body's print file: the panel id below and `files` both go by it (the engine looks the box up by this exact name)
 for g,l in [(g,l) for g in groups for l in g]:   # bottom to top: a later layer covers the ones under it
     if not l.visible: continue
     if l.kind!='smartobject': fail(l,f'{l.kind} layer, only smart objects can be carried over')
@@ -61,17 +64,19 @@ for g,l in [(g,l) for g in groups for l in g]:   # bottom to top: a later layer 
     else: a=np.asarray(l.topil().convert('RGBA')); art=a[a[...,3]==255][::97,:3]   # a linked file is not in the PSD: the layer's own pixels
     if art.std(0).max()<3: k=9; trim.append(l.name)   # one flat colour = trim
     else:
-        if l.smart_object.filename.lower().startswith('front') and 1 not in panels: k=1   # the body: takes the artwork file
+        if is_body(l.smart_object.filename) and 1 not in panels: k=1   # the body: takes the artwork file
         elif free: k=free.pop(0)
         else: fail(l,'more than 7 fabric panels')
+        if not is_body(l.smart_object.filename) and stem(l.smart_object.filename).lower().startswith('front'): loose.append((l.name,l.smart_object.filename))
         panels[k]=dict(name=l.name,file=l.smart_object.filename,**{f:d[f] for f in ('Sz','Trnf','nonAffineTransform','warp','quiltWarp') if f in d})
     ids[(mask(l)>=128)&(mask(g)>=128)]=k
 base.convert('RGB').save(f'{out}/mock.jpg',quality=92,subsampling=0)
 Image.fromarray(np.repeat((ids*20)[...,None],3,2)).save(f'{out}/map.png',optimize=True)
-files={'Front':[dict(name=k,SoLd=dict(Trnf=[x-763.5,y-763.5,x+763.5,y-763.5,x+763.5,y+763.5,x-763.5,y+763.5])) for k,x,y in (('default',2000,1890.5),('collar',2000,1707.26),('heart',2305.4,1508.75))]} if any(os.path.splitext(L['file'])[0]=='Front' for L in panels.values()) else {}
+files={'Front':[dict(name=k,SoLd=dict(Trnf=[x-763.5,y-763.5,x+763.5,y-763.5,x+763.5,y+763.5,x-763.5,y+763.5])) for k,x,y in (('default',2000,1890.5),('collar',2000,1707.26),('heart',2305.4,1508.75))]} if any(is_body(L['file']) for L in panels.values()) else {}
 json.dump(dict(canvas=[W,H],files=files,panels=panels),open(f'{out}/set.json','w'),separators=(',',':'))
 print(os.path.basename(src),f'{os.path.getsize(src)/1e6:.0f} MB ->',', '.join(f'{f} {os.path.getsize(out+"/"+f)/1024:.0f} KB' for f in ('mock.jpg','map.png','set.json')))
 for k,v in panels.items(): print('  panel',k,v['name'],'<-',v['file'],int((ids==k).sum()),'px')
-if 1 not in panels: print('  WARNING no body: no print file is named front*. Right for a photo without a body (socks); else ask the designer to name the body file Front')
+for n,f in loose: print(f'  WARNING "{n}": its print file "{f}" looks like the body file but is not named exactly Front, so it is packed as a plain panel without a body print box. Rename the file to Front and run again')
+if 1 not in panels: print('  WARNING no body: no print file is named Front. Right for a photo without a body (socks); else ask the designer to name the body file Front')
 if not trim: print('  WARNING no trim: no smart object in one flat colour')
 print('  trim:',trim,int((ids==9).sum()),'px | left out (shading):',[l.name for l in above if l.visible])

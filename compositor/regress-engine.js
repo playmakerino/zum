@@ -3,7 +3,7 @@
 //
 //   node regress-engine.js run <page.html> <out.json> [key,key..]   run the block of that page over all garments (or those: split a run
 //                                                       over a few processes)
-//   node regress-engine.js compare <a.json> <b.json>      diff two runs (exit 1 when any hash differs)
+//   node regress-engine.js compare <a.json> <b.json>      diff two runs (exit 1 when any hash differs, or when a run holds no view)
 //   node regress-engine.js render <page.html> <outdir> [garmentKey] [scales.json]
 //                                                       write a gingham composite of every view as JPEG (eyeball
 //                                                       motif size; scales = {"<view name>": 0.8} multiplies the
@@ -13,7 +13,11 @@
 // engine; on pattern-mockup-v2.html the engine header reads "V2 ENGINE" but the end marker is the same), runs it
 // in node-canvas over every view of every garment in GARMENTS (flatlays + model photos, mocks and maps cached from the
 // CDN in the OS temp dir), and hashes every analysis field (ids, box, extents on the print file, fabric white) plus the composed pixels of two compose() calls per view (with trim, and without).
-// ~1 min per run. Deterministic, so the same page twice gives the same json. Runs from before
+// Those two are all-over, under the key "<garment>/<view>". A view whose json has files.Front (a body print box) gets two more
+// under the key "<garment>/<view>#body": Body + rest with a solid rest (the body file = a portrait pattern with alpha) and
+// Body + rest with a second pattern as the rest (a landscape one). The all-over keys are computed as before, so they stay
+// comparable with runs that have no #body keys (those keys then show as DIFF). A run over zero views exits 1 and writes nothing.
+// ~1 min per run (longer with many body views). Deterministic, so the same page twice gives the same json. Runs from before
 // 2026-12-23 (r / bc / br dropped) are not comparable. Typical use:
 //   node regress-engine.js run pattern-mockup.html before.json   (on the committed page)
 //   ...edit the block...
@@ -34,6 +38,8 @@ function compare(a, b) {
   let bad = 0;
   for (const k of new Set([...Object.keys(A), ...Object.keys(B)]))
     if (JSON.stringify(A[k]) !== JSON.stringify(B[k])) { bad++; console.log('DIFF', k); }
+  const views = o => Object.keys(o).filter(k => k.includes('/')).length;   // "<garment>/<view>" and "<garment>/<view>#body"
+  if (!views(A) || !views(B)) { console.log('NO VIEWS in ' + (views(A) ? b : a) + ': nothing was compared'); return 1; }
   console.log(bad ? 'MISMATCH ' + bad : 'IDENTICAL over ' + Object.keys(A).length + ' keys');
   return bad ? 1 : 0;
 }
@@ -90,6 +96,22 @@ function makeGingham() {
   }
   return c;
 }
+// Body + rest runs: a portrait file with alpha (clear ground, solid discs, a half-clear band) as the body file, and a
+// landscape, opaque one as the second pattern of the rest
+function makeAlphaPattern() {
+  const w = 360, hh = 480, c = createCanvas(w, hh), d = c.getContext('2d');
+  d.fillStyle = 'rgba(40,90,160,0.5)'; d.fillRect(0, 200, w, 80);
+  const cols = ['#d25a50', '#5aa06e', '#b48c3c', '#202020']; let ci = 0;
+  for (let y = 60; y < hh; y += 120) for (let x = 60; x < w; x += 120) { d.fillStyle = cols[ci++ % 4]; d.beginPath(); d.arc(x, y, 44, 0, 2 * Math.PI); d.fill(); }
+  return c;
+}
+function makeWidePattern() {
+  const w = 600, hh = 300, c = createCanvas(w, hh), d = c.getContext('2d');
+  d.fillStyle = '#f2ead8'; d.fillRect(0, 0, w, hh);
+  for (let x = 0; x < w; x += 100) { d.fillStyle = x % 200 ? '#4678c8' : '#d25a50'; d.fillRect(x, 0, 40, hh); }
+  d.fillStyle = '#303030'; d.fillRect(0, 130, w, 20);
+  return c;
+}
 const h = buf => crypto.createHash('sha1').update(Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength)).digest('hex').slice(0, 16);
 // G.ids covers the ebox only since 2026-10-07 (memory): rebuilt to the frame so hashes stay comparable with older runs
 const fullIds = G => { if (G.ids.length === G.w * G.h) return G.ids; const [x0, y0, x1, y1] = G.ebox, EW = x1 - x0 + 1, f = new Uint8Array(G.w * G.h);
@@ -128,6 +150,9 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
   out.gender = { blue: eng.genderFromHex('#4678c8'), pink: eng.genderFromHex('#d070b0'), grey: eng.genderFromHex('#888888'), bad: eng.genderFromHex('zz') };
   out.hsv = hj([eng.rgbToHsv(255, 250, 240), eng.hsvToRgb(0.3, 0.5, 0.7), eng.parseHex(' #AbCdEf '), eng.hexToRgb('ABCDEF')]);
   const trim = eng.hexToRgb('4678C8');
+  const patAlpha = await loadImage(makeAlphaPattern().toBuffer('image/png')), patWide = await loadImage(makeWidePattern().toBuffer('image/png'));
+  const bg = [236, 228, 214];
+  let views = 0, bodies = 0;
   for (const key of eng.FLAT_KEYS) {
     if (arg3 && !arg3.split(',').includes(key)) continue;
     const g = eng.GARMENTS[key];
@@ -149,10 +174,25 @@ const hj = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex'
         const d = disp.getContext('2d').getImageData(0, 0, disp.width, disp.height).data;
         rec.runs.push({ sc, at: hj(J.G.at), trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
       }
-      out[key + '/' + name] = rec;
+      out[key + '/' + name] = rec; views++;
       console.log(key, name, 'analyze', analyzeMs + 'ms', 'compose', rec.runs.map(r => r.ms + 'ms').join('/'), rec.runs[0].px);
+      // Body + rest, for a view with a body print box: its own key, so the all-over key above stays as it was
+      if (G.print && G.print.files && G.print.files.Front) {
+        const runs = [];
+        for (const [how, pat, o, tr] of [['solid', patAlpha, { body: { frac: 0.75, bg }, rest: { solid: bg } }, trim],
+                                         ['pat', patImg, { body: { frac: 0.6, bg }, rest: { pat: patWide } }, null]]) {
+          const t1 = Date.now();
+          const J = eng.printJob(G, { scale: 1 }, pat, o, 'default'), disp = eng.compose(J.G, pat, J.size, tr, J.o);
+          const d = disp.getContext('2d').getImageData(0, 0, disp.width, disp.height).data;
+          runs.push({ how, at: hj(J.G.at), none: !!(J.o.body && J.o.body.none), trim: !!tr, w: disp.width, h: disp.height, px: h(d), ms: Date.now() - t1 });
+        }
+        out[key + '/' + name + '#body'] = { runs }; bodies++;
+        console.log(key, name, 'body + rest', runs.map(r => r.ms + 'ms').join('/'), runs[0].px, runs[1].px);
+      }
     }
   }
+  if (!views) { console.error('ERR no view ran: GARMENTS of ' + arg1 + ' holds no view' + (arg3 ? ' under ' + arg3 : '')); process.exit(1); }
+  console.log(views + ' views, ' + bodies + ' with Body + rest');
   fs.writeFileSync(arg2, JSON.stringify(out, null, 1));
   console.log('wrote', arg2);
 })().catch(e => { console.error('ERR', e); process.exit(1); });

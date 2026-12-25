@@ -16,9 +16,9 @@ $enc = New-Object System.Text.UTF8Encoding($false)   # no BOM: the pages declare
 
 function Get-Block([string]$path) {
     $t = [IO.File]::ReadAllText($path, $enc)
-    $a = $t.IndexOf($START); $b = $t.IndexOf($END)
+    $a = $t.IndexOf($START, [StringComparison]::Ordinal); $b = $t.IndexOf($END, [StringComparison]::Ordinal)
     if ($a -lt 0 -or $b -lt $a) { throw "shared-block markers missing in $path" }
-    if ($t.IndexOf($START, $a + 1) -ge 0) { throw "more than one shared block in $path" }
+    if ($t.IndexOf($START, $a + 1, [StringComparison]::Ordinal) -ge 0) { throw "more than one shared block in $path" }
     $b += $END.Length
     @{ text = $t; start = $a; end = $b; block = $t.Substring($a, $b - $a) }
 }
@@ -28,7 +28,7 @@ $rc = 0
 foreach ($dst in $dsts) {
 $d = Get-Block $dst
 $name = Split-Path -Leaf $dst
-if ($s.block -ceq $d.block) { Write-Output "shared block: in sync ($name)"; continue }
+if ([string]::Equals($s.block, $d.block, [StringComparison]::Ordinal)) { Write-Output "shared block: in sync ($name)"; continue }
 
 if ($Push) {
     [IO.File]::WriteAllText($dst, $d.text.Substring(0, $d.start) + $s.block + $d.text.Substring($d.end), $enc)
@@ -42,7 +42,7 @@ $n = [Math]::Max($sl.Count, $dl.Count); $shown = 0
 for ($i = 0; $i -lt $n -and $shown -lt 10; $i++) {
     $x = if ($i -lt $sl.Count) { $sl[$i] } else { '<end of block>' }
     $y = if ($i -lt $dl.Count) { $dl[$i] } else { '<end of block>' }
-    if ($x -cne $y) { Write-Output ("line {0}`n  tool: {1}`n  form: {2}" -f ($i + 1), $x, $y); $shown++ }
+    if (-not [string]::Equals($x, $y, [StringComparison]::Ordinal)) { Write-Output ("line {0}`n  tool: {1}`n  form: {2}" -f ($i + 1), $x, $y); $shown++ }
 }
 Write-Output 'shared block: DIFFERS (run with -Push to copy tool -> form)'
 }

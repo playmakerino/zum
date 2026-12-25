@@ -1,12 +1,15 @@
 # map-to-json-fit.py (2026-12-22) - step 2 of turning the views placed by r / bc / br into json views.
-#   python map-to-json-fit.py <dump dir of map-to-json-dump.js> <outdir> [garment,garment..]
+#   python map-to-json-fit.py <dump dir of map-to-json-dump.js> <outdir> <garment,garment..>|--all
+# The third argument is required: every json written replaces the one in <outdir>, and with it the numbers set in the tuner
+# (apply-photo-numbers.js). --all = every view of the dump.
 # Per view one set (same fields as psd-pack.py): each fabric panel = one smart object on a 4000 x 4800 print file, with a plain
 # transform when the panel is flat, else one split warp over the part of the file the panel uses. `files` = what lies on the
 # print files: Sz = Scl x 10, the size of the print file = of one repeat, the body print's box (1527 file px) per print position.
 import sys, os, json, glob, math, numpy as np
 from scipy.sparse import coo_matrix, vstack, identity, diags, bmat
 from scipy.sparse.linalg import splu
-src,out=sys.argv[1:3]; only=sys.argv[3].split(',') if len(sys.argv)>3 else None; os.makedirs(out,exist_ok=True)
+if len(sys.argv)!=4 or not sys.argv[3].strip(', '): sys.exit('usage: python map-to-json-fit.py <dump dir> <outdir> <garment or view id,..>|--all   (name what to rewrite: a json written here loses the numbers set in the tuner)')
+src,out=sys.argv[1:3]; only=None if sys.argv[3]=='--all' else [x for x in sys.argv[3].split(',') if x]; os.makedirs(out,exist_ok=True)
 CW=1600; BOX=1527; BC=(2000,1890.5); AT=dict(default=(0,0),collar=(0,-.12),heart=(.2,-.25))   # canvas width of the set; body print box: size and centre on the Front file; AT: where each print position lies from there, share of BOX
 NOBR={'romper':490,'blanket':380,'zipHoodie':380,'compressionSocks':340}   # products without a body print: size of one repeat, free choice
 def files(panels):

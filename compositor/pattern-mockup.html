@@ -1266,6 +1266,7 @@ const DL_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 let garment=GARMENTS[store.get('pm-garment','')] ? store.get('pm-garment','') : 'romper';
 let gender='neutral', genderTouched=false;
 let patImg=null, patName='', autoTrim=null, busy=false, stopReq=false;
+let patLoading=null, pat2Loading=null;   // the decodes in flight, awaited by generate() (as pattern-mockup-v2.html)
 // placement print: layout 'allover' | 'placement' (main pattern on the body panel, map R = 20); rest of the garment
 // 'solid' | 'pattern' (second pattern). Layout + rest kind are remembered; the second pattern is not.
 let layout=store.get('pm-layout','allover'), restKind=store.get('pm-rest','solid'), pat2Img=null, pat2Name='';
@@ -1501,6 +1502,7 @@ function clearResults(){
 const setBar=f=>{ $('bar').style.width=(f*100).toFixed(1)+'%'; };
 async function generate(){
   if(busy){ stopReq=true; refresh(); return; }
+  if(patLoading||pat2Loading){ msg('Reading pattern…'); try{ await patLoading; await pat2Loading; }catch{} if(busy) return; }
   if(!patImg){ msg('Add a pattern first.', true); $('drop').focus(); return; }
   if(needPat2()){ msg('Add the second pattern for the rest of the garment.', true); $('drop2').focus(); return; }
   const sel=picked();
@@ -1510,7 +1512,7 @@ async function generate(){
   for(const c of sel) c.el.classList.add('queued');
   $('progress').hidden=false; setBar(0); refresh();
   const hex=parseHex($('trimHex').value), trim=hex&&hexToRgb(hex), scale=parseFloat($('scale').value);
-  const lopt=layoutOpt();
+  const lopt=layoutOpt(), pat=patImg;   // one bitmap for the whole run (as pattern-mockup-v2.html)
   const t0=performance.now(); let failed=0, done=0;
   try{
     for(let i=0;i<sel.length;i++){
@@ -1521,8 +1523,8 @@ async function generate(){
       try{
         const G=await analyzeGarment(c.view);
         if(sel[i+1]) preload(sel[i+1].view);
-        const J=printJob(G, { scale }, patImg, lopt, position);   // the json places the print; Motif size scales the repeat
-        const canvas=compose(J.G, patImg, J.size, trim, J.o);
+        const J=printJob(G, { scale }, pat, lopt, position);   // the json places the print; Motif size scales the repeat
+        const canvas=compose(J.G, pat, J.size, trim, J.o);
         const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
         if(!blob) throw new Error('PNG encode failed');
         results.set(c.id, { blob, url:URL.createObjectURL(blob) });
@@ -1585,12 +1587,16 @@ $('lb').addEventListener('keydown', e=>{ if(e.key==='ArrowLeft') lbStep(-1); els
 
 // --- pattern: click, drag & drop anywhere, or paste ---
 async function loadPattern(f){
+  if(busy) return;
   if(!f || !/^image\//.test(f.type)){ msg('That file is not an image.', true); return; }
   msg('Reading pattern…'); await nextPaint();
+  if(busy) return;
+  const job=decodeFile(f); patLoading=job;
   try{
-    const img=await decodeFile(f);
+    const img=await job;
+    if(patLoading!==job){ if(img.close) img.close(); return; }   // a newer file was chosen meanwhile
     if(patImg&&patImg.close) patImg.close();
-    patImg=img; patName=f.name||'pattern.png';
+    patImg=img; patLoading=null; patName=f.name||'pattern.png';
     const old=$('patThumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old);
     $('patThumb').src=URL.createObjectURL(f);
     $('patternName').textContent=patName; $('patternName').title=patName;
@@ -1600,12 +1606,12 @@ async function loadPattern(f){
     if(autoTrim){ setTrim(autoTrim); applyGenderFromTrim(); } else { $('trimHex').value=''; }
     autoRest=bgColorOf(img); if(autoRest) setRest(autoRest);
     msg('Pattern ready'+(autoTrim?' · trim '+autoTrim.toUpperCase():' · no clear trim color, pick one if needed'));
-  }catch{ msg('Could not read that image.', true); }
+  }catch{ if(patLoading!==job) return; patLoading=null; msg('Could not read that image.', true); }
   refresh();
 }
 $('drop').addEventListener('click', ()=>$('pattern').click());
 $('patClear').addEventListener('click', e=>{ e.stopPropagation(); if(busy) return;
-  if(patImg&&patImg.close) patImg.close(); patImg=null; patName=''; autoTrim=null; autoRest=null;
+  if(patImg&&patImg.close) patImg.close(); patImg=null; patName=''; patLoading=null; autoTrim=null; autoRest=null;
   const old=$('patThumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old); $('patThumb').removeAttribute('src');
   $('dropFull').hidden=true; $('dropEmpty').hidden=false; msg(''); refresh(); });
 $('drop').addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); $('pattern').click(); } });
@@ -1631,19 +1637,23 @@ window.addEventListener('paste', e=>{
 // --- placement print: layout, rest of the garment, second pattern ---
 function setRest(hex){ setColor('rest',hex); }
 async function loadPattern2(f){
+  if(busy) return;
   if(!f || !/^image\//.test(f.type)){ msg('That file is not an image.', true); return; }
   msg('Reading the second pattern…'); await nextPaint();
+  if(busy) return;
+  const job=decodeFile(f); pat2Loading=job;
   try{
-    const img=await decodeFile(f);
+    const img=await job;
+    if(pat2Loading!==job){ if(img.close) img.close(); return; }   // a newer file was chosen meanwhile
     if(pat2Img&&pat2Img.close) pat2Img.close();
-    pat2Img=img; pat2Name=f.name||'pattern-2.png';
+    pat2Img=img; pat2Loading=null; pat2Name=f.name||'pattern-2.png';
     const old=$('pat2Thumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old);
     $('pat2Thumb').src=URL.createObjectURL(f);
     $('pattern2Name').textContent=pat2Name; $('pattern2Name').title=pat2Name;
     $('pattern2Dims').textContent=img.width+' × '+img.height+' px';
     $('drop2Empty').hidden=true; $('drop2Full').hidden=false;
     msg('Second pattern ready');
-  }catch{ msg('Could not read that image.', true); }
+  }catch{ if(pat2Loading!==job) return; pat2Loading=null; msg('Could not read that image.', true); }
   refresh();
 }
 $('layout').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b||busy) return; layout=b.dataset.v; store.set('pm-layout',layout); refresh(); });
@@ -1667,7 +1677,7 @@ $('restHex').addEventListener('input', e=>{ const h=parseHex(e.target.value); if
 $('restAuto').addEventListener('click', ()=>{ if(autoRest){ setRest(autoRest); refresh(); } });
 $('drop2').addEventListener('click', ()=>$('pattern2').click());
 $('pat2Clear').addEventListener('click', e=>{ e.stopPropagation(); if(busy) return;
-  if(pat2Img&&pat2Img.close) pat2Img.close(); pat2Img=null; pat2Name='';
+  if(pat2Img&&pat2Img.close) pat2Img.close(); pat2Img=null; pat2Name=''; pat2Loading=null;
   const old=$('pat2Thumb').src; if(old.startsWith('blob:')) URL.revokeObjectURL(old); $('pat2Thumb').removeAttribute('src');
   $('drop2Full').hidden=true; $('drop2Empty').hidden=false; msg(''); refresh(); });
 for(const id of ['patClear','pat2Clear']) $(id).addEventListener('keydown', e=>e.stopPropagation());   // Enter/Space on the x must not reach the zone's open-picker key handler

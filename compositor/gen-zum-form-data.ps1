@@ -29,12 +29,25 @@ $gqlUri  = "https://$shop/admin/api/$apiVersion/graphql.json"
 function Invoke-GQL($query, $variables) {
     $payload = @{ query = $query }
     if ($variables) { $payload['variables'] = $variables }
-    Invoke-RestMethod -Method Post -Uri $gqlUri -Headers $headers -ContentType 'application/json' `
+    $resp = Invoke-RestMethod -Method Post -Uri $gqlUri -Headers $headers -ContentType 'application/json' `
         -Body ($payload | ConvertTo-Json -Depth 20 -Compress) -TimeoutSec 90
+    # Shopify answers HTTP 200 with an errors list (bad query, missing scope, throttled): never go on with half a list
+    if ($resp.errors) { throw "Shopify GraphQL errors: $($resp.errors | ConvertTo-Json -Depth 6 -Compress)" }
+    if (-not $resp.data) { throw 'Shopify GraphQL answer has no data' }
+    $resp
+}
+
+# A name as a JavaScript string literal that is safe inside the inline <script> of the form
+function ConvertTo-JsLiteral([string]$s) {
+    $s = $s.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n')
+    $s = $s.Replace('</', '<\/').Replace('<!--', '<\!--')
+    $s = $s.Replace([string][char]0x2028, '\u2028').Replace([string][char]0x2029, '\u2029')
+    '"' + $s + '"'
 }
 
 # smoke test - make sure we are talking to the right store before writing anything
 $shopName = (Invoke-GQL 'query{ shop{ name } }' $null).data.shop.name
+if (-not $shopName) { throw 'smoke test failed: the store returned no shop name' }
 Write-Host "store: $shopName"
 
 # --- sub niches: metaobject type sub_niche -> [name, numeric id] ---
@@ -46,14 +59,14 @@ do {
     $cursor  = $r.data.metaobjects.pageInfo.endCursor
 } while ($r.data.metaobjects.pageInfo.hasNextPage)
 
-$subRows = $subs |
+$subRows = @($subs |
     Where-Object { $_.displayName } |
     Sort-Object displayName |
     ForEach-Object {
-        $name = $_.displayName -replace '"', '\"'
-        $id   = $_.id -replace '^gid://shopify/Metaobject/', ''
-        '["' + $name + '","' + $id + '"]'
-    }
+        $id = $_.id -replace '^gid://shopify/Metaobject/', ''
+        if ($id -notmatch '^\d+$') { throw "unexpected metaobject id: $($_.id)" }
+        '[' + (ConvertTo-JsLiteral $_.displayName) + ',"' + $id + '"]'
+    })
 
 # --- niches: distinct values of the niche field across swatch metaobjects ---
 $niches = @{}; $cursor = $null
@@ -71,16 +84,24 @@ do {
 # Metafield custom.niche has an ASCII-apostrophe choice list, but some swatch metaobjects
 # store curly apostrophes (Valentine's / St. Patrick's). Normalize so the submitted value
 # matches a choice, otherwise productCreate rejects it.
-$nicheRows = $niches.Keys | Sort-Object | ForEach-Object {
+$nicheRows = @($niches.Keys | Sort-Object | ForEach-Object {
     $v = $_ -replace [char]0x2019, "'" -replace [char]0x2018, "'"
-    '"' + ($v -replace '"', '\"') + '"'
-}
+    ConvertTo-JsLiteral $v
+})
 
 Write-Host "niches: $($nicheRows.Count)  sub niches: $($subRows.Count)"
+if ($nicheRows.Count -eq 0 -or $subRows.Count -eq 0) { throw 'empty niche or sub niche list: the form is left as it is' }
 
 $html = Get-Content $formPath -Raw -Encoding UTF8
-$html = [regex]::Replace($html, '(/\*__NICHE_DATA__\*/)\[[^\r\n]*\];',    '${1}[' + ($nicheRows -join ',') + '];')
-$html = [regex]::Replace($html, '(/\*__SUBNICHE_DATA__\*/)\[[^\r\n]*\];', '${1}[' + ($subRows   -join ',') + '];')
+$nichePat = '(/\*__NICHE_DATA__\*/)\[[^\r\n]*\];'
+$subPat   = '(/\*__SUBNICHE_DATA__\*/)\[[^\r\n]*\];'
+foreach ($pat in @($nichePat, $subPat)) {
+    $found = [regex]::Matches($html, $pat).Count
+    if ($found -ne 1) { throw "marker matched $found times (expected 1) in ${formPath}: $pat" }
+}
+# a $ in a name would be read as a group reference by Regex.Replace: doubled, it is a plain $
+$html = [regex]::Replace($html, $nichePat, '${1}[' + ($nicheRows -join ',').Replace('$', '$$') + '];')
+$html = [regex]::Replace($html, $subPat,   '${1}[' + ($subRows   -join ',').Replace('$', '$$') + '];')
 
 # UTF-8 without BOM - the page declares <meta charset="UTF-8">
 [System.IO.File]::WriteAllText($formPath, $html, (New-Object System.Text.UTF8Encoding($false)))

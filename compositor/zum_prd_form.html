@@ -1403,6 +1403,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
     let pvUrl = null;               // object URL behind the swatch tile
     let patImg = null;              // decoded swatch (ImageBitmap) for the selected file
     let patternLoad = null;         // promise of that decode, awaited by the builder
+    let submitting = false;         // a submit is running: the button stays off, even when another file is chosen
 
     function escapeHtml(s) {
       return String(s == null ? '' : s)
@@ -1468,7 +1469,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
         patternLoad = null;
         clearScrim();
       }
-      submitBtn.disabled = !selectedFile;
+      submitBtn.disabled = submitting || !selectedFile;
     }
 
     // resolves with the bitmap, or null when the file could not be decoded or was replaced meanwhile
@@ -1594,6 +1595,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
     submitBtn.addEventListener('click', submitForm);
 
     async function submitForm() {
+      if (submitting) return;
       if (!validate(true)) {
         toast('Fix the highlighted fields.', 'error');
         return;
@@ -1603,23 +1605,23 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
 
       // the pending state lives in the button, so nothing in the form moves
       submitBtn.disabled = true;
+      submitting = true;
 
       try {
         // The flatlays must match the trim and motif size on screen right now. A pending
         // rebuild (debounced, or still running) is finished here before anything is sent.
-        if (!flatReady()) {
-          submitBtn.innerHTML = '<span class="spinner"></span> Building…';
-          clearTimeout(flatTimer);
-          await generateFlatlays();
+        // on-model composites render after the flatlays; they are also sent now, so wait for them too.
+        // A build that was running on older inputs ends without a result: wait for the one that follows it.
+        if (!flatReady() || !modelReady()) {
+          do {
+            submitBtn.innerHTML = '<span class="spinner"></span> ' + (flatReady() ? 'Building on-model…' : 'Building…');
+            clearTimeout(flatTimer);
+            await (flatBusy ? flatRun : generateFlatlays());
+          } while (selectedFile && !flatErr && !(flatReady() && modelReady()));
           if (!flatReady()) {
             toast('Flatlays not ready: ' + (flatErr || 'try again.'), 'error');
             return;
           }
-        }
-        // on-model composites render after the flatlays; they are also sent now, so wait for them too
-        if (!modelReady()) {
-          submitBtn.innerHTML = '<span class="spinner"></span> Building on-model…';
-          await (flatRun || generateFlatlays());
           if (!modelReady()) {
             toast('On-model not ready: ' + (flatErr || 'try again.'), 'error');
             return;
@@ -1627,6 +1629,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
         }
         submitBtn.innerHTML = '<span class="spinner"></span> Sending…';
 
+        const file = selectedFile;   // the file this submit sends
         const fd = new FormData();
         fd.append('task_id', taskId);
         fd.append('pattern_name', patternName.value.trim());
@@ -1638,14 +1641,14 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
         fd.append('pattern_id', patternId.value.trim());
         fd.append('gender', gender.value);
         fd.append('motif_scale', motifScale.value);
-        fd.append('pattern', selectedFile, selectedFile.name);
+        fd.append('pattern', file, file.name);
         // one composited flatlay per product type; the workflow picks them by data-table product_type
         for (const key of FLAT_KEYS) {
           fd.append('flatlay_' + key, shots.flat[key].blob, 'flatlay-' + key + '.jpg');
-          fd.append('mockup_id_' + key, (GARMENTS[key].flat.mockupId || ''));   // -> workflow bakes it into the Shopify image filename
+          fd.append('mockup_id_' + key, shots.flat[key].mockupId);   // -> workflow bakes it into the Shopify image filename
           // on-model composite (the picked view) sent as an ADDITIONAL product image, with its own mockup id
           fd.append('model_' + key, shots.model[key].blob, 'model-' + key + '.jpg');
-          fd.append('mockup_id_model_' + key, (GARMENTS[key].models[modelPick[key]].mockupId || ''));
+          fd.append('mockup_id_model_' + key, shots.model[key].mockupId);   // of the photo that was composed, not of the current pick
         }
 
         const thumb = patImg ? makeThumb(patImg, 80) : '';
@@ -1670,10 +1673,11 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
         renderTasks();
 
         toast('Sent. Result comes to Telegram.');
-        setFile(null);
+        if (selectedFile === file) setFile(null);   // a file chosen while sending stays
       } catch (err) {
         toast('Upload failed: ' + err.message, 'error');
       } finally {
+        submitting = false;
         submitBtn.textContent = 'Create products';
         submitBtn.disabled = !selectedFile;
       }
@@ -1721,11 +1725,12 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
       }
     }
 
-    // shots[view][key] = { item, blob, url }: the <figure> and the JPEG shown in it; both views are sent.
+    // shots[view][key] = { item, blob, url, mockupId }: the <figure>, the JPEG shown in it and the mockup id of the photo it was composed on; both views are sent.
     const shots = { flat: {}, model: {} };
     for (const view in shots) for (const key of FLAT_KEYS)
-      shots[view][key] = { item: $(view + key[0].toUpperCase() + key.slice(1)), blob: null, url: null };
+      shots[view][key] = { item: $(view + key[0].toUpperCase() + key.slice(1)), blob: null, url: null, mockupId: '' };
     let flatSig = '';               // inputs the current previews were built from
+    let modelSig = '';              // same for the on-model views (set when all of them are done)
     let flatBusy = false, flatPending = false, flatTimer = null, flatRun = null, flatErr = '';
 
     // everything the previews depend on: which file, which trim, which motif size, which model photos
@@ -1736,7 +1741,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
     function flatReady() {
       return !!selectedFile && flatSig === flatInputsSig() && FLAT_KEYS.every(key => shots.flat[key].blob);
     }
-    const modelReady = () => FLAT_KEYS.every(key => shots.model[key] && shots.model[key].blob);
+    const modelReady = () => !!selectedFile && modelSig === flatInputsSig() && FLAT_KEYS.every(key => shots.model[key] && shots.model[key].blob);
 
     function flatMsg(text, kind) {
       flatMsgEl.className = 'flat-msg' + (kind === 'error' ? ' error' : '');
@@ -1764,7 +1769,7 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
       for (const view in shots) for (const key of FLAT_KEYS) setShot(view, key, null);
       if (patImg && patImg.close) patImg.close();
       patImg = null;
-      flatSig = ''; flatErr = '';
+      flatSig = ''; modelSig = ''; flatErr = '';
       flatEl.classList.remove('stale');
       flatMsg('');
     }
@@ -1784,24 +1789,32 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
       if (!selectedFile) return Promise.resolve();
       flatBusy = true; flatErr = '';
       flatRun = (async () => {
-        const sig = flatInputsSig();
+        const sig = flatInputsSig(), load = patternLoad;
+        // the inputs changed under this run (or the file was set again): it ends without a word, the run that follows redoes it
+        const stale = () => sig !== flatInputsSig() || load !== patternLoad;
         const t0 = performance.now();
         flatMsg('Building…');
         try {
-          await patternLoad;
-          if (!patImg) throw new Error('could not decode the pattern image');
+          await load;
+          if (stale()) return;
+          const pat = patImg;   // clearFlats sets patImg to null while a build waits
+          if (!pat) throw new Error('could not decode the pattern image');
           const hex = parseHex(trimColor.value);
           const trim = hex ? hexToRgb(hex) : null;
           const scale = parseFloat(motifScale.value) || 1;
           // one garment view: analyse (cached per map), compose, encode, show. false = inputs changed
           // under us; the pending run redoes it.
           const build = async (view, key, spec, model) => {
-            const G = await analyzeGarment(spec), J = printJob(G, { scale }, patImg, null, null);
+            const G = await analyzeGarment(spec);
+            if (stale()) return null;
+            const J = printJob(G, { scale }, pat, null, null);
             await nextPaint();
-            const blob = await new Promise(res => compose(J.G, patImg, J.size, trim, J.o).toBlob(res, 'image/jpeg', JPEG_QUALITY));
+            if (stale()) return null;
+            const blob = await new Promise(res => compose(J.G, pat, J.size, trim, J.o).toBlob(res, 'image/jpeg', JPEG_QUALITY));
+            if (stale()) return null;
             if (!blob) throw new Error('JPEG encode failed');
-            if (sig !== flatInputsSig()) return null;
             setShot(view, key, blob);
+            shots[view][key].mockupId = spec.mockupId || '';
             await nextPaint();
             return G;
           };
@@ -1815,8 +1828,10 @@ function fileScale(L, cw){ const M=psLayer(L,cw), ev=meshEval(M), s=[];
           for (const key of FLAT_KEYS) {
             if (!await build('model', key, GARMENTS[key].models[modelPick[key]], true)) return;
           }
+          modelSig = sig;
           flatMsg('Ready · ' + ((performance.now() - t0) / 1000).toFixed(1) + 's');
         } catch (err) {
+          if (stale()) return;   // an error of a run nobody waits for (the pattern was closed under it)
           flatErr = err.message;
           flatMsg('Build failed: ' + err.message, 'error');
         } finally {

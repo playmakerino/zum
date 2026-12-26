@@ -230,15 +230,19 @@ function finishSubmit(btn, sent) {
     return !el || btn.contains(el) || !!el.closest(QUIET);
   };
   const onEdit = e => { if (!isQuiet(e.target)) unlock(); };
+  // a paste the form handles itself (rows filled from Excel) fires no input event
+  const onPaste = e => { if (e.defaultPrevented) onEdit(e); };
   const observer = new MutationObserver(muts => { if (muts.some(m => !isQuiet(m.target))) unlock(); });
   function unlock() {
     document.removeEventListener('input', onEdit, true);
     document.removeEventListener('change', onEdit, true);
+    document.removeEventListener('paste', onPaste);
     observer.disconnect();
     btn.disabled = false;
   }
   document.addEventListener('input', onEdit, true);
   document.addEventListener('change', onEdit, true);
+  document.addEventListener('paste', onPaste); // not capture: runs after the form's own handler
   observer.observe(root, { childList: true, subtree: true, characterData: true });
 }
 
@@ -255,8 +259,7 @@ function extractFolderId(input) {
   const trimmed = input.trim();
   const patterns = [
     /\/folders\/([a-zA-Z0-9_-]+)/,
-    /[?&]id=([a-zA-Z0-9_-]+)/,
-    /\/drive\/u\/\d+\/folders\/([a-zA-Z0-9_-]+)/
+    /[?&]id=([a-zA-Z0-9_-]+)/
   ];
   for (const p of patterns) {
     const m = trimmed.match(p);

@@ -1,6 +1,7 @@
-/* Shared stylesheet of the TC forms (tc_form_*, tc_img_form_*, tc_vid_form).
+/* Shared stylesheet of the TC forms (prd_*, img_*, vid_zumbamboo).
    Each form links it before its own <style>, so a form's own rules still override these.
-   Holds: colour tokens + page base, the form switcher (markup rendered by forms.js), the help panel. */
+   Holds: colour tokens + page base, the form switcher (markup rendered by forms.js), the help panel,
+   and the parts the prd forms share (product rows, image chooser, product type dropdown). */
 
 :root {
   --bg: #000000;
@@ -147,14 +148,13 @@ body {
 .guide-sb p{color:var(--text)}
 .guide-sb strong{color:var(--text);font-weight:700}
 .g-field{background:var(--tint);color:var(--text);font-weight:400;padding:1px 6px;border-radius:4px;white-space:nowrap}
-.guide-eg{display:block;margin-top:4px;color:var(--text)}
-.guide-eg code,.guide-note code,.guide-tree code{background:var(--tint);padding:1px 6px;border-radius:4px;
+.guide-note code,.guide-tree code{background:var(--tint);padding:1px 6px;border-radius:4px;
   color:var(--text);font-family:inherit;font-size:inherit}
 .guide-note{color:var(--text)}
 .guide-note strong{color:var(--text);font-weight:700}
 .guide-note + .guide-note{margin-top:8px}
-.guide-note ul{margin:4px 0 0;padding-left:16px}
-.guide-note li{margin-bottom:4px}
+.guide-link{color:var(--text);text-decoration:underline}
+.guide-link:hover{color:var(--accent)}
 
 /* Guide panel: example folder listing (shared by forms that show one) */
 .guide-tree{margin-top:4px;color:var(--text);line-height:2;white-space:pre-wrap}
@@ -174,3 +174,120 @@ body {
   opacity:0;pointer-events:none;transition:opacity .14s;z-index:31;}
 .info-tip:hover .info-pop,.info-tip:focus-visible .info-pop{opacity:1;visibility:visible;transform:translateX(calc(-50% + var(--dx, 0px))) translateY(0);}
 .info-tip:hover::before,.info-tip:focus-visible::before{opacity:1;}
+
+/* ============ Parts shared by the prd forms ============ */
+/* What differs between forms stays in each form: .row and .row-header, .chooser-field, .add-btn, .submit-btn, grid areas */
+
+/* Sections and labels */
+.section + .section { margin-top: 28px; }
+.field input[type="text"]::placeholder { color: var(--placeholder); }
+.field-lbl { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+
+/* Single full-width input */
+.full-input {
+  width: 100%; height: 42px; background: var(--surface-elevated); border: none;
+  border-radius: 4px; padding: 0 12px; font-family: var(--font); font-size: 12.5px;
+  font-weight: 400; color: var(--text); outline: none;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.full-input::placeholder { color: var(--placeholder); }
+.full-input:hover { background: var(--surface-hover); }
+.full-input:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
+
+/* Product type dropdown (markup in the theme forms, filled by product-type-combo.js) */
+.combo { position: relative; }
+.combo-input {
+  width: 100%; height: 42px; background: var(--surface-elevated); border: none;
+  border-radius: 4px; padding: 0 40px 0 16px; font-family: var(--font); font-size: 12.5px;
+  font-weight: 400; color: var(--text); outline: none; cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236A6A6A' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 16px center;
+}
+.combo-input::placeholder { color: var(--placeholder); }
+.combo-input:hover { background-color: var(--surface-hover); }
+.combo.open .combo-input, .combo-input:focus {
+  background-color: var(--surface-hover); box-shadow: 0 0 0 2px var(--text);
+}
+.combo-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; width: max(100%, 320px);
+  background: var(--surface-menu); border-radius: 4px; box-shadow: var(--menu-shadow);
+  padding: 4px; max-height: 260px; overflow-y: auto; z-index: 40; display: none;
+}
+.combo.open .combo-menu { display: block; }
+.combo-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 8px 8px 12px; border-radius: 2px; font-size: 13px; color: rgba(255,255,255,0.9);
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.combo-opt:hover, .combo-opt.active { background: var(--tint); }
+.combo-opt .opt-code { flex-shrink: 0; color: var(--text-sub); font-size: 11px; font-weight: 500; }
+.combo-empty { padding: 10px 12px; font-size: 13px; color: var(--text-sub); }
+
+/* Print row */
+.print-row { display: grid; grid-template-columns: 1fr; gap: 16px 10px; }
+.print-row > div { min-width: 0; }
+
+/* Image chooser */
+.chooser-field:hover { background: var(--surface-hover); }
+.chooser-field .chooser-path {
+  flex: 1; font-size: 13px; font-weight: 400; color: var(--text-sub); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.chooser-field.has-value .chooser-path { color: var(--success); font-weight: 500; }
+.chooser-btn {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; background: transparent;
+  border: 1px solid var(--border-btn); color: var(--text); font-family: var(--font);
+  font-size: 13px; font-weight: 700; height: 32px; padding: 4px 16px; border-radius: 500px;
+  cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.12s;
+  white-space: nowrap;
+}
+.chooser-btn:hover { border-color: var(--text); transform: scale(1.04); }
+.chooser-btn svg { width: 12px; height: 12px; }
+.clear-btn {
+  flex-shrink: 0; background: none; border: none; color: var(--text-sub); cursor: pointer;
+  padding: 4px; display: none; border-radius: 50%; transition: color 0.15s, background 0.15s;
+}
+.chooser-field.has-value .clear-btn { display: flex; }
+.clear-btn:hover { color: var(--text); background: var(--tint); }
+
+/* Products table. The header row names the columns; each row also carries its own labels
+   (.row-inline-label), shown on phones where the header is hidden */
+.row .chooser-field { height: 42px; padding: 0 6px 0 12px; }
+.row .chooser-path { font-size: 13px; }
+.row-col-label { font-size: 13px; font-weight: 700; color: var(--text); }
+.row-cell { min-width: 0; }
+.row-cell input[type="text"] { width: 100%; display: block; }
+.row-inline-label {
+  display: none; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px;
+}
+.row input[type="text"] {
+  height: 42px; background: var(--surface-elevated); border: none; border-radius: 4px;
+  padding: 0 12px; font-family: var(--font); font-size: 12.5px; font-weight: 400;
+  color: var(--text); outline: none; transition: background 0.15s, box-shadow 0.15s;
+}
+.row input[type="text"]::placeholder { color: var(--placeholder); }
+.row input[type="text"]:hover { background: var(--surface-hover); }
+.row input[type="text"]:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
+.row .remove-btn {
+  background: transparent; border: 1px solid var(--border-btn); color: var(--text-sub);
+  cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.row .remove-btn:hover { color: var(--error); border-color: var(--error); background: var(--tint); }
+
+/* Add row */
+.add-row-wrap { display: flex; align-items: center; gap: 14px; margin-top: 6px; flex-wrap: wrap; }
+.paste-tip { font-size: 11px; color: var(--text-sub); line-height: 1.4; }
+.add-btn:hover { border-color: var(--text); transform: scale(1.04); }
+
+@media (max-width: 640px) {
+  .row-inline-label { display: block; }
+  .row-cell-print { grid-area: print; }
+  .row-cell-url { grid-area: url; }
+  .row-cell-pos { grid-area: pos; }
+  .row .remove-btn { grid-area: btn; align-self: end; }
+  /* light divider between products so several rows stay readable */
+  #rowsContainer .row + .row { border-top: 1px solid var(--tint); padding-top: 18px; }
+}

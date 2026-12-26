@@ -116,6 +116,7 @@ function initProductTypeCombo() {
       render(); scrollActive();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      if (!combo.classList.contains('open')) return openMenu();
       activeIndex = Math.max(activeIndex - 1, 0);
       render(); scrollActive();
     } else if (e.key === 'Enter') {
@@ -147,6 +148,58 @@ function initProductTypeCombo() {
   });
 
   input.value = labelFor(hidden.value);
+
+  // Product URL placeholder of the chosen type: addRow() of the forms reads it, rows on screen follow a change
+  const URL_PLACEHOLDERS = {
+    QBS: 'https://zumbamboo.com/products/quilt-bedding-set',
+    QBL: 'https://zumbamboo.com/products/quilted-blanket',
+    QTR: 'https://zumbamboo.com/products/quilt-table-runner',
+    CTS: 'https://zumbamboo.com/products/crewneck-t-shirt',
+    SLB: 'https://zumbamboo.com/products/sleep-bag',
+    BGS: 'https://zumbamboo.com/products/baby-gift-set',
+    CSS: 'https://zumbamboo.com/products/crewneck-sweatshirt',
+    ZFR: 'https://zumbamboo.com/products/zippered-footie-romper',
+    CZR: 'https://zumbamboo.com/products/convertible-zippered-romper',
+    SZR: 'https://zumbamboo.com/products/shorty-zippered-romper',
+    TPJ: 'https://zumbamboo.com/products/two-piece-pajama-set',
+    SPJ: 'https://zumbamboo.com/products/two-piece-short-sleeve-shorts-pajama-set',
+    MPS: 'https://zumbamboo.com/products/men-pajama-set',
+    WPS: 'https://zumbamboo.com/products/women-pajama-set',
+    BLK: 'https://zumbamboo.com/products/blanket',
+    BHD: 'https://zumbamboo.com/products/blanket-hoodie',
+    PLC: 'https://zumbamboo.com/products/pillow-case',
+    SBP: 'https://zumbamboo.com/products/backpack',
+    ACS: 'https://zumbamboo.com/products/adult-crewneck-sweatshirt',
+    WCS: 'https://zumbamboo.com/products/women-crewneck-sweatshirt',
+    MCS: 'https://zumbamboo.com/products/men-crewneck-sweatshirt',
+    DRS: 'https://zumbamboo.com/products/twirl-dress',
+    ZHD: 'https://zumbamboo.com/products/zip-hoodie',
+    STB: 'https://zumbamboo.com/products/soft-toy-bunny',
+    STRB: 'https://zumbamboo.com/products/stories-book',
+    BDS: 'https://zumbamboo.com/products/bodysuit',
+    PPD: 'https://zumbamboo.com/products/poseable-plush-doll',
+    BBR: 'https://zumbamboo.com/products/bubble-romper',
+    BED: 'https://zumbamboo.com/products/bedding-set',
+    SWD: 'https://zumbamboo.com/products/swaddle-blanket',
+    BNB: 'https://zumbamboo.com/products/banner',
+    Hoop: 'https://zumbamboo.com/products/hoop',
+    LPL: 'https://zumbamboo.com/products/letter-pillow',
+    PNT: 'https://zumbamboo.com/products/pennant',
+    WHB: 'https://zumbamboo.com/products/wearable-hooded-blanket',
+    MCT: 'https://zumbamboo.com/products/men-t-shirt',
+    WCT: 'https://zumbamboo.com/products/women-t-shirt',
+    ACB: 'https://zumbamboo.com/products/activities-book',
+    CLB: 'https://zumbamboo.com/products/colorable-book',
+    ADC: 'https://zumbamboo.com/products/advent-calendar',
+    SPL: 'https://zumbamboo.com/products/shaped-pillow',
+    ACP: 'https://zumbamboo.com/products/acrylic-plaque',
+    CPS: 'https://zumbamboo.com/products/compression-socks'
+  };
+  const DEFAULT_URL_PLACEHOLDER = 'https://zumbamboo.com/products/product-handle';
+  window.currentUrlPlaceholder = () => URL_PLACEHOLDERS[hidden.value] || DEFAULT_URL_PLACEHOLDER;
+  hidden.addEventListener('change', () => {
+    document.querySelectorAll('#rowsContainer .row-url').forEach(el => { el.placeholder = window.currentUrlPlaceholder(); });
+  });
 
   // Forms call this after a successful submit so the next batch must pick a type again
   window.resetProductType = () => {

@@ -18,17 +18,12 @@
       z-index: 1;
     }
 
-    /* space between sections (was carried by the section label) */
-    .section + .section { margin-top: 28px; }
-
-    .field { margin-bottom: 16px; }
     .field label {
       display: block; font-size: 13px; font-weight: 700;
       color: var(--text); margin-bottom: 8px;
     }
 
-    .field input[type="text"],
-    .field select {
+    .field input[type="text"] {
       width: 100%; height: 42px;
       background: var(--surface-elevated);
       border: none; border-radius: 4px;
@@ -40,72 +35,17 @@
       transition: background 0.15s, box-shadow 0.15s;
       appearance: none;
     }
-    .field select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236A6A6A' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 16px center;
-      padding-right: 40px;
-      cursor: pointer;
-    }
 
-    .field input[type="text"]::placeholder { color: var(--placeholder); }
-    .field input[type="text"]:hover,
-    .field select:hover { background-color: var(--surface-hover); }
-    .field input[type="text"]:focus,
-    .field select:focus {
+    .field input[type="text"]:hover { background-color: var(--surface-hover); }
+    .field input[type="text"]:focus {
       background-color: var(--surface-hover); box-shadow: 0 0 0 2px var(--text);
     }
-
-    /* Searchable product-type dropdown (custom combobox) */
-    .combo { position: relative; }
-    .combo-input {
-      width: 100%; height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 40px 0 16px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      cursor: pointer;
-      transition: background 0.15s, box-shadow 0.15s;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236A6A6A' stroke-width='2.5' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 16px center;
-    }
-    .combo-input::placeholder { color: var(--placeholder); }
-    .combo-input:hover { background-color: var(--surface-hover); }
-    .combo.open .combo-input,
-    .combo-input:focus { background-color: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
-
-    .combo-menu {
-      position: absolute; top: calc(100% + 6px); left: 0; width: max(100%, 320px);
-      background: var(--surface-menu);
-      border-radius: 4px;
-      box-shadow: var(--menu-shadow);
-      padding: 4px;
-      max-height: 260px; overflow-y: auto;
-      z-index: 40;
-      display: none;
-    }
-    .combo.open .combo-menu { display: block; }
-    .combo-opt {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 8px 8px 8px 12px; border-radius: 2px;
-      font-size: 13px; color: rgba(255,255,255,0.9);
-      cursor: pointer;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .combo-opt:hover, .combo-opt.active { background: var(--tint); }
-    .combo-opt .opt-code { flex-shrink: 0; color: var(--text-sub); font-size: 11px; font-weight: 500; }
-    .combo-empty { padding: 10px 12px; font-size: 13px; color: var(--text-sub); }
 
     .field-row {
       display: grid;
       grid-template-columns: 1fr 1fr 176px; /* same columns as form 2; 3rd column is empty here */
       gap: 16px 10px;
     }
-    .field-row .field { margin-bottom: 0; }
 
     /* Ad images chooser (per product row) */
     .chooser-field {
@@ -116,32 +56,6 @@
       height: 42px;
       transition: background 0.15s;
     }
-    .chooser-field:hover { background: var(--surface-hover); }
-    .chooser-field .chooser-path {
-      flex: 1; font-size: 13px; font-weight: 400; color: var(--text-sub);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .chooser-field.has-value .chooser-path { color: var(--success); font-weight: 500; }
-    .chooser-btn {
-      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
-      background: transparent; border: 1px solid var(--border-btn); color: var(--text);
-      font-family: var(--font); font-size: 13px; font-weight: 700;
-      height: 32px; padding: 4px 16px; border-radius: 500px; cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.12s;
-      white-space: nowrap;
-    }
-    .chooser-btn:hover { border-color: var(--text); transform: scale(1.04); }
-    .chooser-btn svg { width: 12px; height: 12px; }
-    .clear-btn {
-      flex-shrink: 0; background: none; border: none; color: var(--text-sub);
-      cursor: pointer; padding: 4px; display: none; border-radius: 50%;
-      transition: color 0.15s, background 0.15s;
-    }
-    .chooser-field.has-value .clear-btn { display: flex; }
-    .clear-btn:hover { color: var(--text); background: var(--tint); }
-
-    .row .chooser-field { height: 42px; padding: 0 6px 0 12px; }
-    .row .chooser-path { font-size: 13px; }
 
     .row {
       display: grid;
@@ -151,59 +65,6 @@
       margin-bottom: 8px;
     }
     .row-header { margin-bottom: 6px; }
-    .row-col-label {
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-
-    }
-    .row-cell { min-width: 0; }
-    .row-cell input[type="text"] { width: 100%; display: block; }
-    /* Per-row labels: hidden on desktop (the shared header row provides them),
-       shown on mobile where the shared header is hidden. */
-    .row-inline-label {
-      display: none;
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-      margin-bottom: 6px;
-
-    }
-    .row input[type="text"] {
-      height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 12px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .row input[type="text"]::placeholder { color: var(--placeholder); }
-    .row input[type="text"]:hover { background: var(--surface-hover); }
-    .row input[type="text"]:focus {
-      background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text);
-    }
-    .row .remove-btn {
-      background: transparent;
-      border: 1px solid var(--border-btn);
-      color: var(--text-sub);
-      cursor: pointer;
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      transition: color 0.15s, border-color 0.15s, background 0.15s;
-    }
-    .row .remove-btn:hover {
-      color: var(--error); border-color: var(--error); background: var(--tint);
-    }
-
-    .add-row-wrap {
-      display: flex; align-items: center; gap: 14px;
-      margin-top: 6px; flex-wrap: wrap;
-    }
-    .paste-tip {
-      font-size: 11px; color: var(--text-sub); line-height: 1.4;
-    }
 
     .add-btn {
       display: inline-flex; align-items: center; gap: 6px;
@@ -218,10 +79,6 @@
       transition: border-color 0.15s, background 0.15s, transform 0.12s;
 
       flex-shrink: 0;
-    }
-    .add-btn:hover {
-      border-color: var(--text);
-      transform: scale(1.04);
     }
 
     .submit-wrap { margin-top: 32px; }
@@ -239,17 +96,11 @@
       transition: background 0.15s, transform 0.12s, box-shadow 0.2s;
     }
 
-    #payloadPreview {
-      font-family: 'SF Mono', 'Fira Code', monospace !important;
-      font-size: 11px !important;
-    }
-
     @media (max-width: 640px) {
       .field-row { grid-template-columns: 1fr; }
 
       /* Products: drop the shared column header; each row carries its own labels */
       .row-header { display: none; }
-      .row-inline-label { display: block; }
 
       .row {
         grid-template-columns: 1fr 36px;
@@ -261,21 +112,11 @@
         row-gap: 12px;
         margin-bottom: 18px;
       }
-      .row-cell-print { grid-area: print; }
-      .row-cell-url   { grid-area: url; }
-      .row-cell-pos   { grid-area: pos; }
-      .row .remove-btn { grid-area: btn; align-self: end; }
-
-      /* Light divider between products so multiple rows stay readable */
-      #rowsContainer .row + .row {
-        border-top: 1px solid var(--tint);
-        padding-top: 18px;
-      }
     }
 
     /* Text fields 14px; 16px on phones, where iOS zooms into any field under 16px on focus */
     @media (max-width: 640px) {
-      .field input[type="text"], .field select, .combo-input, .row input[type="text"] { font-size: 16px; }
+      .field input[type="text"], .combo-input, .row input[type="text"] { font-size: 16px; }
     }
   </style>
   <script src="auth.js"></script>
@@ -335,8 +176,6 @@
         <div class="status" id="statusMsg"></div>
       </div>
 
-      <div id="payloadPreview" style="display:none; margin-top:14px; padding:14px; background:var(--bg); border-radius:8px; font-size:11px; color:var(--text-sub); line-height:1.7; white-space:pre-wrap; word-break:break-all;"></div>
-
     </div>
   </div>
 
@@ -346,61 +185,7 @@
     // ============================================================
     // One workflow "TC form 2": all product types post here.
     const WEBHOOK_URL = "https://playmakerino.app.n8n.cloud/webhook/tc-form-7";
-
-    function getWebhookUrl() {
-      return WEBHOOK_URL;
-    }
     // ============================================================
-
-    const URL_PLACEHOLDERS = {
-      QBS: 'https://zumbamboo.com/products/quilt-bedding-set',
-      QBL: 'https://zumbamboo.com/products/quilted-blanket',
-      QTR: 'https://zumbamboo.com/products/quilt-table-runner',
-      CTS: 'https://zumbamboo.com/products/crewneck-t-shirt',
-      SLB: 'https://zumbamboo.com/products/sleep-bag',
-      BGS: 'https://zumbamboo.com/products/baby-gift-set',
-      CSS: 'https://zumbamboo.com/products/crewneck-sweatshirt',
-      ZFR: 'https://zumbamboo.com/products/zippered-footie-romper',
-      CZR: 'https://zumbamboo.com/products/convertible-zippered-romper',
-      SZR: 'https://zumbamboo.com/products/shorty-zippered-romper',
-      TPJ: 'https://zumbamboo.com/products/two-piece-pajama-set',
-      SPJ: 'https://zumbamboo.com/products/two-piece-short-sleeve-shorts-pajama-set',
-      MPS: 'https://zumbamboo.com/products/men-pajama-set',
-      WPS: 'https://zumbamboo.com/products/women-pajama-set',
-      BLK: 'https://zumbamboo.com/products/blanket',
-      BHD: 'https://zumbamboo.com/products/blanket-hoodie',
-      PLC: 'https://zumbamboo.com/products/pillow-case',
-      SBP: 'https://zumbamboo.com/products/backpack',
-      ACS: 'https://zumbamboo.com/products/adult-crewneck-sweatshirt',
-      WCS: 'https://zumbamboo.com/products/women-crewneck-sweatshirt',
-      MCS: 'https://zumbamboo.com/products/men-crewneck-sweatshirt',
-      DRS: 'https://zumbamboo.com/products/twirl-dress',
-      ZHD: 'https://zumbamboo.com/products/zip-hoodie',
-      STB: 'https://zumbamboo.com/products/soft-toy-bunny',
-      STRB: 'https://zumbamboo.com/products/stories-book',
-      BDS: 'https://zumbamboo.com/products/bodysuit',
-      PPD: 'https://zumbamboo.com/products/poseable-plush-doll',
-      BBR: 'https://zumbamboo.com/products/bubble-romper',
-      BED: 'https://zumbamboo.com/products/bedding-set',
-      SWD: 'https://zumbamboo.com/products/swaddle-blanket',
-      BNB: 'https://zumbamboo.com/products/banner',
-      Hoop: 'https://zumbamboo.com/products/hoop',
-      LPL: 'https://zumbamboo.com/products/letter-pillow',
-      PNT: 'https://zumbamboo.com/products/pennant',
-      WHB: 'https://zumbamboo.com/products/wearable-hooded-blanket',
-      MCT: 'https://zumbamboo.com/products/men-t-shirt',
-      WCT: 'https://zumbamboo.com/products/women-t-shirt',
-      ACB: 'https://zumbamboo.com/products/activities-book',
-      CLB: 'https://zumbamboo.com/products/colorable-book',
-      ADC: 'https://zumbamboo.com/products/advent-calendar',
-      SPL: 'https://zumbamboo.com/products/shaped-pillow',
-      ACP: 'https://zumbamboo.com/products/acrylic-plaque',
-      CPS: 'https://zumbamboo.com/products/compression-socks'
-    };
-    const DEFAULT_URL_PLACEHOLDER = 'https://zumbamboo.com/products/product-handle';
-    function currentUrlPlaceholder() {
-      return URL_PLACEHOLDERS[document.getElementById('product_type').value] || DEFAULT_URL_PLACEHOLDER;
-    }
 
     function addRow(print_id = '', product_url = '') {
       const container = document.getElementById('rowsContainer');
@@ -529,7 +314,7 @@
       let sent = false;
 
       try {
-        const res = await fetchWithTimeout(getWebhookUrl(), {
+        const res = await fetchWithTimeout(WEBHOOK_URL, {
           method: 'POST',
           headers: TC_AUTH_HEADERS(),
           body: fd
@@ -569,8 +354,6 @@
       const parsed = lines.map(line => line.split('\t'));
       const isMultiCol = parsed.some(cols => cols.length >= 2);
 
-      if (lines.length < 2 && !isMultiCol) return;
-
       e.preventDefault();
 
       if (isMultiCol) {
@@ -599,11 +382,6 @@
           }
         });
       }
-    });
-
-    document.getElementById('product_type').addEventListener('change', () => {
-      const ph = currentUrlPlaceholder();
-      document.querySelectorAll('#rowsContainer .row-url').forEach(el => { el.placeholder = ph; });
     });
 
     // ---- Searchable product-type dropdown ----

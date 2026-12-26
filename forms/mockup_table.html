@@ -550,7 +550,6 @@
     }
     function renderCount(shown, n) {
       const total = work.filter(r => r.id != null).length;
-      if (shown == null) shown = total;
       $('count').textContent = total + ' mockups' + (shown !== total ? ', ' + shown + ' shown' : '') + (n ? ', ' + n + ' unsaved change' + (n > 1 ? 's' : '') : '') + '.';
     }
     function updateRowClass(tr, r) {
@@ -589,7 +588,11 @@
       if (t) { const r = rowOf(t.closest('tr')); if (r) openImage(r); return; }
       const b = e.target.closest('.del'); if (!b) return;
       const r = rowOf(b.closest('tr')); if (!r) return;
-      if (r.id == null) work = work.filter(x => x !== r); else r.deleted = !r.deleted;
+      if (r.id == null) {
+        const p = pending.get(r.key);
+        if (p) { URL.revokeObjectURL(p.url); pending.delete(r.key); }
+        work = work.filter(x => x !== r);
+      } else r.deleted = !r.deleted;
       say(''); render(); persist();
     });
     $('addBtn').addEventListener('click', () => {
@@ -663,6 +666,7 @@
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), isErr ? 6000 : 3000);
     }
     $('saveBtn').addEventListener('click', () => {
+      if ($('card').classList.contains('busy')) return;   // Enter on the focused button while a request runs
       const problem = idProblem();
       if (problem) { say(problem + ' Nothing was saved.', true); toast('Not saved: ' + problem, true); return; }
       const ch = changes();
@@ -681,6 +685,7 @@
     });
     // Discard: back to the table as last loaded or saved, no request
     $('discardBtn').addEventListener('click', () => {
+      if ($('card').classList.contains('busy')) return;
       clearPending();
       work = [...orig].map(([id, r]) => Object.assign({ key: 'r' + id, id, deleted: false }, r));
       say(''); render(); persist();
@@ -712,9 +717,7 @@
     function openImage(r) {
       imgRow = r;
       const p = pending.get(r.key);
-      // the image already on the row: the current link, or the stored one if the link was removed on this page
-      const saved = r.thumb_url || (r.id != null ? orig.get(r.id).thumb_url : '');
-      draft = { saved, file: p ? p.file : null, url: p ? p.url : '', sel: p ? 'new' : (r.thumb_url ? 'saved' : null) };
+      draft = { saved: r.thumb_url, file: p ? p.file : null, url: p ? p.url : '', sel: p ? 'new' : (r.thumb_url ? 'saved' : null) };
       $('imgTitle').textContent = 'Image' + (r.Mockup_ID ? ' · ' + r.Mockup_ID : '');
       drawZone();
       $('imgDlg').hidden = false;
@@ -778,7 +781,6 @@
     ];
     const CK = '<svg class="ck" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 10.5 3.2 3L15 6.5"/></svg>';
     const ENTER = '<span class="enter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.25 4.5a.75.75 0 0 1 .75.75v5a2.75 2.75 0 0 1-2.75 2.75H6.56l1.72 1.72a.75.75 0 1 1-1.06 1.06l-3-3a.75.75 0 0 1 0-1.06l3-3a.75.75 0 0 1 1.06 1.06L6.56 11.5h6.69c.69 0 1.25-.56 1.25-1.25v-5a.75.75 0 0 1 .75-.75Z"/></svg>Enter</span>';
-    const SMALL_X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.97 15.03a.75.75 0 1 0 1.06-1.06l-3.97-3.97 3.97-3.97a.75.75 0 0 0-1.06-1.06l-3.97 3.97-3.97-3.97a.75.75 0 0 0-1.06 1.06l3.97 3.97-3.97 3.97a.75.75 0 1 0 1.06 1.06l3.97-3.97 3.97 3.97Z"/></svg>';
     const PLUS_CIRCLE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.75 6.75a.75.75 0 0 0-1.5 0v2.5h-2.5a.75.75 0 0 0 0 1.5h2.5v2.5a.75.75 0 0 0 1.5 0v-2.5h2.5a.75.75 0 0 0 0-1.5h-2.5v-2.5Z"/><path fill-rule="evenodd" d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm0-1.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z"/></svg>';
     const fmenu = document.createElement('div');
     fmenu.className = 'fmenu'; fmenu.hidden = true; fmenu.setAttribute('role', 'listbox');
@@ -800,7 +802,7 @@
         const keyOpen = fmFor === f.id && fmPart === 'op' && !fmenu.hidden, valOpen = fmFor === f.id && fmPart === 'values' && !fmenu.hidden && f.id !== P;
         if (!v.length) return `<span class="tok tok-wait"><span class="tok-k">${key}</span></span>`;
         return `<span class="tok" data-f="${f.id}"><button type="button" class="tok-k${keyOpen ? ' open' : ''}" data-part="op">${key}</button>`
-          + `<button type="button" class="tok-v${valOpen ? ' open' : ''}" data-part="values">${esc(v.map(x => label(f, x)).join(', '))}${valOpen ? `<span class="tok-x" data-part="remove" aria-label="Remove filter">${SMALL_X}</span>` : ''}</button></span>`;
+          + `<button type="button" class="tok-v${valOpen ? ' open' : ''}" data-part="values">${esc(v.map(x => label(f, x)).join(', '))}${valOpen ? `<span class="tok-x" data-part="remove" aria-label="Remove filter">${X_ICON}</span>` : ''}</button></span>`;
       }).join('') + (order.length && !fmenu.hidden ? `<button type="button" class="tok-add" aria-label="Add filter">${PLUS_CIRCLE}</button>` : '');
       $('fQ').placeholder = order.length ? '' : 'Search and filter';
       $('clearQ').hidden = !($('fQ').value || order.length);

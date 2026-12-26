@@ -18,26 +18,7 @@
       z-index: 1;
     }
 
-    /* Sections stack with breathing room between them */
-    .section + .section { margin-top: 28px; }
-
     /* Single full-width input, used by the shared Image positions field */
-    .full-input {
-      width: 100%;
-      height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 12px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .full-input::placeholder { color: var(--placeholder); }
-    .full-input:hover { background: var(--surface-hover); }
-    .full-input:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
-    .field-lbl { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
     .pos-line .full-input { max-width: 130px; }
     @media (min-width: 680px) {
       .pos-line { display: grid; grid-template-columns: 130px 1fr; gap: 18px; align-items: center; }
@@ -52,51 +33,6 @@
       margin-bottom: 8px;
     }
     .row-header { margin-bottom: 6px; }
-    .row-col-label {
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-
-    }
-    .row-cell { min-width: 0; }
-    .row-cell input[type="text"] { width: 100%; display: block; }
-    /* Per-row labels: hidden on desktop (the shared header row provides them),
-       shown on mobile where the shared header is hidden. */
-    .row-inline-label {
-      display: none;
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-      margin-bottom: 6px;
-
-    }
-    .row input[type="text"] {
-      height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 12px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .row input[type="text"]::placeholder { color: var(--placeholder); }
-    .row input[type="text"]:hover { background: var(--surface-hover); }
-    .row input[type="text"]:focus {
-      background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text);
-    }
-    .row .remove-btn {
-      background: transparent;
-      border: 1px solid var(--border-btn);
-      color: var(--text-sub);
-      cursor: pointer;
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      transition: color 0.15s, border-color 0.15s, background 0.15s;
-    }
-    .row .remove-btn:hover {
-      color: var(--error); border-color: var(--error); background: var(--tint);
-    }
 
     /* Per-row print image (design file) */
     .row-img { width: 42px; height: 42px; }
@@ -122,14 +58,6 @@
     }
     .row-img .img-thumb:hover .img-rm { opacity: 1; }
 
-    .add-row-wrap {
-      display: flex; align-items: center; gap: 14px;
-      margin-top: 6px; flex-wrap: wrap;
-    }
-    .paste-tip {
-      font-size: 11px; color: var(--text-sub); line-height: 1.4;
-    }
-
     .add-btn {
       display: inline-flex; align-items: center; gap: 6px;
       background: transparent;
@@ -143,10 +71,6 @@
       transition: border-color 0.15s, background 0.15s, transform 0.12s;
 
       flex-shrink: 0;
-    }
-    .add-btn:hover {
-      border-color: var(--text);
-      transform: scale(1.04);
     }
 
     .submit-wrap { margin-top: 32px; }
@@ -167,7 +91,6 @@
     @media (max-width: 640px) {
       /* Products: drop the shared column header; each row carries its own labels */
       .row-header { display: none; }
-      .row-inline-label { display: block; }
 
       .row {
         grid-template-columns: 1fr 36px;
@@ -181,17 +104,7 @@
         margin-bottom: 18px;
         align-items: end;
       }
-      .row-cell-print { grid-area: print; }
-      .row-cell-url   { grid-area: url; }
-      .row-cell-pos   { grid-area: pos; }
       .row-cell-img   { grid-area: img; }
-      .row .remove-btn { grid-area: btn; align-self: end; }
-
-      /* Light divider between products so multiple rows stay readable */
-      #rowsContainer .row + .row {
-        border-top: 1px solid var(--tint);
-        padding-top: 18px;
-      }
     }
 
     /* Text fields 14px; 16px on phones, where iOS zooms into any field under 16px on focus */
@@ -400,12 +313,11 @@
 
       const fd = new FormData();
       const meta = rows.map((row, i) => ({ index: i, product_url: row.product_url, print_id: row.print_id, image_positions: row.pos || image_positions }));
-      rows.forEach((row, i) => { if (row.file) fd.append('print_' + i, row.file, row.file.name); });
+      rows.forEach((row, i) => fd.append('print_' + i, row.file, row.file.name));
       fd.append('meta', JSON.stringify(meta));
       fd.append('image_positions', image_positions);
 
-      const nImg = rows.filter(r => r.file).length;
-      showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + (nImg ? ' (' + nImg + ' image' + (nImg === 1 ? '' : 's') + ')' : '') + '...');
+      showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ' (' + rows.length + ' image' + (rows.length === 1 ? '' : 's') + ')...');
       submitBtn.disabled = true;
       let sent = false;
 
@@ -443,8 +355,6 @@
 
       const parsed = lines.map(line => line.split('\t'));
       const isMultiCol = parsed.some(cols => cols.length >= 2);
-
-      if (lines.length < 2 && !isMultiCol) return;
 
       e.preventDefault();
 

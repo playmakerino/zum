@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Any products · Dropbox</title>
 
-  <script type="text/javascript"
+  <script async type="text/javascript"
     src="https://www.dropbox.com/static/api/2/dropins.js"
     id="dropboxjs"
     data-app-key="omrmsrosehpy3vi">
@@ -24,9 +24,6 @@
       z-index: 1;
     }
 
-    .field { margin-bottom: 16px; }
-    .field:last-child { margin-bottom: 0; }
-
     /* Print ID + Product URL: stacked on mobile, side-by-side on desktop */
     .field-row {
       display: grid;
@@ -34,7 +31,7 @@
       gap: 16px 10px;
       margin-bottom: 16px;
     }
-    .field-row .field { margin-bottom: 0; min-width: 0; }
+    .field-row .field { min-width: 0; }
     @media (min-width: 560px) {
       .field-row { grid-template-columns: 130px 1fr; }
       .field-row.half { grid-template-columns: 1fr 1fr; }
@@ -54,7 +51,6 @@
       outline: none;
       transition: background 0.15s, box-shadow 0.15s;
     }
-    .field input[type="text"]::placeholder { color: var(--placeholder); }
     .field input[type="text"]:hover { background: var(--surface-hover); }
     .field input[type="text"]:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
 
@@ -69,45 +65,6 @@
       transition: background 0.15s;
       height: 42px;
     }
-    .chooser-field:hover { background: var(--surface-hover); }
-    .chooser-field .chooser-path {
-      flex: 1;
-      font-size: 13px; font-weight: 400;
-      color: var(--text-sub);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .chooser-field.has-value .chooser-path { color: var(--success); font-weight: 500; }
-
-    .chooser-btn {
-      flex-shrink: 0;
-      display: inline-flex; align-items: center; gap: 6px;
-      background: transparent;
-      border: 1px solid var(--border-btn);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 13px; font-weight: 700;
-      height: 32px; padding: 4px 16px;
-      border-radius: 500px;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.12s;
-
-      white-space: nowrap;
-    }
-    .chooser-btn:hover { border-color: var(--text); transform: scale(1.04); }
-    .chooser-btn svg { width: 12px; height: 12px; }
-
-    .clear-btn {
-      flex-shrink: 0;
-      background: none; border: none;
-      color: var(--text-sub);
-      cursor: pointer;
-      padding: 4px;
-      display: none;
-      border-radius: 50%;
-      transition: color 0.15s, background 0.15s;
-    }
-    .chooser-field.has-value .clear-btn { display: flex; }
-    .clear-btn:hover { color: var(--text); background: var(--tint); }
 
     .submit-wrap { margin-top: 24px; }
     .submit-btn {
@@ -295,7 +252,7 @@
 
       const payload = {
         meta: [{ index: 0, product_url: url, print_id }],
-        print_images: state.print ? { "0": state.print.link } : {},
+        print_images: { "0": state.print.link },
         ad_images: state.ads.map(f => ({ row: 0, url: f.link, file_name: f.name }))
       };
 

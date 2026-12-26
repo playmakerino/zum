@@ -23,26 +23,11 @@
     }
 
     .field { margin-bottom: 12px; }
-    .field:last-child { margin-bottom: 0; }
 
     .field label {
       display: block; font-size: 13px; font-weight: 700;
       color: var(--text); margin-bottom: 7px;
     }
-    .field input[type="text"] {
-      width: 100%; height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 14px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .field input[type="text"]::placeholder { color: var(--placeholder); }
-    .field input[type="text"]:hover { background: var(--surface-hover); }
-    .field input[type="text"]:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
 
     /* Add-image tile (lives inside the thumbnail grid) */
     .add-tile {
@@ -116,8 +101,6 @@
       margin-top: 8px; text-align: right;
     }
 
-    .opt { font-weight: 400; color: var(--text-sub); text-transform: none; }
-
     .submit-wrap { margin-top: 32px; }
     .submit-btn {
       width: 100%; max-width: 200px;
@@ -131,11 +114,6 @@
       border-radius: 500px;
       cursor: pointer;
       transition: background 0.15s, transform 0.12s, box-shadow 0.2s;
-    }
-
-    /* Text fields 14px; 16px on phones, where iOS zooms into any field under 16px on focus */
-    @media (max-width: 640px) {
-      .field input[type="text"] { font-size: 16px; }
     }
   </style>
   <script src="auth.js"></script>
@@ -177,6 +155,7 @@
     // ============================================================
 
     let adFiles = [];      // [File, ...]  ad images (1 image = 1 ad)
+    const thumbUrls = new Map();   // File -> object URL of its thumbnail, released in removeImage
 
     // ---------- Ad images ----------
     function addImages(fileListObj) {
@@ -191,7 +170,9 @@
     }
 
     function removeImage(idx) {
-      adFiles.splice(idx, 1);
+      const [f] = adFiles.splice(idx, 1);
+      URL.revokeObjectURL(thumbUrls.get(f));
+      thumbUrls.delete(f);
       renderThumbs();
     }
 
@@ -206,7 +187,8 @@
         t.title = f.name;
 
         const img = document.createElement('img');
-        img.src = URL.createObjectURL(f);
+        if (!thumbUrls.has(f)) thumbUrls.set(f, URL.createObjectURL(f));
+        img.src = thumbUrls.get(f);
 
         const name = document.createElement('div');
         name.className = 'thumb-name';

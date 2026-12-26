@@ -18,35 +18,12 @@
       z-index: 1;
     }
 
-    /* Sections stack with breathing room between them */
-    .section + .section { margin-top: 28px; }
-
     /* Print row: Print ID + Print image + Image positions on one line */
-    .print-row { display: grid; grid-template-columns: 1fr; gap: 16px 10px; }
-    .print-row > div { min-width: 0; }
     #imagePositions { max-width: 130px; }
     /* line up with the Image positions column of the rows (starts 130px + 10px gap + 36px remove button from the right edge) */
-    @media (min-width: 680px) { .pos-field { justify-self: end; width: 176px; } .pos-field label, .pos-field .field-lbl { white-space: nowrap; } }
+    @media (min-width: 680px) { .pos-field { justify-self: end; width: 176px; } .pos-field .field-lbl { white-space: nowrap; } }
     /* Print ID as wide as the Image positions fields (130px) */
     @media (min-width: 680px) { .print-row { grid-template-columns: 130px 240px 1fr; align-items: start; } }
-
-    /* Single full-width input, used by Print ID and Image positions */
-    .full-input {
-      width: 100%;
-      height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 12px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .full-input::placeholder { color: var(--placeholder); }
-    .full-input:hover { background: var(--surface-hover); }
-    .full-input:focus { background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text); }
-    .field-lbl { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
 
     /* Print image chooser */
     .chooser-field {
@@ -57,29 +34,6 @@
       height: 42px;
       transition: background 0.15s;
     }
-    .chooser-field:hover { background: var(--surface-hover); }
-    .chooser-field .chooser-path {
-      flex: 1; font-size: 13px; font-weight: 400; color: var(--text-sub);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .chooser-field.has-value .chooser-path { color: var(--success); font-weight: 500; }
-    .chooser-btn {
-      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
-      background: transparent; border: 1px solid var(--border-btn); color: var(--text);
-      font-family: var(--font); font-size: 13px; font-weight: 700;
-      height: 32px; padding: 4px 16px; border-radius: 500px; cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.12s;
-      white-space: nowrap;
-    }
-    .chooser-btn:hover { border-color: var(--text); transform: scale(1.04); }
-    .chooser-btn svg { width: 12px; height: 12px; }
-    .clear-btn {
-      flex-shrink: 0; background: none; border: none; color: var(--text-sub);
-      cursor: pointer; padding: 4px; display: none; border-radius: 50%;
-      transition: color 0.15s, background 0.15s;
-    }
-    .chooser-field.has-value .clear-btn { display: flex; }
-    .clear-btn:hover { color: var(--text); background: var(--tint); }
 
     /* Products table */
     .row {
@@ -90,57 +44,6 @@
       margin-bottom: 8px;
     }
     .row-header { margin-bottom: 6px; }
-    .row-col-label {
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-
-    }
-    .row-cell { min-width: 0; }
-    .row-cell input[type="text"] { width: 100%; display: block; }
-    .row-inline-label {
-      display: none;
-      font-size: 13px; font-weight: 700;
-      color: var(--text);
-      margin-bottom: 6px;
-
-    }
-    .row input[type="text"] {
-      height: 42px;
-      background: var(--surface-elevated);
-      border: none; border-radius: 4px;
-      padding: 0 12px;
-      font-family: var(--font);
-      font-size: 12.5px; font-weight: 400;
-      color: var(--text);
-      outline: none;
-      transition: background 0.15s, box-shadow 0.15s;
-    }
-    .row input[type="text"]::placeholder { color: var(--placeholder); }
-    .row input[type="text"]:hover { background: var(--surface-hover); }
-    .row input[type="text"]:focus {
-      background: var(--surface-hover); box-shadow: 0 0 0 2px var(--text);
-    }
-    .row .remove-btn {
-      background: transparent;
-      border: 1px solid var(--border-btn);
-      color: var(--text-sub);
-      cursor: pointer;
-      width: 36px; height: 36px;
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      transition: color 0.15s, border-color 0.15s, background 0.15s;
-    }
-    .row .remove-btn:hover {
-      color: var(--error); border-color: var(--error); background: var(--tint);
-    }
-
-    .add-row-wrap {
-      display: flex; align-items: center; gap: 14px;
-      margin-top: 6px; flex-wrap: wrap;
-    }
-    .paste-tip {
-      font-size: 11px; color: var(--text-sub); line-height: 1.4;
-    }
 
     .add-btn {
       display: inline-flex; align-items: center; gap: 6px;
@@ -155,10 +58,6 @@
       transition: border-color 0.15s, background 0.15s, transform 0.12s;
 
       flex-shrink: 0;
-    }
-    .add-btn:hover {
-      border-color: var(--text);
-      transform: scale(1.04);
     }
 
     .submit-wrap { margin-top: 32px; }
@@ -178,7 +77,6 @@
 
     @media (max-width: 640px) {
       .row-header { display: none; }
-      .row-inline-label { display: block; }
 
       .row {
         grid-template-columns: 1fr 36px;
@@ -189,14 +87,6 @@
         row-gap: 12px;
         margin-bottom: 18px;
         align-items: end;
-      }
-      .row-cell-url { grid-area: url; }
-      .row-cell-pos { grid-area: pos; }
-      .row .remove-btn { grid-area: btn; align-self: end; }
-
-      #rowsContainer .row + .row {
-        border-top: 1px solid var(--tint);
-        padding-top: 18px;
       }
     }
 
@@ -290,7 +180,7 @@
     let rowSeq = 0;
     let printFile = null;   // one shared print image (design file) for the whole submit
 
-    function addRow(product_url = '', image_positions = '') {
+    function addRow(product_url = '') {
       const container = document.getElementById('rowsContainer');
       const rid = 'r' + (rowSeq++);
       const div = document.createElement('div');
@@ -303,7 +193,7 @@
         </div>
         <div class="row-cell row-cell-pos">
           <label class="row-inline-label">Image positions</label>
-          <input type="text" class="row-pos" placeholder="Same as shared" value="${escapeHtml(image_positions)}" />
+          <input type="text" class="row-pos" placeholder="Same as shared" />
         </div>
         <button class="remove-btn" title="Remove" onclick="removeRow(this)">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
@@ -384,7 +274,7 @@
       const meta = rows.map((row, i) => ({ index: i, product_url: row.product_url, print_id, image_positions: row.image_positions || shared_positions }));
       fd.append('meta', JSON.stringify(meta));
       fd.append('image_positions', shared_positions);
-      if (printFile) fd.append('print_image', printFile, printFile.name);
+      fd.append('print_image', printFile, printFile.name);
 
       showStatus('loading', '<span class="spinner"></span> Sending ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + '...');
       submitBtn.disabled = true;

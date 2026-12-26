@@ -840,9 +840,6 @@ const settingsKey=()=>[patName, patImg?patImg.width+'x'+patImg.height:'', parseH
   layoutV()==='placement'?parseHex($('restHex').value)||'':''].join('|');
 let lastRun=null;
 
-// Same opt as pattern-mockup.html layoutOpt(): the map's cyan perspective dots apply when present. Panel 1 (R 20) centred on its centroid.
-const PROD_OPT={};
-
 // Layout (sidebar): 'allover' | 'placement' (Body + rest: the pattern file printed once on panel 1 = map R 20 at BODY_FRAC of
 // its width, every other fabric panel = rest colour), placed by the box in the view's set (printJob). One render per view.
 const BODY_FRAC=0.75;
@@ -850,7 +847,7 @@ const layoutV=()=>$('layout').value;
 const restRgb=()=>{ const h=parseHex($('restHex').value); return h?hexToRgb(h):[255,255,255]; };
 // Body print size slider (testing): the file width as a share of the body width, BODY_FRAC = production's value
 const bodyFrac=()=>+$('bodySize').value||BODY_FRAC;
-function prodOpt(){ const bg=restRgb(); return layoutV()==='placement' ? { ...PROD_OPT, body:{ frac:BODY_FRAC, bg }, rest:{ solid:bg } } : PROD_OPT; }
+function prodOpt(){ const bg=restRgb(); return layoutV()==='placement' ? { body:{ frac:BODY_FRAC, bg }, rest:{ solid:bg } } : {}; }
 // Print position (as pattern-mockup.html): the names and the Body print size a position starts at. Where each one sits on a
 // photo is in the photo's number set (the placed layers of the body panel); a view without that layer uses `default`.
 const POSITIONS={ default:{ label:'Default' }, collar:{ label:'Upper chest' }, heart:{ label:'Over heart', size:0.4 } };
@@ -875,8 +872,7 @@ function buildLive(G, pat, size, trim, o){
   const vbig=document.createElement('canvas'); vbig.width=W; vbig.height=H;
   const vctx=vbig.getContext('2d',{willReadFrequently:true}); vctx.drawImage(big,0,0);
   // the mock exactly as compose rasterises it
-  bctx.imageSmoothingEnabled=true; bctx.imageSmoothingQuality='high'; bctx.drawImage(G.mockImg,0,0,W,H);
-  const md=bctx.getImageData(0,0,W,H).data;
+  const md=mockOf(G);
   const bW=G.bodyH?G.bodyH.S:0, cx=bW/2, cy=cx;
   const {ebox:[ex0,ey0,ex1,ey1]}=G, {j:eJ,k:eK,c:eC}=G.edge, nE=eJ.length;
   // pass 1: count the body pixels + their bbox
@@ -890,7 +886,7 @@ function buildLive(G, pat, size, trim, o){
   const ri=new Int32Array(n), lx=new Float32Array(n), ly=new Float32Array(n), pf=new Float32Array(n*3), mk=new Uint8Array(n*4);
   const dk=new Float32Array(n*2);   // dark fabric lift: local mean of the shading (Pm), volume term (mock / fabric white)^DARK_POW
   const iFr=1/G.Fref[0], iFg=1/G.Fref[1], iFb=1/G.Fref[2], iFl=1/(G.Fref[0]*0.299+G.Fref[1]*0.587+G.Fref[2]*0.114);
-  const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS, dl=foldLum(md,W,ids,G.box,G.ebox,dpx);
+  const dpx=Math.max(1,Math.round(DISP_BLUR*SS)), amp=DISP_AMP*SS, dl=last.dl||foldLum(md,W,ids,G.box,G.ebox,dpx);
   // pass 2: the same walk as compose's main loop, panel k only
   { let e=0, ej=nE?eJ[0]:-1, m=0;
     for(let y=ey0, j=0; y<=ey1; y++) for(let x=ex0, i=y*W+ex0; x<=ex1; x++, i++, j++){ let kk, a=255;
@@ -915,7 +911,7 @@ function buildLive(G, pat, size, trim, o){
 }
 function renderLive(L){
   const w=Math.max(2,Math.round(bodyFrac()*L.bW));
-  if(L.pbW!==w){ L.PB=rasterWidth(L.pat, w, true); L.pbW=w; }
+  if(L.pbW!==w){ L.PB=rasterWidth(L.pat, w); L.pbW=w; }
   const PB=L.PB, PW=PB.w, PH=PB.h, bd=PB.data;
   const yc=L.cy+Math.max(0,(PH-BODY_REF_FRAC*L.bW)/2);   // print centre row; as compose: taller than the square moves down
   const pbx=PW/2-L.cx, pby=PH/2-yc;
@@ -1038,18 +1034,18 @@ async function generate(){
   // every view of every garment, in page order
   const jobs=[];
   for(const gk of FLAT_KEYS){ const g=GARMENTS[gk];
-    for(const v of g.flats) jobs.push([gk,v,false,results.flats,'flatlay',flatName(v)]);
-    for(const v of g.models) jobs.push([gk,v,true,results.models,'model',v.name||modelName(v)]); }
+    for(const v of g.flats) jobs.push([gk,v,results.flats,'flatlay',flatName(v)]);
+    for(const v of g.models) jobs.push([gk,v,results.models,'model',v.name||modelName(v)]); }
   $('progress').hidden=false; setBar(0);
 
   let done=0, nFail=0;
   try{
-    for(const [gk,v,model,bucket,kind,name] of jobs){
+    for(const [gk,v,bucket,kind,name] of jobs){
       if(stopReq) break;
       prog=(done+1)+' of '+jobs.length; refresh(); await nextPaint();
       try{
-        const g=GARMENTS[gk], o=prodOpt();
-        const G0=await analyzeGarment(v, model);
+        const o=prodOpt();
+        const G0=await analyzeGarment(v);
         if(!o.body){ const J=printJob(G0, v, pat, o, null); showShot(bucket, copyCanvas(compose(J.G, pat, J.size, trim, J.o)), 'all-over-'+kind+'-'+name, name+' · all-over'); }
         else{
           const J=printJob(G0, v, pat, o, position), G=J.G, bo=J.o;   // the box of the chosen print position
@@ -1087,10 +1083,11 @@ async function loadPattern(f){
   if(busy) return;
   if(!f || !/^image\//.test(f.type)){ msg('That file is not an image.', true); return; }
   msg('Reading pattern…'); await nextPaint();
+  if(busy) return;
   const job=decodeFile(f); patLoading=job;
   try{
     const img=await job;
-    if(patLoading!==job) return;   // a newer file was chosen meanwhile
+    if(patLoading!==job){ if(img.close) img.close(); return; }   // a newer file was chosen meanwhile
     if(patImg&&patImg.close) patImg.close();
     for(const r of allShots()) r.live=null;   // their pattern is closed: the size slider generates again
     patImg=img; patLoading=null; patName=f.name||'pattern.png';

@@ -12,8 +12,8 @@
      (2026-10-14); see D:\Bamboo\guide\SHOPIFY-UI-GUIDE.md. Light only, like the admin. */
   :root{
     --ink:#101010; --ink2:#303030; --mut:#616161; --faint:#8a8a8a; --ph:#4a4a4a;
-    --line:#e3e3e3; --line2:#f2f2f2; --hover:#f7f7f7; --sel:#ebebeb; --panel:#ffffff; --ground:#ffffff;
-    --link:#1650d0; --link-hover:#1347b9; --focus:#5083f0; --err:#8e0b21;
+    --line2:#f2f2f2; --hover:#f7f7f7; --sel:#ebebeb; --panel:#ffffff; --ground:#ffffff;
+    --focus:#5083f0; --err:#8e0b21;
     --card-shadow:0 0 2px rgba(0,0,0,.24),0 2px 12px rgba(0,0,0,.02),0 4px 16px rgba(0,0,0,.02),0 4px 48px rgba(0,0,0,.02);
     --tile-shadow:0 8px 10px -5px rgba(0,0,0,.08),0 5px 5px -2.5px rgba(0,0,0,.03),0 3px 3px -1.5px rgba(0,0,0,.02),0 2px 2px -1px rgba(0,0,0,.02),0 1px 1px -.5px rgba(0,0,0,.03),0 .5px .5px 0 rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.06);
     --btn-shadow:0 0 0 1px rgba(0,0,0,.07),0 2px 20px rgba(0,0,0,.03),0 5px 20px rgba(0,0,0,.03),0 8px 60px rgba(0,0,0,.03);
@@ -21,9 +21,7 @@
     --field-shadow:0 2px 3px -1px rgba(0,0,0,.04),0 3px 4px -1.5px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.13);
     --field-hover:0 2px 3px -1px rgba(0,0,0,.04),0 3px 4px -1.5px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.2);
     --field-focus:0 2px 3px -1px rgba(0,0,0,.04),0 3px 4px -1.5px rgba(0,0,0,.04),0 4px 5px -2px rgba(0,0,0,.04),0 0 0 1px #5083f0,0 0 0 3px rgba(53,115,246,.06),0 4px 20px 2px rgba(53,115,246,.06),inset 0 0 8px 1px rgba(53,115,246,.05);
-    --seg-on:0 5px 5px -2.5px rgba(0,0,0,.03),0 3px 3px -1.5px rgba(0,0,0,.02),0 2px 2px -1px rgba(0,0,0,.02),0 1px 1px -.5px rgba(0,0,0,.03),0 .5px .5px 0 rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.06);
-    --menu-shadow:0 0 0 1px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.08),0 12px 32px rgba(0,0,0,.1);
-    --t1-bg:#b3f782; --t1:#214b03; --t2-bg:#e0f0ff; --t2:#00527c; --t3-bg:#ffd6a4; --t3:#5e4200; --t4-bg:rgba(0,0,0,.05); --t4:#4a4a4a;
+    --t1-bg:#b3f782; --t1:#214b03; --t3-bg:#ffd6a4; --t3:#5e4200; --t4-bg:rgba(0,0,0,.05); --t4:#4a4a4a;
   }
 
   *{ box-sizing:border-box; }
@@ -103,7 +101,6 @@
   .drop:hover .drop-x, .drop:focus-within .drop-x{ display:grid; }
 
   /* placement print: options under the Print switch, compact second-pattern drop */
-  .seg.two{ grid-template-columns:repeat(2,1fr); }
   /* Print step = Shopify report Controls panel (Metrics / Visualization), measured 2026-10-14:
      sub-cards 8px radius + 1px #ddd ring, 16px apart, 12px from the card edge; header 32px #f7f7f7 13px/20px 500;
      rows separated by a 1px #ddd line, 6px 8px padding */
@@ -132,7 +129,6 @@
   .ctl-row{ display:flex; align-items:center; min-height:32px; padding:6px 8px; box-shadow:inset 0 1px 0 #ddd; }
   .ctl-row > *{ flex:1; min-width:0; }
   .ctl-row.col{ flex-direction:column; align-items:stretch; gap:4px; padding:8px; }
-  .ctl-row .flabel{ font-weight:400; }
   /* tabs inside a box (Rest of the garment): same tabs, clipped by the 8px box corners; the active tab flows into the row below, so no row line */
   .ctl.tabbed{ overflow:hidden; }
   /* the box corner (8px) is tighter than the tab corner (12px): an active tab on the edge takes the box radius there, or the #ddd strip shows in the gap */
@@ -165,12 +161,6 @@
   .ghost:hover:not(:disabled){ background:var(--hover); }
   .ghost:active:not(:disabled){ background:var(--line2); }
 
-  /* segmented = Shopify "Match all" pill group: #f7f7f7 track, white raised selection */
-  .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:0; border:0; border-radius:9999px; padding:2px; background:var(--hover); }
-  .seg button{ min-width:0; border:0; background:none; border-radius:9999px; height:24px; padding:2px 8px; font-size:13px; font-weight:450; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .seg button:hover:not(:disabled):not([aria-checked="true"]){ color:var(--ink); background:rgba(0,0,0,.05); }
-  .seg button[aria-checked="true"]{ background:#fff; color:var(--ink); font-weight:500; box-shadow:var(--seg-on); }
-  .seg.disabled{ opacity:.45; pointer-events:none; }
   .radios{ display:flex; flex-wrap:wrap; gap:6px 20px; }
   .radios button{ display:inline-flex; align-items:center; gap:8px; border:0; background:none; padding:2px 0; font-size:13px; font-weight:450; color:var(--ink); cursor:pointer; }
   .radios button::before{ content:""; flex:none; box-sizing:border-box; width:16px; height:16px; border-radius:50%; border:1px solid #c4c4c4; background:linear-gradient(#fff,#f3f3f3); }
@@ -205,9 +195,6 @@
   /* main */
   .main{ padding:12px 16px 40px; min-width:0; }
   .main-head{ display:flex; justify-content:flex-end; align-items:center; gap:16px; flex-wrap:wrap; min-height:40px; margin-bottom:12px; }
-  /* page title = Shopify product title: 26px/32px 500 */
-  .main-head h2{ margin:0; font-size:26px; line-height:32px; font-weight:500; letter-spacing:-.02em; }
-  .main-head p{ margin:0; color:var(--mut); font-size:13px; line-height:20px; }
   .head-actions{ display:flex; gap:8px; }
   .note{ display:flex; gap:10px; align-items:center; padding:8px 12px; border-radius:12px; font-size:13px; margin-bottom:16px; background:var(--hover); color:var(--ink2); }
   .note.warn{ background:#fff1e3; color:var(--t3); }
@@ -296,7 +283,7 @@
 <div class="app">
   <aside class="side">
     <div class="side-scroll">
-      <section class="step" id="stepPattern">
+      <section class="step">
         <h2>Pattern</h2>
         <div class="step-body">
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a pattern file">
@@ -318,7 +305,7 @@
         </div>
       </section>
 
-      <section class="step ok">
+      <section class="step">
         <h2>Product</h2>
         <div class="step-body">
         <div class="garments" id="garments" role="radiogroup" aria-label="Product"></div>
@@ -333,7 +320,7 @@
         </div>
       </section>
 
-      <section class="step ok">
+      <section class="step">
         <h2>Print</h2>
         <div class="step-body tabbed">
         <div class="tabs" id="layout" role="radiogroup" aria-label="Print layout">
@@ -344,7 +331,7 @@
         <div class="hint" id="layoutHint"></div>
         <div id="restOpts" hidden>
           <div class="ctl">
-            <div class="ctl-head"><label id="positionLabel">Print position</label><span class="hint" id="positionHint"></span></div>
+            <div class="ctl-head"><label id="positionLabel">Print position</label></div>
             <div class="ctl-row col">
               <div class="radios" id="position" role="radiogroup" aria-labelledby="positionLabel"></div>
             </div>
@@ -1288,6 +1275,7 @@ function bgColorOf(img){
   }catch{ return null; }
 }
 const results=new Map();   // viewId -> {blob,url} for the current garment
+const kept=new Map();      // view -> its analysed garment, for the photos of the last Generate of this product
 const cards=new Map();     // viewId -> {id,view,title,isFlat,el,cb,img,dl,badge}: every view of the garment (gender filter only hides)
 let groups=[];             // [{sec,cnt,tog,mine}] Flatlay / On model sections
 let lastRun=null;          // settingsKey() of the last Generate: results are stale once it changes
@@ -1356,7 +1344,7 @@ function renderGarments(){
 function selectGarment(k){
   if(busy || k===garment) return;
   garment=k; store.set('pm-garment',k);
-  clearResults(); lastRun=null;
+  clearResults(); lastRun=null; kept.clear();
   for(const b of $('garments').children) b.setAttribute('aria-checked', String(b.dataset.k===k));
   syncGender(); renderCards(); msg('');
 }
@@ -1449,12 +1437,12 @@ function paintCard(c, stale=isStale()){
 }
 function refresh(){
   const g=GARMENTS[garment], vis=new Set(modelsFor(g, genderOn()?gender:'neutral')), stale=isStale();
-  for(const c of cards.values()){ c.el.hidden=!c.isFlat && !vis.has(c.view); c.el.classList.toggle('on',c.cb.checked); paintCard(c, stale); }
+  for(const c of cards.values()){ c.el.hidden=!c.isFlat && !vis.has(c.view); paintCard(c, stale); }
   for(const {sec,cnt,tog,mine} of groups){
     const v=mine.filter(c=>!c.el.hidden), n=v.filter(c=>c.cb.checked).length;
     sec.hidden=!v.length; cnt.textContent=n+' of '+v.length; tog.textContent=n===v.length?'Clear':'Select all';
   }
-  const all=shown(), sel=picked(), ready=sel.filter(c=>results.has(c.id)), hidden=cards.size-all.length;
+  const sel=picked(), ready=sel.filter(c=>results.has(c.id));
   $('goLabel').textContent=busy?(stopReq?'Stopping…':'Stop'+(prog?' · '+prog:'')):sel.length?'Generate '+sel.length+' image'+(sel.length>1?'s':''):'Generate';
   $('go').classList.toggle('stop', busy);
   $('go').disabled=busy?stopReq:(!sel.length||!patImg||needPat2());
@@ -1463,7 +1451,6 @@ function refresh(){
   $('dlLabel').textContent=ready.length?'Download '+ready.length+' PNG'+(ready.length>1?'s':''):'Download PNGs';
   $('stale').hidden=!(results.size && stale) || busy;
   $('intro').hidden=results.size>0;
-  $('stepPattern').classList.toggle('ok', !!patImg);
   const th=parseHex($('trimHex').value), ath=autoTrim&&parseHex(autoTrim);
   $('trimAuto').disabled=!autoTrim || th===ath;
   $('trimHint').textContent=!th?'White (no color)':autoTrim&&th===ath?'Picked from the pattern':'Custom';
@@ -1473,7 +1460,6 @@ function refresh(){
     if(b.dataset.v==='placement'){ b.disabled=noPl; b.title=noPl?'Not available for this product: no separate body panel':''; } }
   for(const b of $('restKind').children) b.setAttribute('aria-checked', String(b.dataset.v===restKind));
   for(const b of $('position').children){ b.setAttribute('aria-checked', String(b.dataset.v===position)); b.tabIndex=b.dataset.v===position?0:-1; }
-  $('positionHint').textContent='';
   $('restOpts').hidden=lay()!=='placement';
   $('restPatField').hidden=restKind!=='pattern';
   $('layoutHint').textContent=lay()==='placement'?'Pattern centred on the body':noPl?'Only all-over for this product':'Pattern repeats everywhere';
@@ -1509,6 +1495,7 @@ async function generate(){
   if(!sel.length){ msg('Select at least one photo.', true); return; }
   busy=true; stopReq=false; document.body.classList.add('busy');
   clearResults(); lastRun=settingsKey();
+  for(const v of kept.keys()) if(!sel.some(c=>c.view===v)) kept.delete(v);
   for(const c of sel) c.el.classList.add('queued');
   $('progress').hidden=false; setBar(0); refresh();
   const hex=parseHex($('trimHex').value), trim=hex&&hexToRgb(hex), scale=parseFloat($('scale').value);
@@ -1521,8 +1508,8 @@ async function generate(){
       c.el.classList.remove('queued'); c.el.classList.add('busy');
       prog=(i+1)+' of '+sel.length; if(!stopReq) $('goLabel').textContent='Stop · '+prog; await nextPaint();
       try{
-        const G=await analyzeGarment(c.view);
-        if(sel[i+1]) preload(sel[i+1].view);
+        const G=kept.get(c.view)||await analyzeGarment(c.view); kept.set(c.view,G);
+        if(sel[i+1]&&!kept.has(sel[i+1].view)) preload(sel[i+1].view);
         const J=printJob(G, { scale }, pat, lopt, position);   // the json places the print; Motif size scales the repeat
         const canvas=compose(J.G, pat, J.size, trim, J.o);
         const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
@@ -1551,7 +1538,7 @@ async function downloadAll(){
   for(let i=0;i<items.length;i++){
     const it=items[i]; $('dlLabel').textContent='Saving '+(i+1)+' of '+items.length+'…';
     if(dl){ try{ await dl.save({ filename:it.name, data:it.blob }); }catch(e){ msg('Download '+((e&&e.code)||'failed'), true); } }
-    else { const a=document.createElement('a'); a.href=it.url; a.download=it.name; a.click(); await new Promise(res=>setTimeout(res,300)); }
+    else { const url=URL.createObjectURL(it.blob), a=document.createElement('a'); a.href=url; a.download=it.name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),60000); await new Promise(res=>setTimeout(res,300)); }
   }
   refresh();
 }

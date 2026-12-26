@@ -87,7 +87,7 @@ do {
 $nicheRows = @($niches.Keys | Sort-Object | ForEach-Object {
     $v = $_ -replace [char]0x2019, "'" -replace [char]0x2018, "'"
     ConvertTo-JsLiteral $v
-})
+} | Select-Object -Unique)   # the same niche can be stored with both kinds of apostrophe
 
 Write-Host "niches: $($nicheRows.Count)  sub niches: $($subRows.Count)"
 if ($nicheRows.Count -eq 0 -or $subRows.Count -eq 0) { throw 'empty niche or sub niche list: the form is left as it is' }

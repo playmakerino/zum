@@ -11,7 +11,7 @@
 /* Shopify admin (Polaris) look, measured on admin.shopify.com collection + product pages (2026-10-14);
    see D:\Bamboo\guide\SHOPIFY-UI-GUIDE.md */
 :root{
-  --bg:#fff; --panel:#fff; --sunk:#f7f7f7; --line:#f2f2f2; --line2:#e3e3e3; --ink:#101010; --ink2:#303030; --mute:#616161; --faint:#8a8a8a;
+  --bg:#fff; --panel:#fff; --sunk:#f7f7f7; --line:#f2f2f2; --ink:#101010; --ink2:#303030; --mute:#616161;
   --acc:#303030; --focus:#5083f0; --dot:#ffb800;
   --r:12px; --h:30px;
   --field-shadow:0 2px 3px -1px rgba(0,0,0,.04),0 3px 4px -1.5px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.13);
@@ -49,8 +49,6 @@ html,body{ margin:0; height:100%; background:var(--bg); color:var(--ink); font-f
 .row{ display:flex; gap:8px; align-items:center; }
 .row > *{ min-width:0; }
 .sub{ font-size:13px; color:var(--mute); font-weight:400; line-height:20px; white-space:normal; }
-/* help text under a control = Polaris help text 12px/18px #4a4a4a */
-#brWhy{ font-size:12px; line-height:18px; color:#4a4a4a; }
 .sub:empty{ display:none; }
 .cap .sub{ margin-left:4px; }
 
@@ -131,7 +129,6 @@ button:disabled,input:disabled{ cursor:default; opacity:.45; }
 .busy:empty{ display:none; }
 .busy.spin::before{ content:''; width:12px; height:12px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:spin .8s linear infinite; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
-.sub.warn{ color:#5e4200; background:#fff1e3; border-radius:8px; padding:4px 8px; font-weight:500; }
 .err{ padding:40px; color:#8e0b21; font-size:13px; }
 @media (max-width:980px){ .app{ grid-template-columns:1fr; grid-template-rows:auto 70vh auto; height:auto; } .pane{ overflow:visible; } }
 
@@ -331,8 +328,9 @@ function main(){
   async function prep(v){
     const s=st(v);
     if(!s.a) s.a=await loadAssets(v);
-    const set=await rawOf(v), gk=JSON.stringify(nums(v));
-    if(!s.G||s.gk!==gk){ s.G=await analyzeGarment({ ...v, json:null, print:withLayers(withNums(set,nums(v))) }); s.gk=gk; }
+    const set=await rawOf(v), n=nums(v), gk=JSON.stringify(n);
+    // the tables depend on the print file size only: a moved or resized body print keeps them and takes the new boxes
+    if(!s.G||s.gk!==gk){ const print=withLayers(withNums(set,n)); s.G=s.G&&s.gp===n.p?{ ...s.G, print }:await analyzeGarment({ ...v, json:null, print }); s.gk=gk; s.gp=n.p; }
     keep(v);
     return s;
   }
@@ -354,7 +352,7 @@ function main(){
       const ref=refFlat();
       await Promise.all((allMode?allRefs():[v,ref]).filter(Boolean).map(async o=>{ const s=st(o); if(!s.a) s.a=await loadAssets(o); }));   // quick: preview shows
       if(view!==v) return; draw(); busy('Rendering…');
-      await Promise.all([prep(v), ref?prep(ref):null]);
+      await Promise.all([prep(v), ref&&ref!==v?prep(ref):null]);
       if(view!==v) return;
       syncInputs();
       paintViews();

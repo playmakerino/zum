@@ -46,13 +46,10 @@ const M = {
   cpm:   t => t.imp ? t.spend / t.imp * 1000 : null,
   cpc:   t => t.clk ? t.spend / t.clk : null,
   aov:   t => t.ord ? t.rev / t.ord : null,
-  roas:  t => t.spend ? t.rev / t.spend : null,
-  rev:   t => t.rev,
 };
 const money = v => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ratio = v => v == null ? '–' : v.toFixed(2);
 const moneyAxis = v => '$' + new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: v < 10 ? 2 : 1 }).format(v);
-const ratioAxis = v => v.toFixed(v < 10 ? 1 : 0);
 
 const UP = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 2.5 9.5 7h-7z"/></svg>';
 const DOWN = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M6 9.5 2.5 5h7z"/></svg>';

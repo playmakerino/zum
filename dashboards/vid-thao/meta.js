@@ -29,6 +29,27 @@ function findPurchaseAction(arr = []) {
   return arr.find(x => x.action_type === 'purchase' || x.action_type === 'omni_purchase');
 }
 
+function dateStr(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split('T')[0];
+}
+
+function computeMetrics(entry, rows) {
+  const sum = fn => rows.reduce((s, r) => s + fn(r), 0);
+  for (const f of ['impressions', 'clicks', 'spend']) {
+    entry[f] = sum(r => parseFloat(r[f] || 0));
+  }
+  entry.ctr = entry.impressions ? (entry.clicks / entry.impressions * 100).toFixed(2) : '0';
+  entry.cpc = entry.clicks      ? (entry.spend  / entry.clicks).toFixed(2)             : '0';
+  entry.cpm = entry.impressions ? (entry.spend  / entry.impressions * 1000).toFixed(2) : '0';
+  entry.purchase_count = sum(r => parseFloat(findPurchaseAction(r.actions)?.value       || 0));
+  entry.purchase_value = sum(r => parseFloat(findPurchaseAction(r.action_values)?.value || 0));
+  entry.roas = entry.spend > 0 && entry.purchase_value > 0 ? entry.purchase_value / entry.spend : 0;
+  entry.cpr  = entry.purchase_count > 0 ? entry.spend / entry.purchase_count : 0;
+  entry.aov  = entry.purchase_count > 0 ? entry.purchase_value / entry.purchase_count : 0;
+}
+
 // Thrown by stopped() once no browser is waiting for the load any more (see sseLoad).
 class LoadStopped extends Error {}
 
@@ -386,6 +407,6 @@ GROUP BY ad_id`, since, until);
 
 module.exports = {
   META_API_VERSION, META_BASE_URL, BATCH_SIZE, DEFAULT_FILTERING, timing,
-  getCredentials, findPurchaseAction, fetchByIds, fetchInsights, metaErrorMessage, sseLoad, LoadStopped,
+  getCredentials, findPurchaseAction, dateStr, computeMetrics, fetchByIds, fetchInsights, metaErrorMessage, sseLoad, LoadStopped,
   twSql, fetchAdRows, fetchAdMedia, dateRangeError,
 };

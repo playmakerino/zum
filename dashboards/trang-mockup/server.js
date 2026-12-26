@@ -1,8 +1,8 @@
 // Local runs read keys from D:\keys (one file per key); on Render they are env vars and these files do not exist.
-require('dotenv').config({ path: ['meta-token', 'meta-ad-account', 'port', 'triplewhale'].map(k => 'D:/keys/.env.' + k) });
+require('dotenv').config({ path: ['port', 'triplewhale'].map(k => 'D:/keys/.env.' + k) });
 const express   = require('express');
 const path      = require('path');
-const { findPurchaseAction, fetchAdRows, fetchAdMedia, twSql, sseLoad, dateRangeError } = require('./meta');
+const { findPurchaseAction, dateStr, computeMetrics, fetchAdRows, fetchAdMedia, twSql, sseLoad, dateRangeError } = require('./meta');
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -15,15 +15,9 @@ const MIN_SPEND_ANY_NAME     = 100; // other ads qualify only above this spend
 // Render free has no persistent disk (restart/spin-down wipes files), so caches
 // live in memory only and last as long as the process.
 const mediaCache    = new Map(); // ad_id → fetchAdMedia entry (Triple Whale files do not expire)
-const insightsCache = {}; // 'since_until' → { current: rows }
+let insightsCache = {}; // 'since_until' → { current: rows }; only the last range read (the page always sends refresh=1)
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function dateStr(daysAgo) {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split('T')[0];
-}
 
 // Ad name format: [PrintID-TypeID_MockupID]
 function extractPrintId(adName) {
@@ -62,21 +56,6 @@ GROUP BY ad_id`, since, until);
 // Earliest creation date among a group's ads ('' when none is known)
 function earliestCreated(rows) {
   return rows.map(r => r.created || '').filter(Boolean).sort()[0] || '';
-}
-
-function computeMetrics(entry, rows) {
-  const sum = fn => rows.reduce((s, r) => s + fn(r), 0);
-  for (const f of ['impressions', 'clicks', 'spend']) {
-    entry[f] = sum(r => parseFloat(r[f] || 0));
-  }
-  entry.ctr = entry.impressions ? (entry.clicks / entry.impressions * 100).toFixed(2) : '0';
-  entry.cpc = entry.clicks      ? (entry.spend  / entry.clicks).toFixed(2)             : '0';
-  entry.cpm = entry.impressions ? (entry.spend  / entry.impressions * 1000).toFixed(2) : '0';
-  entry.purchase_count = sum(r => parseFloat(findPurchaseAction(r.actions)?.value       || 0));
-  entry.purchase_value = sum(r => parseFloat(findPurchaseAction(r.action_values)?.value || 0));
-  entry.roas = entry.spend > 0 && entry.purchase_value > 0 ? entry.purchase_value / entry.spend : 0;
-  entry.cpr  = entry.purchase_count > 0 ? entry.spend / entry.purchase_count : 0;
-  entry.aov  = entry.purchase_count > 0 ? entry.purchase_value / entry.purchase_count : 0;
 }
 
 function groupByMockup(rows) {
@@ -175,7 +154,7 @@ async function loadDashboard({ current, forceRefresh, progress, send, elapsed, s
     progress(`Reading ads from Triple Whale... [${elapsed()}]`);
     const [rows, created] = await Promise.all([fetchAdRows({ ...current, stopped }), fetchCreatedDates(current)]);
     currRows = rows.map(r => ({ ...r, created: created.get(r.ad_id) || '' }));
-    insightsCache[cacheKey] = { current: currRows };
+    insightsCache = { [cacheKey]: { current: currRows } };
   }
 
   // 2. Collect qualified ads: valid format with spend > $1 OR spend > $100.

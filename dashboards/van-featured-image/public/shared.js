@@ -1,18 +1,16 @@
-// Shared UI behaviour + table helpers for the 3 dashboards (source: dashboards/shared/, copied by sync-shared.ps1).
+// Shared UI behaviour + table helpers for the 4 dashboards (source: dashboards/shared/, copied by sync-shared.ps1).
 // Loaded before app.js. Section 0 defines globals every app.js uses; the app supplies `state`
 // (sort / filters / pageLimit per table type) and renderTable(type).
 
 // 0) App helpers: error boundary, toast, SSE reader, sort / paging / filters
 window.onerror = function(msg, src, line, col, err) {
-  const el = document.getElementById('toast');
-  if (el) { el.textContent = 'Error: ' + msg; el.className = 'show error'; setTimeout(() => el.className = '', 5000); }
+  toast('Error: ' + msg, 'error', 5000);
   console.error('Unhandled error:', msg, src, line, col, err);
   return true;
 };
 window.onunhandledrejection = function(e) {
   const msg = e.reason?.message || String(e.reason);
-  const el = document.getElementById('toast');
-  if (el) { el.textContent = 'Error: ' + msg; el.className = 'show error'; setTimeout(() => el.className = '', 5000); }
+  toast('Error: ' + msg, 'error', 5000);
   console.error('Unhandled rejection:', e.reason);
 };
 
@@ -33,12 +31,13 @@ const NUM_OPS = [['eq', 'is'], ['ne', 'is not'], ['between', 'between'], ['gt', 
 const empty = cols => `<tr><td colspan="${cols}"><div class="state-box">No data</div></td></tr>`;
 
 let toastTimer;
-function toast(msg, type = '') {
+function toast(msg, type = '', ms = 3500) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = msg;
   el.className = 'show ' + type;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.className = '', 3500);
+  toastTimer = setTimeout(() => el.className = '', ms);
 }
 
 // Error detail from the server: text, or an object with a message (Meta async report details)
@@ -143,7 +142,6 @@ function applyFilters(type, rows) {
       if (f.op === 'gt' && !(v > f.val1)) return false;
       if (f.op === 'lt' && !(v < f.val1)) return false;
       if (f.op === 'between' && !(v >= f.val1 && v <= f.val2)) return false;
-      if (f.op === 'notBetween' && !(v < f.val1 || v > f.val2)) return false;
     }
     return true;
   });
@@ -703,7 +701,7 @@ const ReportPanel = (() => {
     const valText = (f, x) => {
       if (f.kind === 'select') return [].concat(x.val1).map(k => (f.options().find(o => o.key === k) || { label: k }).label).join(', ');
       const v = n => f.kind === 'date' ? fmtDay(n) : f.kind === 'number' ? numText(f, n) : n;
-      return x.op === 'between' || x.op === 'notBetween' ? `${v(x.val1)} and ${v(x.val2)}` : v(x.val1);
+      return x.op === 'between' ? `${v(x.val1)} and ${v(x.val2)}` : v(x.val1);
     };
     const opOf = f => cur[f.key]?.op || pend.get(f.key) || opsOf(f.kind)[0][0];
     host.className = 'rp-sec';

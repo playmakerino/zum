@@ -43,9 +43,9 @@ body.scrolled .topbar{background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.07)}
 /* ── Buttons: white, light border, 12px radius (Export / Print in Shopify header) */
 .btn{display:inline-flex;align-items:center;height:28px;padding:4px 12px 4px 6px;gap:2px;border-radius:9999px;font-family:inherit;font-size:13px;font-weight:450;line-height:20px;letter-spacing:-.01em;cursor:pointer}
 .btn svg{width:16px;height:16px;margin:2px;flex-shrink:0}
-.btn-primary,.btn-secondary{background:#fff;color:#101010;border:none;font-weight:500;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 2px 20px rgba(0,0,0,.03),0 5px 20px rgba(0,0,0,.03),0 8px 60px rgba(0,0,0,.03)}
-.btn-primary:hover,.btn-secondary:hover{background:#f7f7f7}
-.btn-primary:active,.btn-secondary:active{background:#f2f2f2}
+.btn-primary{background:#fff;color:#101010;border:none;font-weight:500;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 2px 20px rgba(0,0,0,.03),0 5px 20px rgba(0,0,0,.03),0 8px 60px rgba(0,0,0,.03)}
+.btn-primary:hover{background:#f7f7f7}
+.btn-primary:active{background:#f2f2f2}
 .btn:disabled,.btn:disabled:hover{background:#fff;cursor:default;opacity:.5}
 .btn-show-more{height:28px;padding:0 12px;background:#fff;color:#303030;border:1px solid #e3e3e3;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04);font-family:inherit;font-size:13px;font-weight:450;line-height:20px}
 .btn-show-more:hover{background:#f7f7f7;border-color:#d4d4d4}
@@ -64,12 +64,6 @@ body.scrolled .topbar{background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.07)}
 .dd-item:hover{background:#f2f2f2}
 .dd-item.selected{background:#ebebeb;font-weight:600;color:#101010}
 .dd-check{width:16px;height:16px;flex-shrink:0}
-
-/* ── Tabs (trang-mockup) */
-.topbar-tabs{display:flex;align-items:center;gap:2px}
-.tab-btn,.sub-tab{padding:6px 12px;border:none;background:none;cursor:pointer;font-size:13px;line-height:16px;border-radius:8px;color:#4a4a4a;font-family:inherit;font-weight:500;letter-spacing:0;transition:background .1s}
-.tab-btn:hover,.sub-tab:hover{background:#f7f7f7;color:#101010}
-.tab-btn.active,.sub-tab.active{background:#ebebeb;color:#101010;font-weight:600}
 
 /* ── Table */
 .card{position:relative;background:#fff;border-radius:20px;box-shadow:0 0 2px rgba(0,0,0,.24),0 2px 12px rgba(0,0,0,.02),0 4px 16px rgba(0,0,0,.02),0 4px 48px rgba(0,0,0,.02)}
@@ -252,10 +246,10 @@ img.thumb{outline:1px solid rgba(0,0,0,.08);outline-offset:-1px}
 .rp-icon:hover{background:#f2f2f2;color:#101010}
 .rp-del{visibility:hidden;width:24px;height:24px}
 .rp-row:hover .rp-del,.rp-del:focus-visible{visibility:visible}
-.rp-sec .dd{margin:2px 0 4px}
 /* "+" popover */
 .rp-pop{position:fixed;z-index:300;width:280px;max-height:420px;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.08),0 12px 32px rgba(0,0,0,.1)}
 .rp-search{display:flex;align-items:center;gap:6px;margin:8px;height:30px;padding:0 10px;border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.13),0 2px 3px -1px rgba(0,0,0,.04);color:#4a4a4a}
+.rp-search[hidden]{display:none}
 .rp-search:focus-within{box-shadow:0 0 0 1px #5083f0,0 0 0 3px rgba(53,115,246,.08)}
 .rp-search svg{width:16px;height:16px;flex-shrink:0}
 .rp-search input{flex:1;min-width:0;border:none;outline:none;background:none;font-family:inherit;font-size:13px;line-height:20px;color:#101010}

@@ -18,7 +18,7 @@ Dashboard hiển thị top image ads theo spend, số liệu từ Triple Whale (
 
 ### Backend (server.js)
 - Express server port 3000, serve static `public/`
-- **Credentials:** chỉ đọc từ env (`META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, `TRIPLE_WHALE_API_KEY`; local nạp từ `D:/keys`); form nhập token cũ đã bỏ, key localStorage `meta_cache___SERVER___ads_alltime` giữ tên cũ để kết quả đã lưu không mất
+- **Credentials:** chỉ đọc từ env (`TRIPLE_WHALE_API_KEY`; local nạp từ `D:/keys`); form nhập token cũ đã bỏ, key localStorage `meta_cache___SERVER___ads_alltime` giữ tên cũ để kết quả đã lưu không mất
 - **GET /api/config**: `{ hasTripleWhaleKey }`; thiếu key thì nút Load báo lỗi ngay, không gọi server
 - **GET /api/dashboard**: SSE stream pipeline
 - **Error handling:** lỗi Triple Whale hiện "Triple Whale request failed" + lý do
@@ -90,8 +90,6 @@ Triple Whale: fetchAdMedia(ad_ids) (ads_table, 500 ad/câu, giá trị mới nh�
 | Browser | `localStorage` | No expire, overwrite | `meta_cache_{accountId}_ads_alltime` | (không) |
 
 ## Environment Variables (Render; local nạp từ D:/keys)
-- `META_ACCESS_TOKEN`: Meta API token
-- `META_AD_ACCOUNT_ID`: Ad account ID
 - `TRIPLE_WHALE_API_KEY`: Triple Whale API key (số liệu + ảnh)
 - `PORT`: Server port (default 3000)
 

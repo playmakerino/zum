@@ -12,7 +12,6 @@ body{-webkit-font-smoothing:antialiased}
 .btn{transition:all .12s}
 
 .page{display:none}
-.page.active{display:block}
 table{border-collapse:collapse}
 /* column widths (user, 2026-11-20; Polaris report, see shared.css), measured 2026-11-20 on 1,004 ads;
    longer text ends in …: Print ID 72px (IDs up to 28px; the header needs the room), Ad name 200px (99%

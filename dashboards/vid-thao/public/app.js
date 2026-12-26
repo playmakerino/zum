@@ -49,7 +49,16 @@ const isVideo = r => (r.format || '').toLowerCase() === 'video';
 
 // Cache: one saved result per date range ('since_until')
 const cacheKey = (t, d) => `meta_cache_${t}_${d}`;
-const saveCache = (t, d, v) => { try { localStorage.setItem(cacheKey(t, d), JSON.stringify(v)); } catch {} };
+const saveCache = (t, d, v) => {
+  const save = () => localStorage.setItem(cacheKey(t, d), JSON.stringify(v));
+  try { save(); } catch {
+    // storage full: drop the saved results of the other ranges, then try once more
+    try {
+      Object.keys(localStorage).filter(k => /^meta_cache_(creatives|debug)_/.test(k) && !k.endsWith('_' + d)).forEach(k => localStorage.removeItem(k));
+      save();
+    } catch {}
+  }
+};
 const loadCache = (t, d) => { try { return JSON.parse(localStorage.getItem(cacheKey(t, d))); } catch { return null; } };
 
 // Show the result saved in this browser for the range; false when there is none.
@@ -173,8 +182,8 @@ async function logout() {
   onPeriodChange();
   showLogin();
 }
-// a logged-in user (or everyone, when no passwords are set): read the config, show their saved result
-async function startSession(me) {
+let configLoaded = Promise.resolve();
+async function loadConfig() {
   try {
     const res = await fetch('/api/config');
     if (!res.ok) {
@@ -187,6 +196,10 @@ async function startSession(me) {
   } catch (err) {
     logApiError('GET /api/config', err, { url: '/api/config' });
   }
+}
+// a logged-in user (or everyone, when no passwords are set): read the config, show their saved result
+function startSession(me) {
+  configLoaded = loadConfig(); // only Load Data waits for it (fetchAll): the saved result shows without it
   let prev = null;
   try { prev = localStorage.getItem('vidthao_user'); } catch {}
   const who = me.user || '*';
@@ -260,6 +273,7 @@ function fmtDateLabel(d) {
 
 // Fetch
 async function fetchAll() {
+  await configLoaded;
   if (!state.ready)
     return toast('Backend not configured (TRIPLE_WHALE_API_KEY missing)', 'error');
 
@@ -327,7 +341,7 @@ async function fetchAll() {
     const detailStr = formatErrorDetail(err.detail);
     const statusStr = err.status ? ` (HTTP ${err.status})` : '';
     toast(`Error${statusStr}: ${err.message}${detailStr ? ': ' + detailStr : ''}`, 'error');
-    $('creativesBody').innerHTML = empty(TABLES.creatives.cols);
+    if (!state.creatives.current.length) $('creativesBody').innerHTML = empty(TABLES.creatives.cols); // else the rows on screen stay
   } finally {
     lockLoadButtons(false);
   }
@@ -468,7 +482,9 @@ function openVideo(i) {
   viewer.dataset.token = token;
 
   $('viewerTitle').textContent = r.ad_name || '';
-  $('viewerDownload').href = r.drive_file_id ? DRIVE_DOWNLOAD(r.drive_file_id) : src;
+  const download = r.drive_file_id ? DRIVE_DOWNLOAD(r.drive_file_id) : r.mp4_url;
+  $('viewerDownload').href = download || '#';
+  $('viewerDownload').style.display = download ? '' : 'none'; // a reel with no Drive file and no mp4
   $('viName').textContent = r.ad_name || '';
   // Details: only the date when the reel plays; otherwise like Shopify ("JPG • 1600 × 2000 • 521.8 kB"):
   // MP4 • size × size • duration • file size, each part filled in as it becomes known.
@@ -495,7 +511,6 @@ function openVideo(i) {
   $('viSubmitterSec').hidden = !r.submitted_by;
   // Thumbnail: the ad's thumbnail from Triple Whale when there is one, else the Drive file's
   // thumbnail; the label says which.
-  viewer.dataset.row = String(i);
   viewer.dataset.driveThumb = driveThumb;
   $('viThumbSec').hidden = !(r.thumbnail_url || driveThumb);
   if (r.thumbnail_url) showViewerThumb(r.thumbnail_url, 'tw'); else showViewerThumb(driveThumb, 'drive');
@@ -595,6 +610,7 @@ function placeThumbPreview(rect) {
 }
 
 function hideThumbPreview() {
+  _thumbPreview.onload = null; // an image still loading must not show itself after the mouse left
   _thumbPreview.style.display = 'none';
 }
 document.addEventListener('click', hideThumbPreview);

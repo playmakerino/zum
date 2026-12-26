@@ -10,8 +10,6 @@ body{-webkit-font-smoothing:antialiased}
 .topbar{display:flex;align-items:center;gap:12px}
 .topbar-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
 
-.btn{transition:.1s}
-
 .debug-line:empty{display:none}
 table{border-collapse:collapse}
 /* column widths (user, 2026-11-20; Polaris report, see shared.css): the Video dimension is fixed at

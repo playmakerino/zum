@@ -1,5 +1,5 @@
 // Local runs read keys from D:\keys (one file per key); on Render they are env vars and these files do not exist.
-require('dotenv').config({ path: ['meta-token', 'meta-ad-account', 'port', 'triplewhale'].map(k => 'D:/keys/.env.' + k) });
+require('dotenv').config({ path: ['port', 'triplewhale'].map(k => 'D:/keys/.env.' + k) });
 const express   = require('express');
 const path      = require('path');
 const { findPurchaseAction, twSql, fetchAdMedia, sseLoad } = require('./meta');
@@ -121,14 +121,10 @@ async function loadDashboard({ progress, send, elapsed, stopped }) {
   } else {
     progress(`Step 3: All images cached [${elapsed()}]`);
   }
-  const imageAds = adRows.map(ad => ({
-    ...ad,
-    image_url: mediaCache.get(ad.ad_id)?.image_url || null,
-    link: mediaCache.get(ad.ad_id)?.link || '',
-  }));
 
   // Build final ads
-  const ads = imageAds.map(ad => {
+  const ads = adRows.map(ad => {
+    const media = mediaCache.get(ad.ad_id);
     const m = ad.ad_name.match(/\[[A-Za-z]+(\d+)/);
     return {
       ad_name: ad.ad_name,
@@ -138,8 +134,8 @@ async function loadDashboard({ progress, send, elapsed, stopped }) {
       spend: ad.spend,
       purchase_value: ad.purchase_value,
       roas: ad.roas,
-      image_url: ad.image_url || null,
-      link: ad.link || '',
+      image_url: media?.image_url || null,
+      link: media?.link || '',
     };
   });
 
@@ -148,12 +144,12 @@ async function loadDashboard({ progress, send, elapsed, stopped }) {
 
   const result = {
     ads,
-    period: { since: allTimeStart(), until: today },
+    period: { since, until: today },
     lookback_months: LOOKBACK_MONTHS,
     cached_at: new Date().toISOString(),
     totalRows: allRows.length,
     designCount: designs,
-    imageAdsCount: imageAds.length,
+    imageAdsCount: ads.length,
     adsWithImage,
     adsWithLink,
   };

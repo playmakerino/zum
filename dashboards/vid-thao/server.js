@@ -5,7 +5,7 @@ const axios     = require('axios');
 const path      = require('path');
 const crypto    = require('crypto');
 const { pipeline } = require('stream');
-const { getCredentials, findPurchaseAction, fetchAdRows, fetchAdMedia, sseLoad, dateRangeError } = require('./meta');
+const { getCredentials, findPurchaseAction, dateStr, computeMetrics, fetchAdRows, fetchAdMedia, sseLoad, dateRangeError } = require('./meta');
 
 const app = express();
 app.set('trust proxy', 1); // Render sits behind a proxy: req.secure + req.ip come from X-Forwarded-*
@@ -127,7 +127,7 @@ const twThumbCache  = {}; // creative_id → Triple Whale thumbnail URL (does no
 // Triple Whale media (fetchAdMedia) → the creative shape groupByVideo reads. An ad is a video when
 // Triple Whale types it 'video' or ad.info has an upload id for it (multi-asset video ads are typed
 // 'dynamic'). Triple Whale names the video by the page's copy (reel id); the upload id comes from
-// ad.info only, so an ad created today has none until the 03:00 sync.
+// ad.info only, so an ad created today has none until the 19:00 sync.
 function creativeFromMedia(m, uploadId) {
   const isVideo = m.type === 'video' || !!uploadId;
   return {
@@ -144,12 +144,6 @@ const FORMAT_MAP = { VIDEO: 'Video', SHARE: 'Image', PHOTO: 'Carousel' };
 
 // ── Pure helpers (testable) ──────────────────────────────────────────────────
 
-function dateStr(daysAgo) {
-  const d = new Date();
-  d.setDate(d.getDate() - daysAgo);
-  return d.toISOString().split('T')[0];
-}
-
 function sumActionValue(arr) {
   if (!Array.isArray(arr)) return 0;
   return arr.reduce((s, a) => s + parseFloat(a.value || 0), 0);
@@ -164,17 +158,7 @@ function sumActionByType(arr, type) {
 
 function aggregateMetrics(entry, rows) {
   const sum = fn => rows.reduce((s, r) => s + fn(r), 0);
-  for (const f of ['impressions', 'clicks', 'spend']) {
-    entry[f] = sum(r => parseFloat(r[f] || 0));
-  }
-  entry.ctr = entry.impressions ? (entry.clicks / entry.impressions * 100).toFixed(2) : '0';
-  entry.cpc = entry.clicks      ? (entry.spend  / entry.clicks).toFixed(2)             : '0';
-  entry.cpm = entry.impressions ? (entry.spend  / entry.impressions * 1000).toFixed(2) : '0';
-  entry.purchase_count = sum(r => parseFloat(findPurchaseAction(r.actions)?.value       || 0));
-  entry.purchase_value = sum(r => parseFloat(findPurchaseAction(r.action_values)?.value || 0));
-  entry.roas = entry.spend > 0 && entry.purchase_value > 0 ? entry.purchase_value / entry.spend : 0;
-  entry.cpr  = entry.purchase_count > 0 ? entry.spend / entry.purchase_count : 0;
-  entry.aov  = entry.purchase_count > 0 ? entry.purchase_value / entry.purchase_count : 0;
+  computeMetrics(entry, rows);
 
   // Video metrics
   entry.video_3sec_views = sum(r => sumActionByType(r.actions, 'video_view'));
@@ -187,7 +171,7 @@ function aggregateMetrics(entry, rows) {
 
 // One row per video: insights rows (one per ad) are grouped by video (+ submitter), so every
 // ad/creative that uses the same uploaded video is summed together. The video is the upload id
-// (ad.info, else the creative read from Meta); the submitter + Drive file come from media.video_submitter
+// (ad.info only: Triple Whale gives no upload id); the submitter + Drive file come from media.video_submitter
 // by that id; the reel plays the ad's own reel id. Creatives without a video fall back to their creative id. The thumbnail is the first HD thumbnail found among the group's
 // current creatives (hdThumbMap is keyed by creative id), so a thumbnail changed in Ads Manager
 // shows once the ad's creative is read again.
@@ -199,8 +183,8 @@ function groupByVideo(rows, creativeCache, hdThumbMap, videoTable = {}) {
   const adReel = videoTable.adReel || {};
   for (const row of rows) {
     const c = creativeCache[row.ad_id]?.creative;
-    // upload id + reel id of the ad's creative: ad.info (every ad), else the creative read from Meta
-    // (an ad created today, before the 03:00 sync)
+    // upload id: ad.info only (Triple Whale gives none); reel id: ad.info, else the creative from
+    // Triple Whale (an ad created today, before the 19:00 sync)
     const uploadId = adVideo[row.ad_id] || c?.video_id || null;
     const reelId = adReel[row.ad_id] || c?.reel_id || null;
     const bq = (uploadId && byVideo[uploadId]) || byAd[row.ad_id] || null;
@@ -250,7 +234,8 @@ const REEL_URL = 'https://www.facebook.com/reel/';
 // BigQuery rows → byVideo (upload id → submitter row of a form video), byAd (ads that use a form
 // video: listed even without delivery), adVideo (ad_id → upload id) and adReel (ad_id → reel id) for
 // every video ad in ad.info. A form video whose ad ad.info has not synced yet (Cloud Run runs at
-// 03:00) has no ad_id: it is found by the creative's video from Meta once the ad delivers.
+// 19:00) has no ad_id: its ad gets the submitter + Drive file only after that sync
+// (Triple Whale gives no upload id to match it with).
 function indexVideoTable(rows) {
   const byAd = {}, byVideo = {}, adVideo = {}, adReel = {};
   for (const r of rows || []) {
@@ -309,11 +294,16 @@ function bigQuery() {
 }
 // The last video table, for the reel / Drive routes: a submitter may only open their own files.
 // Read again when older than 10 minutes (a load refreshes it too).
-let lastVideoTable = null, lastVideoTableAt = 0;
+let lastVideoTable = null, lastVideoTableAt = 0, videoTableRead = null;
 async function recentVideoTable() {
   if (!lastVideoTable || Date.now() - lastVideoTableAt > 10 * 60 * 1000) {
     // BigQuery down and no earlier table: an empty one, so a submitter opens nothing
-    const t = await loadVideoTable().catch(() => ({ ...indexVideoTable([]), status: 'error' }));
+    // concurrent requests (a page asks for its 20 thumbnails at once) share one read
+    if (!videoTableRead) {
+      videoTableRead = loadVideoTable().catch(() => ({ ...indexVideoTable([]), status: 'error' }))
+        .finally(() => { videoTableRead = null; });
+    }
+    const t = await videoTableRead;
     if (t.status !== 'ok') return t;
     lastVideoTable = t; lastVideoTableAt = Date.now();
   }
@@ -396,7 +386,7 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-// GET /api/reel-thumb/:id — the reel's poster frame (what the reel player shows before play).
+// GET /api/reel-thumb/:id: the reel's poster frame (what the reel player shows before play).
 // Facebook's video plugin page carries it as an fbcdn link (expires after a few days) and needs no
 // token, so no Meta API call; the link is read again after 24h. 302 to the image, 404 when not found.
 const reelThumbCache = {};
@@ -428,7 +418,7 @@ app.get('/api/reel-thumb/:id', async (req, res) => {
   res.redirect(302, hit.url);
 });
 
-// GET|HEAD /api/drive-video/:id — the original video from Google Drive. Browsers are refused when they
+// GET|HEAD /api/drive-video/:id: the original video from Google Drive. Browsers are refused when they
 // load drive.usercontent.google.com directly; the server is not. Range is passed through so the
 // player can seek; HEAD gives the size for the viewer's Details line.
 app.get('/api/drive-video/:id', async (req, res) => {
@@ -459,7 +449,7 @@ app.get('/api/drive-video/:id', async (req, res) => {
 // progress updates; a second request for the same period joins the running load (see sseLoad in meta.js)
 app.get('/api/dashboard', (req, res) => {
   if (!process.env.TRIPLE_WHALE_API_KEY) return res.status(400).json({ error: 'Missing TRIPLE_WHALE_API_KEY' });
-  const { accountId } = getCredentials(); // shown in the debug line only
+  const { accountId } = getCredentials(); // only for the debug event (browser console)
   const current = periodFromQuery(req.query);
   const bad = current ? dateRangeError(current.since, current.until) : 'Bad date range';
   if (bad) return res.status(400).json({ error: bad });

@@ -92,7 +92,17 @@ const dateRange = DateRange.mount($('dateRange'), {
   tip: ['Load Data', 'Reloads spend, sales and creatives from Triple Whale in a few seconds. Triple Whale runs a few hours behind Ads Manager.'],
 });
 const cacheKey = t => `trang_mockup_${t}_${dateRange.get().key}`;
-const saveCache = (t, v) => { try { localStorage.setItem(cacheKey(t), JSON.stringify(v)); } catch {} };
+const saveCache = (t, v) => {
+  const save = () => localStorage.setItem(cacheKey(t), JSON.stringify(v));
+  try { save(); } catch {
+    // storage full: drop the saved results of the other ranges, then try once more
+    try {
+      const keep = '_' + dateRange.get().key;
+      Object.keys(localStorage).filter(k => /^trang_mockup_(mockups|creatives)_/.test(k) && !k.endsWith(keep)).forEach(k => localStorage.removeItem(k));
+      save();
+    } catch {}
+  }
+};
 const loadCache = t => { try { return JSON.parse(localStorage.getItem(cacheKey(t))); } catch { return null; } };
 
 // ── Init ─────────────────────────────────────────────────────────────────────
@@ -205,15 +215,7 @@ function restoreLogs() {
 }
 
 function addLog(msg, type = '') {
-  for (const id of ['mockupsLoadLog', 'creativesLoadLog']) {
-    const log = $(id);
-    const line = document.createElement('div');
-    line.className = 'log-line' + (type ? ' ' + type : '');
-    line.innerHTML = esc(msg);
-    log.appendChild(line);
-    log.scrollTop = log.scrollHeight;
-  }
-  saveLogs();
+  for (const id of ['mockupsLoadLog', 'creativesLoadLog']) logTo(id, msg, type);
 }
 
 function logTo(id, msg, type = '') {
@@ -294,7 +296,6 @@ async function fetchAll() {
 
     const st = data.stats;
     const totalCreatives = state.creativesValid.current.length + state.creativesSpend.current.length;
-    const fmt = state.creativesValid.current.length, hs = state.creativesSpend.current.length;
     // one part per step, in the order loadDashboard (server.js) runs them; same pattern on all
     // three dashboards (user's wording 2026-11-03)
     const result = [
@@ -304,8 +305,7 @@ async function fetchAll() {
       `${data.mockups.current.length} mockup ids`,
     ].filter(Boolean).join(' · ');
     clearLog();
-    logTo('mockupsLoadLog', result, 'success');
-    logTo('creativesLoadLog', result, 'success');
+    addLog(result, 'success');
     if (st?.creativesOut && totalCreatives > st.creativesOut * 1.1) {
       logTo('creativesLoadLog', `Backend filter error: expected ${st.creativesOut} creatives, got ${totalCreatives}`, 'error');
     }
@@ -316,7 +316,7 @@ async function fetchAll() {
     clearLog();
     addLog(msg, 'error');
     toast('Error: ' + msg, 'error');
-    for (const t of ['mockups', 'creativesValid', 'creativesSpend']) $(t + 'Body').innerHTML = empty(TABLES[t].cols);
+    for (const t of ['mockups', 'creativesValid', 'creativesSpend']) if (!state[t].current.length) $(t + 'Body').innerHTML = empty(TABLES[t].cols); // else the rows on screen stay
   } finally {
     lockLoadButtons(false);
   }
@@ -399,7 +399,10 @@ function showThumbPreview(e) {
   _thumbPreview.style.top = top + 'px';
   _thumbPreview.style.left = left + 'px';
 }
-function hideThumbPreview() { _thumbPreview.style.display = 'none'; }
+function hideThumbPreview() {
+  _thumbPreview.onload = null; // an image still loading must not show itself after the mouse left
+  _thumbPreview.style.display = 'none';
+}
 document.addEventListener('click', hideThumbPreview);
 
 function totals(rows) {

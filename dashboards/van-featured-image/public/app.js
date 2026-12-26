@@ -5,7 +5,7 @@ const ACTIVE_ONLY = { status: { kind: 'select', op: 'is', val1: 'ACTIVE' } };
 const state = {
   config: {}, // { hasTripleWhaleKey } from /api/config
   ads: { data: [], period: null, cached_at: null },
-  sort: { ads: { key: 'print_id', dir: -1 } },
+  sort: { ads: { key: 'print_id', dir: 1 } }, // dir 1 = highest first, for every column
   // adsStatus = only the Status filter, applied to every ad before the top ad per design is picked
   filters: { ads: { ...ACTIVE_ONLY }, adsStatus: {} },
   pageLimit: { ads: PAGE_SIZE },
@@ -169,7 +169,7 @@ async function fetchAll() {
     const msg = err.message + (err.detail ? ': ' + formatErrorDetail(err.detail) : '');
     addLog(msg, 'error');
     toast('Error: ' + msg, 'error');
-    $('adsBody').innerHTML = empty(COLS);
+    if (!state.ads.data.length) $('adsBody').innerHTML = empty(COLS); // else the rows on screen stay
   } finally {
     lockLoadButtons(false);
   }
@@ -183,7 +183,7 @@ function renderTable(type) {
   state.filters.adsStatus = state.filters.ads.status ? { status: state.filters.ads.status } : {};
   const data = topPerDesign(applyFilters('adsStatus', state[type].data || []));
   const sorted = data.sort((a, b) => {
-    if (key === 'print_id') return ((a[key] || '').localeCompare(b[key] || '', undefined, { numeric: true })) * dir;
+    if (key === 'print_id') return PRINT_ID_ORDER.compare(b[key] || '', a[key] || '') * dir;
     return (parseFloat(b[key] || 0) - parseFloat(a[key] || 0)) * dir;
   });
 
@@ -199,13 +199,13 @@ function renderTable(type) {
 
   $$(`#${type}Table thead th`).forEach(th => {
     th.classList.toggle('sorted', th.dataset.sort === key);
-    // Print ID sorts A to Z with dir 1, numbers sort highest first with dir 1
-    th.classList.toggle('asc', th.dataset.sort === key && dir === (key === 'print_id' ? 1 : -1));
+    th.classList.toggle('asc', th.dataset.sort === key && dir === -1);
   });
   fitTable();
 }
 
 // Helpers
+const PRINT_ID_ORDER = new Intl.Collator(undefined, { numeric: true }); // one for the whole sort: building it is the slow part
 const fmtF = n => parseFloat(n || 0).toFixed(2);
 const fmtMoneyInt = n => '$' + Math.round(parseFloat(n || 0)).toLocaleString('en-US');
 function linkCell(url) {
@@ -248,6 +248,7 @@ function showThumbPreview(e) {
 }
 
 function hideThumbPreview() {
+  _thumbPreview.onload = null; // an image still loading must not show itself after the mouse left
   _thumbPreview.style.display = 'none';
 }
 document.addEventListener('click', hideThumbPreview);

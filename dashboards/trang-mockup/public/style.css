@@ -1,17 +1,13 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
   --s:#ffffff;
-  --b2:#d0d0d0;
   --t:#101010;
-  --t2:#4a4a4a;
   --t3:#616161;
 }
 body{-webkit-font-smoothing:antialiased}
 
 .topbar{display:flex;align-items:center;gap:16px}
 .topbar-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
-
-.btn{transition:all .12s}
 
 .page{display:none}
 

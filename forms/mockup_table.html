@@ -247,8 +247,6 @@
     tr:hover .cell, tr:hover td .pick { background-color: #f2f2f2; }
     tr .cell:focus, tr td .pick:focus, tr td .pick.open { background-color: #fff; }
     .cell:focus, td .pick:focus, td .pick.open { background-color: #fff; box-shadow: inset 0 0 0 1px #c0c0c0; }
-    input.cell { text-transform: uppercase; }
-    input.cell::placeholder { text-transform: none; }
     td .pick.empty-val { color: var(--text-sub); }
 
     /* checkbox: 14px, 4px radius, dark when checked */
@@ -414,7 +412,7 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const say = (text, isErr) => { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('err', !!isErr); };
-    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim().toUpperCase(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, thumb_url: String(r.thumb_url || '').trim() });
+    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, thumb_url: String(r.thumb_url || '').trim() });
 
     // ---- server: only Load and Save send a request ----
     // with images: multipart, field "payload" = the JSON, each file named <ref>.<ext> (the row says _upload: <ref>)
@@ -456,7 +454,7 @@
       for (const r of live) {
         if (!isChanged(r)) continue;
         if (!r.Mockup_ID) return 'Mockup ID is empty on ' + name(r) + '.';
-        const twin = live.find(x => x !== r && x.Mockup_ID === r.Mockup_ID);
+        const twin = live.find(x => x !== r && x.Mockup_ID.toUpperCase() === r.Mockup_ID.toUpperCase());
         if (twin) return 'Mockup ID ' + r.Mockup_ID + ' is used twice: ' + name(r) + ' and ' + name(twin) + '.';
       }
       return '';
@@ -525,7 +523,7 @@
       return `<tr data-key="${r.key}" class="${cls}">
         <td class="col-num">${r.id == null ? '' : r.id}</td>
         <td class="col-img"><button type="button" class="thumb"${big ? ` data-full="${esc(big)}"` : ''} aria-label="${small ? 'Change or remove the image' : 'Add an image'}"${off}>${img}</button></td>
-        <td><div class="idwrap"><input type="text" class="cell f-id" value="${esc(r.Mockup_ID)}" placeholder="Mockup ID, e.g. KAN-FVI-01" aria-label="Mockup ID"${off} />${r.id == null ? '<span class="badge new">New</span>' : ''}</div></td>
+        <td><div class="idwrap"><input type="text" class="cell f-id" value="${esc(r.Mockup_ID)}" placeholder="Mockup ID, e.g. Moc0144" aria-label="Mockup ID"${off} />${r.id == null ? '<span class="badge new">New</span>' : ''}</div></td>
         <td class="col-type"><select class="pick f-type${r.Product_type_ID ? '' : ' empty-val'}" aria-label="Type ID"${off}>${typeOptions(r.Product_type_ID)}</select></td>
         <td class="col-tier"><select class="pick f-tier${r.tier ? '' : ' empty-val'}" aria-label="Tier"${off}>${tierOptions(r.tier)}</select></td>
         <td class="c col-flag"><input type="checkbox" class="chk f-prd"${r.used_in_tc_prd ? ' checked' : ''}${off} aria-label="Used in TC prd" /></td>
@@ -576,7 +574,7 @@
       if (e.target.matches('select.pick')) e.target.classList.toggle('empty-val', !e.target.value);
       const tr = e.target.closest('tr'), r = tr && rowOf(tr); if (!r) return;
       const c = e.target.classList;
-      if (c.contains('f-id')) r.Mockup_ID = e.target.value.trim().toUpperCase();
+      if (c.contains('f-id')) r.Mockup_ID = e.target.value.trim();
       else if (c.contains('f-type')) r.Product_type_ID = e.target.value;
       else if (c.contains('f-tier')) r.tier = e.target.value;
       else if (c.contains('f-prd')) r.used_in_tc_prd = e.target.checked;

@@ -26,7 +26,7 @@ Nothing hits the network except loading the mock photos + panel maps from the Sh
 
 ## Garment data (page-local)
 
-`GARMENTS`, the `V()` helper, `FLAT_KEYS`, `CDN`, and the model-pick helpers live in the `// ===== GARMENT DATA =====` block, **not** the shared block. This dev tool lists every garment and view (14 garments, several with more than one flatlay); the production form keeps romper + kids pajama only, one flatlay each (`flat:` singular).
+`GARMENTS`, the `V()` helper, `FLAT_KEYS`, `CDN`, and the model-pick helpers live in the `// ===== GARMENT DATA =====` block, **not** the shared block. This dev tool lists every garment and view (15 garments, several with more than one flatlay); the production form keeps romper + kids pajama only, one flatlay each (`flat:` singular).
 
 Structure:
 
@@ -67,7 +67,7 @@ Red channel `/ 20` → panel id:
 - `0` = background (incl. skin/hair)
 - `1..8` = fabric panels
 - `9` = trim
-- `6` = inside of the collar (twirl dress on the v2 page: the wrong side of the cloth in the sleeve and the hem folds)
+- `6` = inside of the collar (twirl dress: the wrong side of the cloth in the sleeve and the hem folds)
 
 Lines and dots on older maps (green or blue `≥ 250`) are not read any more.
 

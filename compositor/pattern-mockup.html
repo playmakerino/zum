@@ -908,6 +908,14 @@ function placeFile(G, PW, PH){
     at[k]=to; }
   return at;
 }
+// A set with start 'mesh': the file lies where each panel's mesh puts it, its middle on the middle of the mesh's box (as a
+// Photoshop layer does), and placeFile is not asked. For the same piece seen more than once in a photo (the two socks of a pair).
+function meshStart(G, PW, PH){
+  const P=G.print, cw=P.canvas[0], ref=(P.panels[MAIN_PANEL]||Object.values(P.panels)[0]).Sz.Wdth, at={};
+  for(const k in P.panels){ const L=P.panels[k], B=meshBox(L), s=+k===MAIN_PANEL ? G.fm*ref/L.Sz.Wdth/cw*G.w/2 : 0;   // the body panel is measured from its mesh's corner, the others from its middle
+    at[k]=[PW/2-(B.Rght-B.Left)*s, PH/2-(B.Btom-B.Top)*s]; }
+  return at;
+}
 
 // --- composite: tile the pattern into each fabric panel, recolor the trim, downscale by SS ---
 const big=document.createElement('canvas'), bctx=big.getContext('2d',{willReadFrequently:true});
@@ -1142,7 +1150,7 @@ function homography(src, dst){ const A=[];
 const printLayer=(P,pos)=>{ const L=P.panels[MAIN_PANEL], ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
 // What compose gets for a view: { G, o, size } = the garment, the options and the print file size.
 // pos = the print position for Body + rest (o.body), else unused. spec.scale = the Motif-size slider. o.rest.pat = the second pattern.
-// - Where the print file starts on each panel (at): placeFile.
+// - Where the print file starts on each panel (at): placeFile; a set with start 'mesh': meshStart.
 // - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (printXY below: the four
 //   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn. S (G.bodyH.S) is also the
 //   width compose sizes the body file by. No layer for the body: no body print (body.none).
@@ -1150,7 +1158,7 @@ function printJob(G, spec, pat, o, pos){
   const P=G.print; o=o||{};
   const size=G.size*(spec.scale||1);
   const W=G.w, cw=P.canvas[0], k=MAIN_PANEL;
-  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at=placeFile(G,PW,PH);
+  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at=P.start==='mesh'?meshStart(G,PW,PH):placeFile(G,PW,PH);
   const out={ ...G, at };
   if(!o.body) return { G:out, o, size };
   const A=printLayer(P,pos);

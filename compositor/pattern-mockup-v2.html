@@ -246,14 +246,9 @@ const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // hand, which kan-tsw-05-curve.js reads, is kan-tsw-05-drawn.json.
 const V=(mock,map,id,name)=>({ mock:CDN+mock, map:CDN+map, name, json:'mock-json/'+id+'.json' });
 const GARMENTS={
-  // The views being tried: 5 photos of the dev tool. The two socks photos are the -up files, as in pattern-mockup.html.
-  // The mockups from a .psd of two of them (mk-socks = kan-cps-07, mk-tshirt-women = kan-tsw-05) left this page on 2026-12-23.
-  romper:{ flats:[], models:[ V('zum-model-romper-1.jpg?v=1789642313','zum-flatlay-model-map-romper-1.png?v=1797998275','romper-1','kan-bvi-01') ] },
-  pajama:{ flats:[], models:[ V('zum-model-pajama-boy-3.jpg?v=1789639780','zum-flatlay-model-map-pajama-boy-3.png?v=1797998253','pajama-boy-3','kan-fvi-04') ] },
-  compressionSocks:{ flats:[],
-           models:[ V('zum-model-compression-socks-7-up.jpg?v=1797756359','zum-flatlay-model-map-compression-socks-7-up.png?v=1797998253','compression-socks-7','kan-cps-07'),
-                    V('zum-model-compression-socks-8-up.jpg?v=1798608773','zum-flatlay-model-map-compression-socks-8-up.png?v=1797998253','compression-socks-8','kan-cps-08') ] },
-  womenTshirt:{ flats:[], models:[ V('zum-model-women-tshirt-5.jpg?v=1797566641','zum-flatlay-model-map-women-tshirt-5.png?v=1797998290','women-tshirt-5','kan-tsw-05') ] },
+  // No views for now (2026-12-31): the page carried 5 photos of the dev tool (romper-1, pajama-boy-3, compression-socks-7 and -8,
+  // women-tshirt-5) and they were taken out to have fewer photos to keep right. Add a view to try as
+  //   key:{ flats:[], models:[ V('<mock file>?v=..','<map file>?v=..','<view id>','<mockup id>') ] }
 };
 
 const FLAT_KEYS=Object.keys(GARMENTS);   // read by regress-engine.js render
@@ -471,6 +466,14 @@ function placeFile(G, PW, PH){
       if(m>best){ best=m; to=[u,v]; } } };
     search(room(k,0,PW),room(k,1,PH)); if(best<PW*PW/100) search([0,PW],[0,PH]);   // a panel as large as the file has no room to move: away from its seam comes first
     at[k]=to; }
+  return at;
+}
+// A set with start 'mesh': the file lies where each panel's mesh puts it, its middle on the middle of the mesh's box (as a
+// Photoshop layer does), and placeFile is not asked. For the same piece seen more than once in a photo (the two socks of a pair).
+function meshStart(G, PW, PH){
+  const P=G.print, cw=P.canvas[0], ref=(P.panels[MAIN_PANEL]||Object.values(P.panels)[0]).Sz.Wdth, at={};
+  for(const k in P.panels){ const L=P.panels[k], B=meshBox(L), s=+k===MAIN_PANEL ? G.fm*ref/L.Sz.Wdth/cw*G.w/2 : 0;   // the body panel is measured from its mesh's corner, the others from its middle
+    at[k]=[PW/2-(B.Rght-B.Left)*s, PH/2-(B.Btom-B.Top)*s]; }
   return at;
 }
 
@@ -707,7 +710,7 @@ function homography(src, dst){ const A=[];
 const printLayer=(P,pos)=>{ const L=P.panels[MAIN_PANEL], ls=L&&L.layers||[], by=n=>ls.find(l=>l.SoLd&&l.name===n); return by(pos)||by('default')||null; };
 // What compose gets for a view: { G, o, size } = the garment, the options and the print file size.
 // pos = the print position for Body + rest (o.body), else unused. spec.scale = the Motif-size slider. o.rest.pat = the second pattern.
-// - Where the print file starts on each panel (at): placeFile.
+// - Where the print file starts on each panel (at): placeFile; a set with start 'mesh': meshStart.
 // - Placed layer: the body panel's coordinates are turned into the frame of the layer's box (printXY below: the four
 //   Trnf corners -> a square of side S), so the engine's upright body print lands on the box as drawn. S (G.bodyH.S) is also the
 //   width compose sizes the body file by. No layer for the body: no body print (body.none).
@@ -715,7 +718,7 @@ function printJob(G, spec, pat, o, pos){
   const P=G.print; o=o||{};
   const size=G.size*(spec.scale||1);
   const W=G.w, cw=P.canvas[0], k=MAIN_PANEL;
-  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at=placeFile(G,PW,PH);
+  const PW=Math.max(2,Math.round(size*W)), tp=o.rest&&o.rest.pat||pat, PH=Math.max(1,Math.round(tp.height*PW/tp.width)), at=P.start==='mesh'?meshStart(G,PW,PH):placeFile(G,PW,PH);
   const out={ ...G, at };
   if(!o.body) return { G:out, o, size };
   const A=printLayer(P,pos);

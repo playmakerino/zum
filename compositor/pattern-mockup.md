@@ -14,7 +14,7 @@ Nothing hits the network except loading the mock photos + panel maps from the Sh
 |---|---|
 | **Pattern file** | The tile image. Decoded once; feeds swatch scan + every compose. |
 | **Pattern ID** | Optional, file names only: downloads are named `[patternid-TYPE_mockupid].png`; empty → derived from the pattern file name. Editing it renames finished images. |
-| **Product** | One button per `GARMENTS` key (romper, pajama, menPajama, womenPajama, blanket, sleepbag, blanketHoodie, sweatshirt, zipHoodie, menTshirt, womenSweatshirt, kidTshirt, womenTshirt, compressionSocks, twirlDress), labelled from `GARMENT_LABEL` (missing → the key). |
+| **Product** | One button per `GARMENTS` key (romper, pajama, menPajama, womenPajama, blanket, sleepbag, blanketHoodie, sweatshirt, zipHoodie, menTshirt, womenSweatshirt, kidTshirt, womenTshirt, compressionSocks), labelled from `GARMENT_LABEL` (missing → the key). |
 | **Gender** | Boy / Girl / All. Filters which model photos show. Auto-derived from trim hue until the user picks manually. Disabled+greyed ("All models are unisex") when no model photo of the garment is boy/girl, i.e. every garment but the kids pajama. |
 | **Print layout** | **All-over**: the pattern repeats over every panel (middle of the file on the middle of panel 1, the others kept apart at the seams). **Body + rest**: the pattern centred on the body panel (map R = 20), every other fabric panel takes the background colour or a second pattern. Greyed out for products with no separate body panel (`NO_PLACEMENT`), which print all-over. Layout + rest kind are remembered in the browser; the second pattern is not. |
 | **Body print size** | Body + rest only: 30–100 % of the body width (default 75 %). |
@@ -26,7 +26,7 @@ Nothing hits the network except loading the mock photos + panel maps from the Sh
 
 ## Garment data (page-local)
 
-`GARMENTS`, the `V()` helper, `FLAT_KEYS`, `CDN`, and the model-pick helpers live in the `// ===== GARMENT DATA =====` block, **not** the shared block. This dev tool lists every garment and view (15 garments, several with more than one flatlay); the production form keeps romper + kids pajama only, one flatlay each (`flat:` singular).
+`GARMENTS`, the `V()` helper, `FLAT_KEYS`, `CDN`, and the model-pick helpers live in the `// ===== GARMENT DATA =====` block, **not** the shared block. This dev tool lists every garment and view (14 garments, several with more than one flatlay); the production form keeps romper + kids pajama only, one flatlay each (`flat:` singular).
 
 Structure:
 
@@ -67,7 +67,7 @@ Red channel `/ 20` → panel id:
 - `0` = background (incl. skin/hair)
 - `1..8` = fabric panels
 - `9` = trim
-- `6` = inside of the collar (twirl dress: the wrong side of the cloth in the sleeve and the hem folds)
+- `6` = inside of the collar (twirl dress on the v2 page: the wrong side of the cloth in the sleeve and the hem folds)
 
 Lines and dots on older maps (green or blue `≥ 250`) are not read any more.
 

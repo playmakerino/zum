@@ -374,7 +374,7 @@
         </div>
         <button type="button" class="x clearq" id="clearQ" aria-label="Clear search and filters" hidden></button>
         <!-- filter values (comma-separated, several allowed) live in these hidden inputs; the table code and the saved state read them, the tokens edit them -->
-        <input type="hidden" id="fType" /><input type="hidden" id="fTier" /><input type="hidden" id="fPrd" /><input type="hidden" id="fImg" />
+        <input type="hidden" id="fType" /><input type="hidden" id="fTier" /><input type="hidden" id="fPrd" /><input type="hidden" id="fImg" /><input type="hidden" id="fSsh" />
       </div>
 
       <table>
@@ -386,6 +386,7 @@
           <th class="col-tier" data-sort="tier">Tier</th>
           <th class="c col-flag" data-sort="used_in_tc_prd">TC prd</th>
           <th class="c col-flag" data-sort="used_in_tc_img">TC img</th>
+          <th class="c col-flag" data-sort="on_ssshub">SSShub</th>
           <th class="col-del"></th>
         </tr></thead>
         <tbody id="rows"></tbody>
@@ -396,11 +397,11 @@
 
   <script>
     const WEBHOOK_URL = 'https://playmakerino.app.n8n.cloud/webhook/mockup-table';
-    const FIELDS = ['Mockup_ID', 'Product_type_ID', 'tier', 'used_in_tc_prd', 'used_in_tc_img', 'thumb_url'];
+    const FIELDS = ['Mockup_ID', 'Product_type_ID', 'tier', 'used_in_tc_prd', 'used_in_tc_img', 'on_ssshub', 'thumb_url'];
     // Shopify CDN resizes on request: a 28px cell only needs a ~96px wide image (a few KB instead of the full mock)
     const thumbSrc = (u, w) => /^https:\/\/cdn\.shopify\.com\//.test(u) ? u + (u.includes('?') ? '&' : '?') + 'width=' + (w || 96) : u;
     // loaded table + unsaved edits + filters live in this browser, so F5 keeps them; Load / Save replace them
-    const STORE_KEY = 'mockup_table_state_v1';
+    const STORE_KEY = 'mockup_table_state_v2';
     const IMG_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path fill-rule="evenodd" d="M6.75 3.5a3.25 3.25 0 0 0-3.25 3.25v6.5a3.25 3.25 0 0 0 3.25 3.25h6.5a3.25 3.25 0 0 0 3.25-3.25v-6.5a3.25 3.25 0 0 0-3.25-3.25h-6.5Zm-1.75 3.25c0-.966.784-1.75 1.75-1.75h6.5c.966 0 1.75.784 1.75 1.75v4.19l-1.72-1.72a.75.75 0 0 0-1.06 0l-2.22 2.22-1.22-1.22a.75.75 0 0 0-1.06 0l-1.72 1.72v-5.19Zm0 6.5v.31l2.25-2.25 1.22 1.22a.75.75 0 0 0 1.06 0l2.22-2.22 2.22 2.22v.72c0 .966-.784 1.75-1.75 1.75h-6.5a1.75 1.75 0 0 1-1.75-1.75Z"/></svg>';
     const X_ICON ='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.97 15.03a.75.75 0 1 0 1.06-1.06l-3.97-3.97 3.97-3.97a.75.75 0 0 0-1.06-1.06l-3.97 3.97-3.97-3.97a.75.75 0 0 0-1.06 1.06l3.97 3.97-3.97 3.97a.75.75 0 1 0 1.06 1.06l3.97-3.97 3.97 3.97Z"/></svg>';
     const PLUS_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z"/></svg>';
@@ -413,7 +414,7 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const say = (text, isErr) => { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('err', !!isErr); };
-    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, thumb_url: String(r.thumb_url || '').trim(), Prompt: String(r.Prompt || '').trim() });   // Prompt is read-only here: not in FIELDS, never sent on Save
+    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, on_ssshub: !!r.on_ssshub, thumb_url: String(r.thumb_url || '').trim(), Prompt: String(r.Prompt || '').trim() });   // Prompt is read-only here: not in FIELDS, never sent on Save
 
     // ---- server: only Load and Save send a request ----
     // with images: multipart, field "payload" = the JSON, each file named <ref>.<ext> (the row says _upload: <ref>)
@@ -467,7 +468,7 @@
       const out = { inserts: [], updates: [], deletes: [] };
       const files = [];
       for (const r of work) {
-        const row = { Mockup_ID: r.Mockup_ID, Product_type_ID: r.Product_type_ID, tier: r.tier, used_in_tc_prd: r.used_in_tc_prd, used_in_tc_img: r.used_in_tc_img, thumb_url: r.thumb_url };
+        const row = { Mockup_ID: r.Mockup_ID, Product_type_ID: r.Product_type_ID, tier: r.tier, used_in_tc_prd: r.used_in_tc_prd, used_in_tc_img: r.used_in_tc_img, on_ssshub: r.on_ssshub, thumb_url: r.thumb_url };
         const p = !r.deleted && pending.get(r.key);
         if (p) { row._upload = 'u' + files.length; files.push({ ref: row._upload, file: p.file }); }
         if (r.id == null) { if (!r.deleted) out.inserts.push(row); }
@@ -492,12 +493,12 @@
       const q = filterState.pending ? '' : $('fQ').value.trim().toLowerCase();
       // filter value "a,b" = is a or b; "!a,b" = is not a or b
       const parse = id => { let s = $(id).value; const neg = s[0] === '!'; if (neg) s = s.slice(1); return s ? { set: new Set(s.split(',')), neg } : null; };
-      const F = { fType: parse('fType'), fTier: parse('fTier'), fPrd: parse('fPrd'), fImg: parse('fImg') };
+      const F = { fType: parse('fType'), fTier: parse('fTier'), fPrd: parse('fPrd'), fImg: parse('fImg'), fSsh: parse('fSsh') };
       const any = (id, v) => !F[id] || F[id].set.has(v) !== F[id].neg;
       const list = work.filter(r => r.id == null || (
         (!q || r.Mockup_ID.toLowerCase().includes(q)) &&
         any('fType', r.Product_type_ID || 'none') && any('fTier', r.tier || 'none') &&
-        any('fPrd', r.used_in_tc_prd ? 'yes' : 'no') && any('fImg', r.used_in_tc_img ? 'yes' : 'no')));
+        any('fPrd', r.used_in_tc_prd ? 'yes' : 'no') && any('fImg', r.used_in_tc_img ? 'yes' : 'no') && any('fSsh', r.on_ssshub ? 'yes' : 'no')));
       const k = sort.key, d = sort.dir;
       // new rows stay on top, in the order they were added
       return list.sort((a, b) => {
@@ -529,6 +530,7 @@
         <td class="col-tier"><select class="pick f-tier${r.tier ? '' : ' empty-val'}" aria-label="Tier"${off}>${tierOptions(r.tier)}</select></td>
         <td class="c col-flag"><input type="checkbox" class="chk f-prd"${r.used_in_tc_prd ? ' checked' : ''}${off} aria-label="Used in TC prd" /></td>
         <td class="c col-flag"><input type="checkbox" class="chk f-img"${r.used_in_tc_img ? ' checked' : ''}${off} aria-label="Used in TC img" /></td>
+        <td class="c col-flag"><input type="checkbox" class="chk f-ssh"${r.on_ssshub ? ' checked' : ''}${off} aria-label="On SSShub" /></td>
         <td class="col-del">${del}</td>
       </tr>`;
     }
@@ -544,7 +546,7 @@
       renderTokens();
       if (!loaded) { $('rows').innerHTML = ''; $('count').textContent = ''; return; }
       const list = visible();
-      $('rows').innerHTML = list.length ? list.map(rowHtml).join('') : '<tr><td colspan="8" class="empty"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.323 13.383a5.5 5.5 0 1 1 1.06-1.06l2.897 2.897a.75.75 0 1 1-1.06 1.06l-2.897-2.897Zm.677-4.383a4 4 0 1 0-8 0 4 4 0 0 0 8 0Z"/></svg><h3>No mockups found</h3>Try changing the filters or search term<br><button type="button" class="btn primary" id="emptyClear">Clear search and filters</button></td></tr>';
+      $('rows').innerHTML = list.length ? list.map(rowHtml).join('') : '<tr><td colspan="9" class="empty"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.323 13.383a5.5 5.5 0 1 1 1.06-1.06l2.897 2.897a.75.75 0 1 1-1.06 1.06l-2.897-2.897Zm.677-4.383a4 4 0 1 0-8 0 4 4 0 0 0 8 0Z"/></svg><h3>No mockups found</h3>Try changing the filters or search term<br><button type="button" class="btn primary" id="emptyClear">Clear search and filters</button></td></tr>';
       renderCount(list.filter(r => r.id != null).length, n);
     }
     function renderCount(shown, n) {
@@ -580,6 +582,7 @@
       else if (c.contains('f-tier')) r.tier = e.target.value;
       else if (c.contains('f-prd')) r.used_in_tc_prd = e.target.checked;
       else if (c.contains('f-img')) r.used_in_tc_img = e.target.checked;
+      else if (c.contains('f-ssh')) r.on_ssshub = e.target.checked;
       say(''); updateRowClass(tr, r); persist();
     });
     $('rows').addEventListener('click', e => {
@@ -595,11 +598,11 @@
       say(''); render(); persist();
     });
     $('addBtn').addEventListener('click', () => {
-      work.unshift({ key: 'n' + (++newKey), id: null, deleted: false, Mockup_ID: '', Product_type_ID: '', tier: '', used_in_tc_prd: false, used_in_tc_img: true, thumb_url: '' });
+      work.unshift({ key: 'n' + (++newKey), id: null, deleted: false, Mockup_ID: '', Product_type_ID: '', tier: '', used_in_tc_prd: false, used_in_tc_img: true, on_ssshub: false, thumb_url: '' });
       say(''); render(); persist();
       $('rows').querySelector('tr.new .f-id').focus();
     });
-    ['fQ', 'fType', 'fTier', 'fPrd', 'fImg'].forEach(id => $(id).addEventListener('input', () => { say(''); render(); persist(); }));
+    ['fQ', 'fType', 'fTier', 'fPrd', 'fImg', 'fSsh'].forEach(id => $(id).addEventListener('input', () => { say(''); render(); persist(); }));
 
     // ---- hover on the thumbnail: the prompt when the row has one, otherwise a larger copy of the mock ----
     const preview = document.createElement('div');
@@ -628,7 +631,7 @@
       if (!loaded) return;
       const state = {
         orig: [...orig].map(([id, r]) => Object.assign({ id }, r)), work, types, newKey, sort,
-        filters: { fQ: $('fQ').value, fType: $('fType').value, fTier: $('fTier').value, fPrd: $('fPrd').value, fImg: $('fImg').value }
+        filters: { fQ: $('fQ').value, fType: $('fType').value, fTier: $('fTier').value, fPrd: $('fPrd').value, fImg: $('fImg').value, fSsh: $('fSsh').value }
       };
       try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
     }
@@ -780,6 +783,7 @@
       { id: 'fTier', label: 'Tier', multi: true, values: () => [['none', 'None'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
       { id: 'fPrd', label: 'TC prd', multi: false, values: () => [['yes', 'Yes'], ['no', 'No']] },
       { id: 'fImg', label: 'TC img', multi: false, values: () => [['yes', 'Yes'], ['no', 'No']] },
+      { id: 'fSsh', label: 'SSShub', multi: false, values: () => [['yes', 'Yes'], ['no', 'No']] },
     ];
     const CK = '<svg class="ck" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 10.5 3.2 3L15 6.5"/></svg>';
     const ENTER = '<span class="enter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.25 4.5a.75.75 0 0 1 .75.75v5a2.75 2.75 0 0 1-2.75 2.75H6.56l1.72 1.72a.75.75 0 1 1-1.06 1.06l-3-3a.75.75 0 0 1 0-1.06l3-3a.75.75 0 0 1 1.06 1.06L6.56 11.5h6.69c.69 0 1.25-.56 1.25-1.25v-5a.75.75 0 0 1 .75-.75Z"/></svg>Enter</span>';
@@ -1033,7 +1037,7 @@
       ['All', {}], ['TC img', { fImg: 'yes' }], ['TC prd', { fPrd: 'yes' }],
       ['Tier 1', { fTier: '1' }], ['Tier 2', { fTier: '2' }], ['Tier 3', { fTier: '3' }], ['Tier 4', { fTier: '4' }], ['No tier', { fTier: 'none' }]
     ];
-    const VKEYS = ['fType', 'fTier', 'fPrd', 'fImg'];
+    const VKEYS = ['fType', 'fTier', 'fPrd', 'fImg', 'fSsh'];
     const VCK = '<svg class="ck" viewBox="0 0 20 20" aria-hidden="true"><path fill="#101010" d="M15.78 5.97a.75.75 0 0 1 0 1.06l-6.5 6.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06l2.97 2.97 5.97-5.97a.75.75 0 0 1 1.06 0Z"/></svg>';
     const currentView = () => VIEWS.findIndex(([, v]) => VKEYS.every(k => ($(k).value || '') === (v[k] || '')));
     function viewLabel() { const i = currentView(); $('viewLabel').textContent = i < 0 ? 'Custom' : VIEWS[i][0]; }

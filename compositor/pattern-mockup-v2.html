@@ -246,9 +246,10 @@ const CDN='https://cdn.shopify.com/s/files/1/0704/3321/0621/files/';
 // hand, which kan-tsw-05-curve.js reads, is kan-tsw-05-drawn.json.
 const V=(mock,map,id,name)=>({ mock:CDN+mock, map:CDN+map, name, json:'mock-json/'+id+'.json' });
 const GARMENTS={
-  // No views for now (2026-12-31): the page carried 5 photos of the dev tool (romper-1, pajama-boy-3, compression-socks-7 and -8,
-  // women-tshirt-5) and they were taken out to have fewer photos to keep right. Add a view to try as
+  // Only the photos being tried (2026-12-31: 5 photos of the dev tool were taken out to have fewer to keep right). Add one as
   //   key:{ flats:[], models:[ V('<mock file>?v=..','<map file>?v=..','<view id>','<mockup id>') ] }
+  twirlDress:{ flats:[], models:[
+    V('zum-model-kid-twirl-dress-1.png?v=1798708076','zum-flatlay-model-map-kid-twirl-dress-1.png?v=1798708104','kid-twirl-dress-1','Twirl Dress') ] },
 };
 
 const FLAT_KEYS=Object.keys(GARMENTS);   // read by regress-engine.js render

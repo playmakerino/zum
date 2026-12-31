@@ -484,7 +484,8 @@ const GARMENTS={
                     V('zum-model-romper-9.jpg?v=1790151911','zum-flatlay-model-map-romper-9.png?v=1797998289'),
                     V('zum-model-romper-10.jpg?v=1790588943','zum-flatlay-model-map-romper-10.png?v=1797998276'),
                     V('zum-model-romper-11.jpg?v=1790656956','zum-flatlay-model-map-romper-11.png?v=1797998276'),
-                    V('zum-model-romper-12.jpg?v=1798697065','zum-flatlay-model-map-romper-12.png?v=1798697067') ] },
+                    V('zum-model-romper-12.jpg?v=1798697065','zum-flatlay-model-map-romper-12.png?v=1798697067'),
+                    V('zum-model-romper-13.jpg?v=1798713942','zum-flatlay-model-map-romper-13.png?v=1798713944') ] },
   pajama:{ flats:[ V('zum-flatlay-mock-pajama.jpg?v=1789641881','zum-flatlay-map-pajama.png?v=1797998236'),
                    V('zum-flatlay-mock-pajama-long.png?v=1789641883','zum-flatlay-map-pajama-long.png?v=1797998236') ],
            models:[ V('zum-model-pajama-boy-1.jpg?v=1789641886','zum-flatlay-model-map-pajama-boy-1.png?v=1797998253'),
@@ -498,7 +499,8 @@ const GARMENTS={
                     V('zum-model-pajama-girl-6.jpg?v=1790588916','zum-flatlay-model-map-pajama-girl-6.png?v=1797998254'),
                     V('zum-model-pajama-girl-7.jpg?v=1790588929','zum-flatlay-model-map-pajama-girl-7.png?v=1797998254'),
                     V('zum-model-pajama-girl-8.jpg?v=1798697069','zum-flatlay-model-map-pajama-girl-8.png?v=1798697071'),
-                    V('zum-model-pajama-girl-9.jpg?v=1798697073','zum-flatlay-model-map-pajama-girl-9.png?v=1798697075') ] },
+                    V('zum-model-pajama-girl-9.jpg?v=1798697073','zum-flatlay-model-map-pajama-girl-9.png?v=1798697075'),
+                    V('zum-model-pajama-girl-10.jpg?v=1798713946','zum-flatlay-model-map-pajama-girl-10.png?v=1798713948') ] },
   // men's & women's pajama: four flatlays (the flat-laid -1 photo with folded pants + the white mockup with top and pants apart + a top-only and a
   // pants-only product shot), then on-model photos (-2..-11, women -12).
   menPajama:{ bodyRef:2, flats:[ V('zum-model-pajama-men-1.jpg?v=1789642232','zum-flatlay-model-map-pajama-men-1.png?v=1797998253'),
@@ -641,10 +643,10 @@ const TYPE_CODE={ romper:'CZR', pajama:'TPJ', menPajama:'MPS', womenPajama:'WPS'
 // Views without a real code carry the ssshub view id (flatlay, romper_7, ...). Missing key -> viewId.
 const MOC={
   'romper':'flatlay','romper-1':'Moc0001','romper-2':'Moc0012','romper-3':'Moc0003','romper-4':'Moc0035','romper-5':'Moc0014',
-  'romper-6':'Moc0018','romper-7':'Moc0008','romper-8':'Moc0057','romper-9':'Moc0017','romper-10':'Moc0058','romper-11':'Moc0059','romper-12':'Moc0006',
+  'romper-6':'Moc0018','romper-7':'Moc0008','romper-8':'Moc0057','romper-9':'Moc0017','romper-10':'Moc0058','romper-11':'Moc0059','romper-12':'Moc0006','romper-13':'Moc0033',
   'pajama':'flatlay','pajama-long':'flatlay2','pajama-boy-1':'Moc0005','pajama-boy-2':'Moc0002','pajama-boy-3':'Moc0060',
   'pajama-girl-1':'Moc0015','pajama-girl-2':'Moc0030','pajama-girl-3':'Moc0010','pajama-girl-4':'Moc0055',
-  'pajama-girl-5':'Moc0004','pajama-girl-6':'Moc0038','pajama-girl-7':'pajama_girl_7','pajama-girl-8':'Moc0016','pajama-girl-9':'Moc0013',
+  'pajama-girl-5':'Moc0004','pajama-girl-6':'Moc0038','pajama-girl-7':'pajama_girl_7','pajama-girl-8':'Moc0016','pajama-girl-9':'Moc0013','pajama-girl-10':'Moc0032',
   'pajama-men-1':'flatlay','men-pajama':'flatlay2','men-pajama-top':'men_pajama_top','men-pajama-pants':'men_pajama_pants',
   'pajama-men-2':'pajama_men_2','pajama-men-3':'Moc0036','pajama-men-4':'Moc0025','pajama-men-5':'Moc0028','pajama-men-6':'Moc0061',
   'pajama-men-7':'Moc0062','pajama-men-8':'pajama_men_8','pajama-men-9':'pajama_men_9','pajama-men-10':'pajama_men_10','pajama-men-11':'pajama_men_11',
@@ -670,7 +672,7 @@ const MOC={
 };
 const mocId=v=>MOC[viewId(v)]||viewId(v);
 // Mockup Tier per code, sheet "Creative - Hà Trang" / Good Mock-ups (2026-09-29); shown next to the code in the picker
-const TIER={ 'MOC0012':1,'MOC0008':1,'KAN-OBB-01':1,'MOC0003':1,'MOC0001':1,'MOC0058':2,'MOC0002':1,'MOC0060':2,
+const TIER={ 'MOC0032':2,'MOC0033':2,'MOC0012':1,'MOC0008':1,'KAN-OBB-01':1,'MOC0003':1,'MOC0001':1,'MOC0058':2,'MOC0002':1,'MOC0060':2,
   'MOC0004':1,'MOC0030':2,'MOC0010':1,'MOC0007':2,'MOC0057':3,'MOC0059':3,'KAN-FVI-08':2,'MOC0038':3,'MOC0005':1,'MOC0015':2,
   'MOC0017':3,'MOC0035':3,'MOC0006':1,'MOC0013':1,'MOC0016':3,'MOC0037':3,'MOC0019':3,'MOC0009':3,'MOC0014':2,'MOC0018':3,'PA-PET-07':3,'MOC0055':3,
   'PA-PET-08':3,'PA-PET-09':3,'MOC0036':4,'MOC0025':4,'MOC0028':4,'MOC0061':4,'MOC0062':4,'MOC0026':4,'MOC0021':4,

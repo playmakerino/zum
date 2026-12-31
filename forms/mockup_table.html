@@ -170,6 +170,7 @@
       background: var(--pill); box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.1);
     }
     .preview img { width: 100%; display: block; }
+    .preview.text { width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 12px 14px; font-size: 13px; line-height: 20px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
     button.thumb { padding: 0; border: 0; cursor: pointer; }
     button.thumb:hover::after { border-color: rgba(0,0,0,.3); }
     button.thumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -412,7 +413,7 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const say = (text, isErr) => { const m = $('msg'); m.textContent = text || ''; m.classList.toggle('err', !!isErr); };
-    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, thumb_url: String(r.thumb_url || '').trim() });
+    const norm = r => ({ Mockup_ID: String(r.Mockup_ID || '').trim(), Product_type_ID: r.Product_type_ID || '', tier: r.tier == null || r.tier === '' ? '' : String(r.tier), used_in_tc_prd: !!r.used_in_tc_prd, used_in_tc_img: !!r.used_in_tc_img, thumb_url: String(r.thumb_url || '').trim(), Prompt: String(r.Prompt || '').trim() });   // Prompt is read-only here: not in FIELDS, never sent on Save
 
     // ---- server: only Load and Save send a request ----
     // with images: multipart, field "payload" = the JSON, each file named <ref>.<ext> (the row says _upload: <ref>)
@@ -600,18 +601,21 @@
     });
     ['fQ', 'fType', 'fTier', 'fPrd', 'fImg'].forEach(id => $(id).addEventListener('input', () => { say(''); render(); persist(); }));
 
-    // ---- hover preview of the mock: a larger copy next to the thumbnail ----
+    // ---- hover on the thumbnail: the prompt when the row has one, otherwise a larger copy of the mock ----
     const preview = document.createElement('div');
     preview.className = 'preview'; preview.hidden = true;
-    preview.innerHTML = '<img alt="" />';
     document.body.appendChild(preview);
     $('rows').addEventListener('mouseover', e => {
-      const t = e.target.closest('.thumb[data-full]'); if (!t) return;
-      preview.firstChild.src = t.dataset.full;
-      const r = t.getBoundingClientRect(), h = 300;   // 240px wide, 4:5
-      preview.style.left = (r.right + 12) + 'px';
-      preview.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, innerHeight - h - 8)) + 'px';
+      const t = e.target.closest('.thumb'); if (!t) return;
+      const row = rowOf(t.closest('tr')), prompt = row && row.Prompt;
+      if (!prompt && !t.dataset.full) return;
+      preview.classList.toggle('text', !!prompt);
+      if (prompt) preview.textContent = prompt;
+      else preview.innerHTML = `<img src="${esc(t.dataset.full)}" alt="" />`;
       preview.hidden = false;
+      const r = t.getBoundingClientRect(), h = prompt ? preview.offsetHeight : 300;   // image: 240px wide, 4:5
+      preview.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - preview.offsetWidth - 8)) + 'px';
+      preview.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, innerHeight - h - 8)) + 'px';
     });
     $('rows').addEventListener('mouseout', e => { if (e.target.closest('.thumb')) preview.hidden = true; });
     window.addEventListener('scroll', () => { preview.hidden = true; }, true);

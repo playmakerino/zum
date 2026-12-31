@@ -6,6 +6,7 @@
 # up) takes the next strip of the file: moved on by the width of a sock, so the two faces meet at the back of the leg.
 # measure.json: { name: { panel: { mid:[u,v], width, height } } } in px of the mesh box, from the middle of the box
 # (the engine's own tables, read per pixel of the map).
+# move() is also used alone (import it) for a json kept outside the repo: the Scrubloom socks on ssshub, 2026-12-31.
 # Run once on the json as committed: a second run moves the meshes again from the new measures (which are then ~0).
 import json, sys
 
@@ -29,15 +30,16 @@ def move(L, dx, dy):
         L[key] = [round(T[i] - dx * (ux, uy)[i % 2] - dy * (vx, vy)[i % 2], 1) for i in range(8)]
     return 'transform'
 
-M = json.load(open(sys.argv[1]))
-for name in sys.argv[2:] or sorted(M):
-    path = 'mock-json/%s.json' % name
-    J = json.load(open(path)); m = M[name]
-    if J.get('start') == 'mesh': print(name, 'already placed, skipped'); continue
-    wide = sum(p['width'] for p in m.values()) / len(m)
-    out = {'canvas': J['canvas'], 'start': 'mesh'}; out.update({k: v for k, v in J.items() if k != 'canvas'})
-    for k, L in out['panels'].items():
-        right = k in FACE_R.get(name, [])
-        dx, dy = -m[k]['mid'][0] + (wide if right else 0), -m[k]['mid'][1]
-        print(name, k, 'R' if right else 'L', move(L, dx, dy), round(dx), round(dy))
-    json.dump(out, open(path, 'w'), separators=(',', ':'))
+if __name__ == '__main__':
+    M = json.load(open(sys.argv[1]))
+    for name in sys.argv[2:] or sorted(M):
+        path = 'mock-json/%s.json' % name
+        J = json.load(open(path)); m = M[name]
+        if J.get('start') == 'mesh': print(name, 'already placed, skipped'); continue
+        wide = sum(p['width'] for p in m.values()) / len(m)
+        out = {'canvas': J['canvas'], 'start': 'mesh'}; out.update({k: v for k, v in J.items() if k != 'canvas'})
+        for k, L in out['panels'].items():
+            right = k in FACE_R.get(name, [])
+            dx, dy = -m[k]['mid'][0] + (wide if right else 0), -m[k]['mid'][1]
+            print(name, k, 'R' if right else 'L', move(L, dx, dy), round(dx), round(dy))
+        json.dump(out, open(path, 'w'), separators=(',', ':'))

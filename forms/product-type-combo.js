@@ -45,7 +45,7 @@ function initProductTypeCombo() {
     { value: 'PNT', label: 'Pennant' },
     { value: 'PPD', label: 'Poseable Plush Doll' },
     { value: 'ACP', label: 'Acrylic Plaque' },
-    { value: 'CPS', label: 'Compression Socks' }
+    { value: 'CPS', label: 'Compression Sock' }
   ].sort((a, b) => a.label.localeCompare(b.label));
   const combo  = document.getElementById('productTypeCombo');
   const input  = document.getElementById('productTypeSearch');
